@@ -1,17 +1,32 @@
-# mainsequence-sdk-tutorial
+# MainSequence SDK tutorial
 
+This Project contains one complete beginner tutorial. You will build and operate
+one small product: a deterministic daily-price dataset for two sample assets,
+then read the same published table from a script, a FastAPI endpoint, and a
+Streamlit dashboard.
 
+The tutorial is intentionally one sequence, not a collection of unrelated
+examples. Complete the checkpoints in order:
 
-## Quickstart
+0. learn the product promise and the few concepts used by the flow;
+1. confirm this canonical Main Sequence Project;
+2. inspect the supplied product and its shared identities;
+3. migrate and seed the Asset MetaTable;
+4. run the DailyPrice DataNode twice;
+5. inspect the published rows and permissions;
+6. run the FastAPI consumer;
+7. run the Streamlit consumer;
+8. prepare a versioned Project revision;
+9. create an image, Job, JobRun, and consumer releases;
+10. explain the full product and its safe repeat/cleanup behavior.
 
-
+The detailed checkpoint instructions live in
+`docs/mainsequence-sdk-tutorial.md`. Start there:
 
 ```bash
-# from the repo root
-pip install -e .
-# or, if uv is available:
-uv pip install -e .
+uv sync
+uv run --env-file .env pytest
 ```
 
-The scaffold intentionally does not generate `requirements.txt` or `uv.lock`.
-Dependency policy belongs to the project and can be added explicitly when needed.
+Do not print or commit `.env`; it contains the local Project binding and may
+contain authentication credentials.

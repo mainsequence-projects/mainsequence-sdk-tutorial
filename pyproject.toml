@@ -4,22 +4,35 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.0"
+version = "0.1.1"
 readme = "README.md"
 requires-python = ">=3.13"
-dependencies = ["mainsequence"]
+dependencies = [
+  "fastapi>=0.115,<1",
+  "mainsequence",
+  "pandas>=2.2,<3",
+  "streamlit>=1.50,<2",
+  "uvicorn>=0.34,<1",
+]
 
 [tool.setuptools.packages.find]
-where = ["."]
-include = ["src*", "agent_release*", "api*",]
+where = ["src"]
+include = ["apis*", "mainsequence_sdk_tutorial*"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8,<9",
+  "ruff>=0.12,<1",
+]
 
 [tool.ruff]
 line-length = 100                 # Max line length for Ruff/Black.
 target-version = "py313"          # Optimize checks/fixes for Python 3.13.
+src = ["src"]
 extend-exclude = [                # Extra paths to ignore.
   "build", "dist", ".venv", ".tox", ".mypy_cache", ".ruff_cache"
 ]
-fix = true                        # Apply fixes on `ruff check` without --fix.
+fix = false                       # Report changes unless --fix is explicit.
 
 [tool.ruff.lint]
 # `select` enables entire *rule families* by prefix. Ruff then runs every rule whose ID
@@ -53,7 +66,7 @@ fix = true                        # Apply fixes on `ruff check` without --fix.
 #     move ABCs to `collections.abc`, drop `u`-prefix on strings, remove obsolete compatibility code.
 #
 # If you already enable other rules elsewhere, use `extend-select = [...]` instead of replacing them.
-select = ["I"]
+select = ["E", "F", "I", "B", "UP"]
 
 # Let Black handle these (they conflict or are redundant):
 # - E203: whitespace before ':' in slices (Black intentionally violates this).
@@ -62,6 +75,4 @@ ignore = ["E203", "E501"]
 
 [tool.ruff.lint.isort]
 # Treat these as your own packages so they sort as "first-party".
-known-first-party = ["mainsequence","src","agent_release"]
-# (If you use a src/ layout, also set: src-paths = ["src"])
-src-paths = ["src", "agent_release"]
+known-first-party = ["apis", "mainsequence_sdk_tutorial"]

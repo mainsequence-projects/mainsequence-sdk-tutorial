@@ -22,4 +22,4 @@ frame["time_index"] = pd.to_datetime(frame["time_index"], utc=True)
 chart = frame.pivot(index="time_index", columns="asset_identifier", values="close")
 
 st.line_chart(chart)
-st.dataframe(frame, use_container_width=True, hide_index=True)
+st.dataframe(frame, width="stretch", hide_index=True)

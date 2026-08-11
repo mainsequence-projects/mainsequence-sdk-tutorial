@@ -238,11 +238,23 @@ contract without duplicating database access or analytics.
 
 ## Branch environments and automatic delivery contract
 
-`main` and `development` are ProjectBranches of the same Project, not two Projects. Each branch is
-assigned to its matching Organization Environment by the backend and owns its own images, Jobs,
-releases, and deployment history. Platform-managed MetaTables use the branch environment, so the
-same logical table identifiers may resolve to separate environment-scoped rows and data. Creating
-the branch does not copy tables, history, Jobs, releases, Secrets, Constants, or data from `main`.
+The learner-facing promise must be explained before the implementation details:
+
+- this is one product with two safe working areas, not two unrelated Projects;
+- `main` is the production area and `development` is the preview area;
+- Main Sequence chooses the area from the exact Git branch, so the learner never enters an
+  Environment UID;
+- both areas may use the same table names while keeping their rows separate;
+- the API follows eligible code updates automatically, while the dashboard stays on a known
+  version until a person changes it;
+- a DeploymentRun is the human-readable receipt proving what was deployed and whether it worked.
+
+Technical names may follow those explanations. `main` and `development` are ProjectBranches of the
+same Project. Each branch is assigned to its matching Organization Environment by the backend and
+owns its own images, Jobs, releases, and deployment history. Platform-managed MetaTables use the
+branch environment, so the same logical table identifiers may resolve to separate
+environment-scoped rows and data. Creating the branch does not copy tables, history, Jobs,
+releases, Secrets, Constants, or data from `main`.
 
 The tutorial deliberately configures release automation asymmetrically:
 
@@ -273,6 +285,18 @@ The dashboard can point first at the main FastAPI URL and then at the developmen
 visible banner must change from `PRODUCTION` to `DEVELOPMENT PREVIEW`, while the dashboard release
 itself remains manual. This isolates the lesson: one consumer, two branch-owned APIs, two derived
 environments, and only the API following repository changes automatically.
+
+The learner tutorial must not lead with phrases such as “branch-aware tag policy,” “signed
+repository event,” “exact full commit SHA,” or “automatic rotation.” When those phrases are needed
+for verification, introduce them after the plain-language sequence and immediately explain:
+
+| Technical phrase | Required beginner explanation |
+|---|---|
+| Branch-aware tag policy | The backend gives each branch the correct version-label rule |
+| Repository event | Git notified Main Sequence that a saved version changed |
+| Exact commit SHA | The unique identity of the saved code |
+| Automatic rotation | The existing API release moved to that saved code |
+| DeploymentRun | The receipt for one deployment attempt |
 
 ## Beginner content contract
 

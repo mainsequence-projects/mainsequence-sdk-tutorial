@@ -1,114 +1,111 @@
-# Build and operate one daily-price product with MainSequence
+# Build one real market-data product with MainSequence
 
-This is one tutorial with one continuous outcome. You do not need to be a
-software developer, know SQL, understand containers, or know how Main Sequence
-is implemented.
+This is one tutorial with one outcome. You will publish real daily market bars for three familiar
+exchange-traded funds, measure their returns and volatility, expose the published data through a
+FastAPI contract understood by Command Center, and view the same API in Streamlit.
 
-By the end, two sample assets have deterministic daily prices. You will run the
-process that publishes those prices, inspect them, share them deliberately, and
-read the same published table through an API and a dashboard. You will then
-freeze the Project as an image, run it as a Job, and learn what each platform
-object means.
-
-Complete every checkpoint in order. Each checkpoint begins from the state
-created by the previous one.
+You do not need to be a software developer or a finance specialist. Every checkpoint explains the
+idea before the command and tells you what the result means.
 
 ## Before you begin
 
-You need:
+You need the supported `mainsequence` CLI, `uv`, access to the non-production tutorial Project,
+and permission to create its data and runtime resources. Run every command from the Project root.
 
-- the supported `mainsequence` CLI and `uv`;
-- a Main Sequence account with edit permission on the tutorial Project;
-- access to a non-production Main Sequence environment;
-- the local Project checkout created by `mainsequence project set-up-locally`;
-- for checkpoint 5 only, a test user ID supplied by the tutorial maintainer.
+The live source is Yahoo Finance through `yfinance`. It requires no API key and is appropriate for
+this educational exercise, but it is not a promised production feed. Provider availability and
+data usage remain subject to Yahoo's terms. Offline tests use the recorded fixture in
+`tests/fixtures/` and never call the network.
 
-Run commands from the Project root. The folder name may include the Project UID;
-that is normal.
+Never display, paste, or commit `.env`. The file binds this checkout to its Project and may contain
+authentication material.
 
-Never display, paste, or commit `.env`. The setup command creates that file so
-the SDK knows which backend and Project this checkout belongs to.
+## Checkpoint 0 — understand the Project and its skills
 
-## Checkpoint 0 — understand the product before running it
+A Main Sequence **Project** is more than a Python folder. It connects one source repository to a
+ProjectBranch, its backend-assigned Organization Environment, governed data, executable images,
+Jobs, and released applications.
 
-The product has one producer and three consumers:
+The local checkout is also enriched for coding agents:
 
-- `Asset` is a stable table containing
-  `TUTORIAL_ASSET_A` and `TUTORIAL_ASSET_B`.
-- `DailyPrice` is a DataNode. It is the repeatable process that publishes four
-  price rows.
-- `scripts/inspect_prices.py`, FastAPI, and Streamlit are consumers. They read
-  the published table; they do not calculate prices again.
+- `AGENTS.md` holds this Project's permanent working rules plus a managed Main Sequence section.
+- `.agents/skills/mainsequence/` contains version-matched procedures from two authorities:
+  SDK-owned execution skills and platform-owned concept/lifecycle skills.
+- `.agents/skills/mainsequence/PINNED_FROM.txt` records the installed SDK version and hashes of the
+  platform resources that were retrieved.
 
-The platform concepts have different jobs:
+This matters because a general coding agent should not guess how a DataNode is registered, where a
+FastAPI release is discovered, which identity belongs to a ProjectBranch, or what Command Center
+expects on the wire. The Project-local skills route the agent to the current supported contract
+before it changes code or platform state. In this Project, for example:
 
-- A **Project** connects source code, environment configuration, data, images,
-  Jobs, and releases.
-- A **MetaTable** is the governed catalog identity for a table. It describes
-  what the table contains, where it lives, and who can use it.
-- A **migration** creates or changes the physical database structure and
-  finalizes the matching MetaTable catalog records.
-- A **DataNode** is a repeatable update process. Its update identity is separate
-  from the table it writes.
-- An **image** freezes one pushed Git commit and its dependencies.
-- A **Job** says what entrypoint to run and on which image. A **JobRun** is one
-  observable attempt.
-- A **project resource** is a discovered API or dashboard in a Git revision. A
-  **release** runs that resource from a matching image.
+- `data_publishing/data_nodes` governs the producer and transformation;
+- `data_publishing/meta_tables` and `meta_table_migrations` govern the table contracts;
+- `application_surfaces/api_surfaces` governs FastAPI discovery and release;
+- `command_center/` explains the platform connection lifecycle;
+- `platform/project_design` keeps the whole product architecture coherent.
 
-All files share identities from
-`src/mainsequence_sdk_tutorial/contracts.py`. The two most important are:
+The skills do not turn business logic into magic and do not contain credentials. Project-specific
+facts still live in this repository. The skills explain how to implement those facts safely.
 
-```text
-mainsequence_sdk_tutorial__asset
-mainsequence_sdk_tutorial__daily_price
+Inspect the current pin:
+
+```bash
+mainsequence --version
+sed -n '1,80p' .agents/skills/mainsequence/PINNED_FROM.txt
 ```
 
-Checkpoint proof: you can explain that a DataNode produces data, while the
-script, API, and dashboard consume the already-published table.
+For a newly set-up Project with no sentinel, or after intentionally updating the SDK, the supported
+enrichment sequence is:
+
+```bash
+mainsequence project update-sdk --path .
+mainsequence project update_agent_skills --path .
+mainsequence project update AGENTS.md --path .
+```
+
+Do not refresh the managed tree on every run when its `sdk_version` already matches. The generated
+managed block may be refreshed; the tutorial-specific section at the top of `AGENTS.md` must remain.
+
+Checkpoint proof: you can explain that Project skills give an agent current implementation and
+platform guidance, while this repository owns the actual market product and its tutorial.
 
 ## Checkpoint 1 — confirm the canonical Project
 
-Confirm your account:
+Confirm the authenticated user and the Project detected from this checkout:
 
 ```bash
 mainsequence user
-```
-
-Confirm the current Project from this checkout:
-
-```bash
-mainsequence project current
-```
-
-The expected Project is:
-
-```text
-name: mainsequence-sdk-tutorial
-uid: 6ef49578-7630-45a9-b968-5f00fb8f1ff9
-repository: mainsequence-projects/mainsequence-sdk-tutorial
-branch: main
-```
-
-Confirm the local Git relationship without changing it:
-
-```bash
+mainsequence project current --debug
 git status --short --branch
 git remote get-url origin
 ```
 
-If `mainsequence user` reports that you are not logged in, stop and use the
-supported login flow for your non-production backend. Do not work around
-authentication by copying a token into source code.
+The durable identity is:
 
-Checkpoint proof: the CLI identifies the expected Project and Git reports the
-expected remote branch. Record any existing local changes before continuing;
-never discard changes you do not own.
+```text
+Project name: mainsequence-sdk-tutorial
+Project UID: 6ef49578-7630-45a9-b968-5f00fb8f1ff9
+Repository: mainsequence-projects/mainsequence-sdk-tutorial
+Branch: main
+```
 
-## Checkpoint 2 — inspect the supplied product
+The branch implies its backend-assigned Organization Environment. Application code must not ask a
+learner to provide an `organization_project_environment_uid`.
 
-Install exactly the dependencies declared by this Project and run its offline
-checks:
+If authentication has expired, use the supported login flow and then refresh this checkout's
+token without printing it:
+
+```bash
+mainsequence project refresh_token --path .
+```
+
+Checkpoint proof: the CLI reports the expected Project and branch, and you know whether the Git
+working tree already contains changes that belong to someone else.
+
+## Checkpoint 2 — inspect one connected product
+
+Install the declared dependencies and run the offline gates:
 
 ```bash
 uv sync
@@ -116,55 +113,50 @@ uv run pytest
 uv run ruff check .
 ```
 
-If the CLI reports a newer GitHub release but `uv` keeps an older package
-version in `uv.lock`, refresh only the SDK's registry metadata and synchronize
-again:
+The flow is deliberately connected:
 
-```bash
-uv lock --upgrade-package mainsequence --refresh-package mainsequence
-uv sync
-```
-
-This is a cache-recovery step, not a reason to add a workstation-local SDK path.
-
-Then inspect the complete product tree:
-
-```bash
-find src scripts dashboards tests docs -type f -not -path '*/__pycache__/*' | sort
+```text
+Yahoo Finance
+    │ real completed OHLCV bars for SPY, QQQ, IWM
+    ▼
+DailyMarketBar DataNode ──writes──> daily_market_bar TimeIndexMetaTable
+    │ explicit dependency
+    ▼
+DailyMarketMetric DataNode ──writes──> daily_market_metric TimeIndexMetaTable
+    │ governed reads through stable table identifiers
+    ▼
+FastAPI ──same tabular contract──> Command Center and Streamlit
 ```
 
 The important files are:
 
-| File | Purpose |
+| File | Beginner meaning |
 |---|---|
-| `src/mainsequence_sdk_tutorial/contracts.py` | one source for Project, table, Job, API, and dashboard identities |
-| `src/mainsequence_sdk_tutorial/models.py` | Asset and DailyPrice SQLAlchemy/MetaTable contracts |
-| `src/mainsequence_sdk_tutorial/migrations/` | supplied migration provider and first revision |
-| `src/mainsequence_sdk_tutorial/daily_price.py` | deterministic DataNode |
-| `src/mainsequence_sdk_tutorial/consumers.py` | shared read path used by all consumers |
-| `scripts/seed_assets.py` | idempotent Asset fixture |
-| `scripts/daily_price_launcher.py` | local and Job entrypoint |
-| `scripts/inspect_prices.py` | terminal consumer |
-| `api/tutorial_api/main.py` | FastAPI consumer and discoverable release entrypoint |
-| `dashboards/tutorial_price_dashboard/app.py` | Streamlit consumer |
+| `src/mainsequence_sdk_tutorial/contracts.py` | One source for Project, table, Job, release, and Command Center identities |
+| `src/mainsequence_sdk_tutorial/models.py` | The governed instrument, market-bar, and measurement table contracts |
+| `src/mainsequence_sdk_tutorial/migrations/` | The ordered database changes; applied history is never rewritten |
+| `src/mainsequence_sdk_tutorial/market_data.py` | The source DataNode and the small Yahoo provider boundary |
+| `src/mainsequence_sdk_tutorial/market_metrics.py` | The transformation DataNode and understandable measurements |
+| `src/mainsequence_sdk_tutorial/command_center_api.py` | Exact Command Center discovery and tabular response construction |
+| `contracts/command-center-sdk/` | Wire schemas pinned to one Command Center SDK Git commit |
+| `api/tutorial_api/main.py` | Thin HTTP routes over the published data |
+| `dashboards/tutorial_price_dashboard/app.py` | A consumer of those HTTP routes, not another database reader |
+| `tests/fixtures/` | Recorded real observations that keep tests offline and reproducible |
 
-The two assets and four price observations are deliberately fixed. A repeat run
-can therefore prove idempotency instead of generating confusing new values.
+The three instruments are SPY, QQQ, and IWM. They track different parts of the US equity market,
+so their prices and measurements have a real interpretation. Nothing in the pipeline generates a
+random price.
 
-Checkpoint proof: every file in the table exists, the tests pass, and the
-canonical identity tests show that models and consumers agree.
+Checkpoint proof: all offline gates pass, and you can point from the external source through both
+DataNodes to the two API consumers.
 
-## Checkpoint 3 — create and seed the Asset MetaTable
+## Checkpoint 3 — migrate and seed the data contracts
 
-The model describes the contract, but declaring a Python class does not create a
-database table. The migration provider coordinates three things:
+A Python model describes a table; a migration creates the physical structure and coordinates its
+governed MetaTable registration.
 
-1. reserve or reuse the governed MetaTable identities;
-2. let Alembic create the physical schema;
-3. finalize those MetaTables as active catalog resources.
-
-Ask Alembic for the current revision, apply the supplied revision, then ask
-again:
+Revision `0001` is retained as immutable history. Revision `0002` adds the real market-bar and
+derived-metric tables. Apply the current head:
 
 ```bash
 uv run --env-file .env mainsequence migrations current \
@@ -178,109 +170,119 @@ uv run --env-file .env mainsequence migrations current \
   --provider mainsequence_sdk_tutorial.migrations:migration
 ```
 
-Seed the two Asset rows:
+Seed the instrument master twice:
 
 ```bash
-uv run --env-file .env python scripts/seed_assets.py
+uv run --env-file .env python scripts/seed_instruments.py
+uv run --env-file .env python scripts/seed_instruments.py
 ```
 
-Run the same seed command again. It should update or reuse the same two rows,
-not create duplicates.
+The operation inserts SPY, QQQ, and IWM or refreshes their names. The second call proves that the
+natural symbol identity prevents duplicates.
 
-List the catalog and find
-`mainsequence_sdk_tutorial__asset`:
+Confirm the three current table identities:
 
 ```bash
 uv run --env-file .env mainsequence meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__asset
+
+uv run --env-file .env mainsequence meta-table list \
+  --filter identifier=mainsequence_sdk_tutorial__daily_market_bar
+
+uv run --env-file .env mainsequence meta-table list \
+  --filter identifier=mainsequence_sdk_tutorial__daily_market_metric
 ```
 
-Use the returned UID to inspect its contract:
+The old `mainsequence_sdk_tutorial__daily_price` table may still be visible because revision `0001`
+created it. It is migration history, not the current product, and no current producer writes to it.
+
+Checkpoint proof: the migration reports revision `0002`, each current identifier resolves to one
+active MetaTable, and repeated seeding returns the same three symbols.
+
+## Checkpoint 4 — run the source and transformation together
+
+Run the root of the dependency tree:
 
 ```bash
-uv run --env-file .env mainsequence meta-table detail <ASSET_META_TABLE_UID>
+uv run --env-file .env python scripts/market_pipeline_launcher.py
 ```
 
-If migration reports that the Project UID is missing, confirm you are in the
-Project root and that `.env` exists. Do not print the file.
+This one command performs two ordered updates:
 
-Checkpoint proof: the migration is at revision `0001`, the Asset identifier
-resolves to one active MetaTable, and the seed returns exactly the two canonical
-asset identifiers on both runs.
+1. `DailyMarketBar` downloads completed daily observations from Yahoo and publishes open, high,
+   low, close, adjusted close, and volume.
+2. `DailyMarketMetric` reads that published dependency and calculates three measurements.
 
-## Checkpoint 4 — publish DailyPrice and prove a safe rerun
+The measurements are intentionally simple and real:
 
-Run the canonical launcher:
+- **daily return** answers, “By what fraction did adjusted close change since the previous trading
+  session?” It is `today / previous - 1`.
+- **20-session return** compares today's adjusted close with the close 20 trading sessions earlier.
+- **20-session realized volatility** measures how much the latest 20 daily returns varied, then
+  scales that daily variation by `sqrt(252)` to a conventional annualized value.
+
+The first 20 observations are the warm-up needed for a 20-session measurement, so the measurement
+table begins later than the bar table. That is expected, not missing data.
+
+Run the same command again:
 
 ```bash
-uv run --env-file .env python scripts/daily_price_launcher.py
+uv run --env-file .env python scripts/market_pipeline_launcher.py
 ```
 
-The DataNode uses the registered storage contract
-`mainsequence_sdk_tutorial__daily_price`. Its first useful update publishes:
+On the same day it may report no new rows. The source requests only days after its recorded
+progress, and the transformation emits only measurements after its own progress. A weekend or
+market holiday can also produce no new completed session. Empty incremental output is safe; a
+duplicate `(time_index, asset_identifier)` is not.
 
-| UTC day | Asset | Close |
-|---|---|---:|
-| 2026-01-05 | TUTORIAL_ASSET_A | 100.0 |
-| 2026-01-05 | TUTORIAL_ASSET_B | 200.0 |
-| 2026-01-06 | TUTORIAL_ASSET_A | 101.5 |
-| 2026-01-06 | TUTORIAL_ASSET_B | 198.5 |
+Checkpoint proof: both current table identifiers resolve, measurements exist after their warm-up,
+and a second run does not duplicate the row grain.
 
-Run the launcher a second time:
+## Checkpoint 5 — inspect and share the published product
+
+Read both datasets through their logical identifiers:
 
 ```bash
-uv run --env-file .env python scripts/daily_price_launcher.py
+uv run --env-file .env python scripts/inspect_market_data.py
 ```
 
-The second run may still create observable update lifecycle information, but
-the updater returns no new rows because the latest stored day is already
-2026-01-06. The table must still contain four rows, not eight.
+This script is a consumer. It uses `APIDataNode.build_from_identifier(...)`; it does not know a
+physical database name and does not import the producer's calculation.
 
-Checkpoint proof: the daily-price identifier resolves, the four expected rows
-exist, the run has a stable update identity, and the second run adds no duplicate
-price grain.
-
-## Checkpoint 5 — inspect and share the published table
-
-Read the table through `APIDataNode`:
-
-```bash
-uv run --env-file .env python scripts/inspect_prices.py
-```
-
-This is a consumer path. It resolves the logical identifier and lets the backend
-provide the physical table and data-source details. The script never duplicates
-a physical table name.
-
-Inspect current viewers:
+For the permission exercise, select one authorized non-production test user. Grant view access to
+the **derived metric MetaTable**, verify it, and remove only the grant you added:
 
 ```bash
 uv run --env-file .env mainsequence meta-table can_view \
-  <DAILY_PRICE_META_TABLE_UID>
-```
+  <DAILY_MARKET_METRIC_META_TABLE_UID>
 
-For the permission exercise, ask the maintainer for a non-production test user
-ID. Grant view access, confirm it, and then remove only the access you added:
-
-```bash
 uv run --env-file .env mainsequence meta-table add_to_view \
-  <DAILY_PRICE_META_TABLE_UID> <TEST_USER_ID_FROM_MAINTAINER>
-
-uv run --env-file .env mainsequence meta-table can_view \
-  <DAILY_PRICE_META_TABLE_UID>
+  <DAILY_MARKET_METRIC_META_TABLE_UID> <TEST_USER_UID>
 
 uv run --env-file .env mainsequence meta-table remove_from_view \
-  <DAILY_PRICE_META_TABLE_UID> <TEST_USER_ID_FROM_MAINTAINER>
+  <DAILY_MARKET_METRIC_META_TABLE_UID> <TEST_USER_UID>
 ```
 
-Do not guess a user ID and do not remove permissions you did not add.
+Sharing applies to the published table, not to the Python class that produced it. Never guess a
+user UID and never remove a grant you did not create.
 
-Checkpoint proof: the script prints the expected four rows, the logical
-identifier is visible, and the temporary permission appears and is removed.
+Checkpoint proof: the inspection script shows real OHLCV rows plus derived measurements, and the
+temporary access grant is visible before it is removed.
 
-## Checkpoint 6 — expose the same data through FastAPI
+## Checkpoint 6 — expose the product for Command Center
 
-Start the local API:
+The API is not an arbitrary JSON example. It implements two exact wire contracts vendored from
+Command Center SDK commit `14bddb3ed97bebecb4d25a832fa705f2b8e610ec`:
+
+- `command-center.adapter_from_api.discovery@v1` describes the provider and its operations;
+- `core.tabular_frame@v1` defines every query response body.
+
+This is where the Project skills matter in practice. The FastAPI skill routes an agent to the
+platform's `api/**/main.py` discovery convention. The Command Center skills and pinned SDK contract
+tell it to expose a well-known discovery document and exact row-oriented tabular bodies. Without
+that context, an API can be perfectly valid FastAPI and still be unusable by Command Center.
+
+Start the API:
 
 ```bash
 uv run --env-file .env uvicorn api.tutorial_api.main:app \
@@ -288,96 +290,121 @@ uv run --env-file .env uvicorn api.tutorial_api.main:app \
   --port 8001
 ```
 
-In another terminal:
+In another terminal, inspect the API boundaries:
 
 ```bash
 curl http://127.0.0.1:8001/health
-curl http://127.0.0.1:8001/prices
+curl http://127.0.0.1:8001/deployment-context
+curl http://127.0.0.1:8001/.well-known/command-center/connection-contract
+curl 'http://127.0.0.1:8001/market/bars?symbol=SPY&max_rows=5'
+curl 'http://127.0.0.1:8001/market/metrics?symbol=SPY&max_rows=5'
+curl 'http://127.0.0.1:8001/market/latest?symbol=SPY'
 ```
 
-`/health` proves the local application is running. `/prices` uses the same
-`APIDataNode` read path as the terminal script. A request reaching a local
-FastAPI function is not automatically authorized to backend data; the SDK still
-needs the Project/session context loaded from `.env`.
+`/health` proves only that the API process can answer; its text says so. The three `/market/...`
+routes prove that the process can read published platform data. Their bodies already contain
+`status`, `columns`, `rows`, `fields`, and metadata in the canonical contract. Command Center does
+not extract or repair arbitrary JSON.
 
-Stop the local server with Ctrl-C.
+`/deployment-context` is different: it is a read-only teaching diagnostic. Locally it says
+`local-unassigned`. In a released runtime the backend injects a complete ProjectBranch context, so
+the route can display `main` as `PRODUCTION` or `development` as `DEVELOPMENT PREVIEW`. The route
+accepts no input, returns no Organization Environment UID, and does not select an environment.
 
-Checkpoint proof: `/health` returns `status: ok` and
-`/prices` returns the same four rows and canonical daily-price identifier.
+The local browser-facing contract declares no secret fields. The API process uses the Project SDK
+session from `.env`; those credentials are never sent to the browser.
 
-## Checkpoint 7 — visualize the same data in Streamlit
+Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
+`latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1`, and the local
+deployment diagnostic makes no false claim about a deployed environment.
 
-Start the supplied dashboard:
+## Checkpoint 7 — use the API in Command Center
+
+Keep FastAPI running. In a local Command Center development instance, create one connection of type
+`command_center.adapter_from_api` and select **Debug Direct** transport.
+
+Use:
+
+```text
+Debug API base URL: http://127.0.0.1:8001
+Secrets: none
+```
+
+Choose **Discover contract**. The browser loads the well-known route, so it can render the three
+query operations without provider-specific frontend code. Execute `latestMarketSnapshot`, then
+`listMarketBars` and `listMarketMetrics` for SPY.
+
+Debug Direct is deliberately browser-to-local-API and uses `credentials: omit`. The tutorial API
+allows the local Command Center development origins on port 5173. It does not add a token field or
+teach browser authentication.
+
+After the API is released at a backend-reachable HTTPS URL, the same connection type can use
+**Backend Proxy** transport. The connection identity and operation payloads stay the same; the
+Command Center backend then owns discovery, policy, execution, and any future secret injection.
+
+Checkpoint proof: Command Center discovers the contract and displays the same SPY values returned
+by the direct curl requests.
+
+## Checkpoint 8 — view the same API in Streamlit
+
+With FastAPI still running, start the dashboard:
 
 ```bash
 uv run --env-file .env streamlit run \
   dashboards/tutorial_price_dashboard/app.py
 ```
 
-Open the local URL printed by Streamlit. You should see:
+Select SPY, QQQ, and IWM. The dashboard requests `/market/latest`, `/market/bars`, and
+`/market/metrics`. It does not read a MetaTable directly. That makes the Command Center exercise
+and the dashboard an honest comparison of two consumers of one API contract.
 
-- one line for each asset;
-- two UTC days;
-- the same four rows below the chart.
+The dashboard also reads `/deployment-context`. Local FastAPI shows `LOCAL DEVELOPMENT`; later,
+entering the released main or development API URL gives an obvious production or preview banner.
+That banner is presentation, not authorization. Data access remains bound to the API runtime's
+backend-derived ProjectBranch.
 
-The chart is not another producer. It calls the same shared consumer function,
-which resolves `mainsequence_sdk_tutorial__daily_price`.
+For a non-local API, enter its root in the sidebar or set the project-owned
+`TUTORIAL_API_BASE_URL` configuration value through the supported release environment workflow.
+Do not hard-code a workstation URL into source.
 
-Stop Streamlit with Ctrl-C.
+Checkpoint proof: the displayed snapshot, price history, and measurements agree with FastAPI and
+Command Center for the selected symbol.
 
-Checkpoint proof: the chart and table show both assets, both dates, and the same
-prices observed in checkpoints 4–6.
+## Checkpoint 9 — version, schedule, and release one revision
 
-## Checkpoint 8 — prepare one versioned Project revision
+An image freezes one pushed Project revision. A Job points to an entrypoint in that image. A
+JobRun is one observable execution attempt. A ResourceRelease deploys a discovered API or dashboard
+from an image whose source commit matches the resource commit.
 
-An image can only be built from a commit already pushed to the Project remote.
-First inspect exactly what would enter that revision:
+First run all local gates and preview the Git/backend-visible sync:
 
 ```bash
-git status --short
+uv run pytest
+uv run ruff check .
+uv run --group docs mkdocs build --strict
 git diff --check
-uv run --env-file .env mainsequence project sync \
-  --path . \
-  --message "Complete the daily-price tutorial product" \
+
+mainsequence project sync --path . \
+  --message "Enhance the real market-data tutorial" \
   --dry-run
 ```
 
-Read the dry-run output. It will plan a package-version update, lock and sync
-dependencies, export `requirements.txt`, commit, create a backend-owned tag,
-and push the branch and tag.
+Only when the preview contains this tutorial and no unrelated work, run the same command without
+`--dry-run`. It updates the Project version, lock/export, commit, backend-owned tag, and remote
+branch.
 
-Only when the listed changes belong to this tutorial, execute the same command
-without `--dry-run`:
+Create and record a ready image from that pushed commit:
 
 ```bash
-uv run --env-file .env mainsequence project sync \
-  --path . \
-  --message "Complete the daily-price tutorial product"
+mainsequence project images create --path .
 ```
 
-This command changes Git and the shared provider repository. Never include
-unrelated local files.
-
-Checkpoint proof: the working tree is clean, the pushed commit contains only
-the tutorial revision, and its annotated Project tag exists on the remote.
-
-## Checkpoint 9 — schedule the producer and release the consumers
-
-Create a Project image from the pushed commit:
+Create one daily Job for the root dependency tree:
 
 ```bash
-uv run --env-file .env mainsequence project images create --path .
-```
-
-Record the ready `<IMAGE_UID>` and its Git commit. They must match checkpoint
-8.
-
-Create one daily scheduled Job:
-
-```bash
-uv run --env-file .env mainsequence project jobs create \
-  --name "MainSequence SDK Tutorial - Daily Price Update" \
-  --execution-path scripts/daily_price_launcher.py \
+mainsequence project jobs create \
+  --name "MainSequence SDK Tutorial - Market Pipeline Update" \
+  --execution-path scripts/market_pipeline_launcher.py \
   --related-image-uid <IMAGE_UID> \
   --schedule-type interval \
   --schedule-every 1 \
@@ -385,86 +412,223 @@ uv run --env-file .env mainsequence project jobs create \
   --schedule-recurring
 ```
 
-Record `<JOB_UID>`, trigger it once, list its runs, and inspect the terminal
-run's logs:
+Trigger it once and inspect its terminal result and sanitized logs:
 
 ```bash
-uv run --env-file .env mainsequence project jobs run <JOB_UID>
-uv run --env-file .env mainsequence project jobs runs list <JOB_UID>
-uv run --env-file .env mainsequence project jobs runs logs <JOB_RUN_UID> \
+mainsequence project jobs run <JOB_UID>
+mainsequence project jobs runs list <JOB_UID>
+mainsequence project jobs runs logs <JOB_RUN_UID> \
   --poll-interval 10 \
   --max-wait-seconds 900
 ```
 
-The expected terminal state is `SUCCEEDED`. A failed JobRun is evidence, not a
-reason to create a duplicate Job. Read its sanitized logs and classify the
-failure before retrying.
-
-List resources discovered for the pushed commit:
-
-Main Sequence discovers deployable consumers by their Project paths. FastAPI
-must use `api/<name>/main.py`; Streamlit must use
-`dashboards/<name>/app.py`, with a `README.md` in the same dashboard directory.
-These are platform discovery contracts, not arbitrary folder suggestions.
+List resources at the remote branch head, then release the API and dashboard from the same image.
+The two final flags are deliberate: repository events may rotate the API, while the dashboard
+stays on this selected image until someone performs an explicit manual change.
 
 ```bash
-uv run --env-file .env mainsequence project project_resource list --path .
+mainsequence project project_resource list --path .
+
+mainsequence project project_resource create_fastapi \
+  --path . \
+  --resource-uid <FASTAPI_RESOURCE_UID> \
+  --related-image-uid <IMAGE_UID> \
+  --automatic-deployment
+
+mainsequence project project_resource create_dashboard \
+  --path . \
+  --resource-uid <DASHBOARD_RESOURCE_UID> \
+  --related-image-uid <IMAGE_UID> \
+  --no-automatic-deployment
 ```
 
-Create one release for the FastAPI resource and one for the dashboard. Select
-resources whose commit matches the image:
+Release creation performs the first deployment. It does not yet prove repository automation.
+`--automatic-deployment` persists the FastAPI master switch and the backend creates its default
+branch-aware tag policy. For `main`, that policy accepts the backend's stable SemVer tag. A future
+`mainsequence project sync` asks the backend for the correct tag, pushes the exact commit and tag,
+and lets the signed repository event create a new DeploymentRun with source `repository_event`.
 
-```bash
-uv run --env-file .env mainsequence project project_resource create_fastapi \
-  --path . \
-  --related-image-uid <IMAGE_UID>
+The backend then reconciles the FastAPI resource at that full commit, builds or reuses the matching
+image, and rotates the existing release. It does not deploy the Organization Environment. Because
+the dashboard was created with `--no-automatic-deployment`, the same repository event must not
+rotate it.
 
-uv run --env-file .env mainsequence project project_resource create_dashboard \
-  --path . \
-  --related-image-uid <IMAGE_UID>
-```
+Do not combine a successful Job from an older commit with API or dashboard evidence from a newer
+one. The pushed commit, image provenance, Job, project resources, and releases must describe one
+revision.
 
-Checkpoint proof: the image and resources point to the same pushed commit, one
-JobRun succeeds, and both releases become reachable and return/render the same
-published DailyPrice rows.
+Checkpoint proof: one JobRun succeeds, both resources are discovered, the image and resources
+share the same commit, each release answers from that revision, the FastAPI release reports
+`automatic_deployment=true`, and the dashboard reports `automatic_deployment=false`.
 
-## Checkpoint 10 — explain, repeat, and clean up safely
+## Checkpoint 10 — compare development and production
 
-Reconstruct the full product:
+Now use a second ProjectBranch to see the difference between code branches and Organization
+Environments. This is still one logical Project. The platform owns the mapping:
 
 ```text
-Project
-  -> migration provider
-      -> Asset MetaTable
-      -> DailyPrice storage MetaTable
-  -> DailyPrice DataNode
-      -> image
-          -> scheduled Job
-              -> JobRun
-  -> APIDataNode read path
-      -> terminal script
-      -> FastAPI project resource -> release
-      -> Streamlit project resource -> release
+main branch        → production Organization Environment
+development branch → development Organization Environment
 ```
 
-Now verify these repeat guarantees:
+The Organization administrator must already have created the non-production environment with
+required branch exactly `development`. The `development` ProjectBranch must also be registered for
+this Project. You do not enter an environment UID anywhere.
 
-- applying the migration again leaves revision `0001` current;
-- seeding assets again keeps exactly two Asset rows;
-- running DailyPrice again adds no duplicate price rows;
-- local API and dashboard consumers still agree;
-- a failed JobRun remains observable and does not require a duplicate Job;
-- releases remain tied to the image's immutable Git commit.
+At the backend revision used to write this tutorial, automatic creation of an unknown
+ProjectBranch from its first signed push is designed but not deployed. If the next command cannot
+resolve `development`, stop and report that platform provisioning blocker. Do not call a raw API,
+copy a UID, or silently fall back to production.
 
-Cleanup is deliberately narrow:
+Switch to the prepared branch and verify that this same checkout resolves a different
+ProjectBranch:
 
-- remove only the temporary permission created in checkpoint 5;
-- stop local FastAPI and Streamlit processes;
-- retain the tutorial MetaTables, image, Job, JobRuns, and release evidence
-  unless the maintainer explicitly authorizes deleting exact UIDs;
-- never delete the canonical Project or repository as tutorial cleanup.
+```bash
+git switch development
+mainsequence project current --debug
+git status --short --branch
+```
 
-You have completed the tutorial when you can explain, in plain language, the
-difference between code in a Project, a governed table, the process that updates
-it, one frozen runtime image, a Job definition, one JobRun attempt, a discovered
-consumer resource, and a deployed release.
+The Project UID remains `6ef49578-7630-45a9-b968-5f00fb8f1ff9`; the Git branch and ProjectBranch UID
+change. In the platform ProjectBranch detail, the read-only Organization Environment name must be
+the non-production environment configured for exact branch `development`. That read-only field is
+proof of backend assignment, not an input.
+
+### Build independent development data
+
+Repeat checkpoints 3 and 4 on `development`:
+
+```bash
+uv run --env-file .env mainsequence migrations upgrade \
+  --provider mainsequence_sdk_tutorial.migrations:migration \
+  head
+
+uv run --env-file .env python scripts/seed_instruments.py
+uv run --env-file .env python scripts/market_pipeline_launcher.py
+uv run --env-file .env python scripts/inspect_market_data.py
+```
+
+The identifiers have not changed. The branch context has. Platform-managed MetaTables with those
+identifiers belong to the development branch's environment, so these rows are independent from the
+production rows. Creating a branch never copies tables, history, Secrets, Constants, Jobs,
+releases, or data from another environment.
+
+### Create only the development API release
+
+Publish a development revision, create its image, and list the resources discovered at that exact
+commit:
+
+```bash
+mainsequence project sync --path . \
+  --message "Prepare the development tutorial API" \
+  --dry-run
+
+mainsequence project sync --path . \
+  --message "Prepare the development tutorial API"
+
+mainsequence project images create --path .
+mainsequence project project_resource list --path .
+```
+
+Create the branch-owned FastAPI release with automation enabled:
+
+```bash
+mainsequence project project_resource create_fastapi \
+  --path . \
+  --resource-uid <DEVELOPMENT_FASTAPI_RESOURCE_UID> \
+  --related-image-uid <DEVELOPMENT_IMAGE_UID> \
+  --automatic-deployment
+```
+
+Do not create another dashboard release. The one manual dashboard from `main` can consume either
+API URL, which makes it a useful comparison tool.
+
+Open the development FastAPI URL and inspect:
+
+```bash
+curl <DEVELOPMENT_FASTAPI_URL>/deployment-context
+curl '<DEVELOPMENT_FASTAPI_URL>/market/latest?symbol=SPY'
+```
+
+The first response must say `repository_branch: development`,
+`context_source: backend-derived`, and `DEVELOPMENT PREVIEW`. The second reads the development
+environment's published data. Neither request supplies an environment selector.
+
+### Prove that the API follows Git automatically
+
+Creating a release with automation enabled proves configuration, not an automatic rotation. Make
+one later development sync. Even if the product source is unchanged, `project sync` advances the
+Project package version, requests the backend's branch-qualified tag, commits, and pushes both:
+
+```bash
+mainsequence project sync --path . \
+  --message "Verify automatic development API deployment" \
+  --dry-run
+
+mainsequence project sync --path . \
+  --message "Verify automatic development API deployment"
+
+git rev-parse HEAD
+```
+
+Wait for repository processing to finish, then inspect the platform's DeploymentRun for the
+development FastAPI release. It must have:
+
+- source `repository_event`;
+- the exact full commit printed by `git rev-parse HEAD`;
+- a successful terminal state;
+- the development FastAPI release as its target.
+
+Refresh `<DEVELOPMENT_FASTAPI_URL>/deployment-context` and the market query. They must still answer
+from `development`. No dashboard DeploymentRun should exist for this repository event, because the
+dashboard's automatic-deployment switch is off.
+
+### Compare both experiences in one dashboard
+
+In the main dashboard, enter the main FastAPI URL. It shows `PRODUCTION`. Then enter the development
+FastAPI URL. The same dashboard shows the highlighted `DEVELOPMENT PREVIEW` banner and reads the
+development dataset. This is a visible comparison of two ProjectBranches and two derived
+environments without duplicating the Project or the consumer.
+
+Return the checkout to `main` when the comparison is complete:
+
+```bash
+git switch main
+mainsequence project current --debug
+```
+
+Moving code from `development` to `main` is an ordinary reviewed Git promotion. It does not copy
+data or configuration between environments. After an approved merge, the already-enabled main
+FastAPI release can follow the eligible main repository event; the dashboard remains manual.
+
+You should now be able to explain the whole product without code:
+
+1. The instrument MetaTable gives SPY, QQQ, and IWM stable governed identities.
+2. `DailyMarketBar` obtains completed real observations and publishes one row per day and symbol.
+3. `DailyMarketMetric` declares the bars as a dependency and measures returns and volatility.
+4. FastAPI reads the two published tables and returns exact pinned Command Center contracts.
+5. Command Center and one manual Streamlit dashboard consume that same API.
+6. Each Git branch resolves to its own backend-assigned environment and branch-owned resources.
+7. Eligible repository events rotate only the automatic FastAPI releases and record exact-commit
+   DeploymentRuns.
+
+Safe repetition means rerunning migration, seed, and DataNodes without inventing duplicate
+identities or rows. Safe cleanup means removing only temporary permission grants and disposable
+releases created for the exercise. Published historical data and migration history are retained by
+default; deleting them is a separate governed maintenance decision, not a casual tutorial reset.
+
+When this tutorial is maintained, the agent must refresh evidence at five independent gates:
+
+- **data truth:** a live no-key source still works and the recorded fixture remains attributable;
+- **measurement truth:** formulas, warm-up, grain, and incremental behavior still agree;
+- **API truth:** pinned discovery and response schemas still validate and Command Center executes
+  them in direct mode;
+- **delivery truth:** both API releases are automatic, the dashboard is manual, and a later eligible
+  event produces the expected successful FastAPI DeploymentRun only;
+- **beginner truth:** a new learner can understand why each object exists, what changed, and how the
+  result connects to the next checkpoint.
+
+Checkpoint proof: you can compare main and development in one dashboard, trace each response to its
+ProjectBranch, explain why the environment was derived rather than selected, identify which release
+followed Git automatically, and state why passing tests alone does not prove that the live source,
+platform, deployment, or beginner experience is current.

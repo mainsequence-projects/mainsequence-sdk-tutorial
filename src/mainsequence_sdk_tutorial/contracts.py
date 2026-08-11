@@ -27,7 +27,7 @@ ALEMBIC_VERSION_IDENTIFIER = "mainsequence_sdk_tutorial.alembic_version"
 MIGRATION_PROVIDER = "mainsequence_sdk_tutorial.migrations:migration"
 JOB_NAME = "MainSequence SDK Tutorial - Daily Price Update"
 JOB_ENTRYPOINT = "scripts/daily_price_launcher.py"
-FASTAPI_ENTRYPOINT = "src/apis/tutorial_api/main.py"
+FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"
 DASHBOARD_ENTRYPOINT = "dashboards/tutorial_price_dashboard/app.py"
 
 

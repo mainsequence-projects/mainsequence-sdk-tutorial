@@ -145,7 +145,7 @@ The important files are:
 | `scripts/seed_assets.py` | idempotent Asset fixture |
 | `scripts/daily_price_launcher.py` | local and Job entrypoint |
 | `scripts/inspect_prices.py` | terminal consumer |
-| `src/apis/tutorial_api/main.py` | FastAPI consumer |
+| `api/tutorial_api/main.py` | FastAPI consumer and discoverable release entrypoint |
 | `dashboards/tutorial_price_dashboard/app.py` | Streamlit consumer |
 
 The two assets and four price observations are deliberately fixed. A repeat run
@@ -283,8 +283,7 @@ identifier is visible, and the temporary permission appears and is removed.
 Start the local API:
 
 ```bash
-uv run --env-file .env uvicorn apis.tutorial_api.main:app \
-  --app-dir src \
+uv run --env-file .env uvicorn api.tutorial_api.main:app \
   --host 127.0.0.1 \
   --port 8001
 ```
@@ -402,6 +401,11 @@ reason to create a duplicate Job. Read its sanitized logs and classify the
 failure before retrying.
 
 List resources discovered for the pushed commit:
+
+Main Sequence discovers deployable consumers by their Project paths. FastAPI
+must use `api/<name>/main.py`; Streamlit must use
+`dashboards/<name>/app.py`, with a `README.md` in the same dashboard directory.
+These are platform discovery contracts, not arbitrary folder suggestions.
 
 ```bash
 uv run --env-file .env mainsequence project project_resource list --path .

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from apis.tutorial_api import main
+from api.tutorial_api import main
 from mainsequence_sdk_tutorial.contracts import DAILY_PRICE_TABLE_IDENTIFIER
 
 

@@ -1,0 +1,19 @@
+{
+  "name": "MainSequence Tutorial Helper",
+  "description": "Guides beginners through the canonical MainSequence SDK tutorial using verified repository documentation and a deterministic lookup tool.",
+  "version": "1.0.0",
+  "skills": [
+    {
+      "id": "tutorial-guidance",
+      "name": "Tutorial Guidance",
+      "description": "Explain tutorial concepts, checkpoints, expected results, and next steps from the canonical project documentation.",
+      "tags": ["mainsequence", "tutorial", "beginner", "documentation"],
+      "examples": [
+        "I am at checkpoint 4. Explain what the two DataNodes do and what I should see.",
+        "Why does the API deploy automatically while the dashboard stays manual?",
+        "Which tutorial checkpoint should I complete next?"
+      ],
+      "path": ".agents/skills/tutorial-guidance/SKILL.md"
+    }
+  ]
+}

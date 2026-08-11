@@ -14,9 +14,11 @@ FastAPI implementing pinned Command Center SDK contracts
 Command Center and Streamlit consumers
         ↓
 main and development ProjectBranches with automatic API-only delivery
+        ↓
+MainSequence Tutorial Helper backed by the same canonical documentation
 ```
 
-The final checkpoint shows the same Project in two safe working areas: production and development.
+Checkpoint 10 shows the same Project in two safe working areas: production and development.
 Main Sequence selects the correct area from the Git branch; the learner never enters an
 environment identifier. After a tested code update, each FastAPI release can move to the new
 version automatically. The single Streamlit dashboard stays fixed, so pointing it at each API
@@ -31,6 +33,11 @@ The Project is also enriched with project-local Main Sequence skills. Those skil
 agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters
 before asking an agent to change the product.
+
+The final project surface is the MainSequence Tutorial Helper. Its project-owned skill uses the
+read-only `mainsequence-tutorial-helper` CLI to list, retrieve, and search sections of the single
+tutorial. The command returns documentation evidence; the agent turns that evidence into a clear
+beginner explanation.
 
 Start with the [single tutorial](docs/index.md). The
 [maintainer design contract](docs/design-contract.md) defines what the same tutorial must continue

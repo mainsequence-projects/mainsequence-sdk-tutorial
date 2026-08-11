@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tutorial Guidance"
+  short_description: "Guide beginners through the SDK tutorial"
+  default_prompt: "Use $tutorial-guidance to answer my tutorial question from the canonical project documentation."

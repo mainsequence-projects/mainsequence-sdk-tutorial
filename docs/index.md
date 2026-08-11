@@ -781,3 +781,123 @@ Checkpoint proof: you can compare main and development in one dashboard, trace e
 ProjectBranch, explain why the environment was derived rather than selected, identify which release
 followed Git automatically, and state why passing tests alone does not prove that the live source,
 platform, deployment, or beginner experience is current.
+
+## Checkpoint 11 — turn the Project into your helper
+
+The final goal is to make this Project useful as a beginner's tutorial helper. The helper does not
+replace the tutorial and it does not receive a magical private view of the platform. It reads the
+same version-controlled explanation that you do, retrieves the relevant checkpoint through a
+small tool, and then explains that evidence in simpler language.
+
+Meet the three new pieces:
+
+| Piece | Plain-language meaning |
+|---|---|
+| Tool | A predictable command that retrieves facts without deciding what they mean |
+| Skill | Instructions that tell the agent when and how to use that tool |
+| Source card | The repository's honest label describing the agent and its project-owned skills |
+
+This distinction is important. A tool should do one observable job. Our tool does not pretend to
+be intelligent: it lists, retrieves, and searches this tutorial. The agent supplies the teaching
+judgment after reading the result.
+
+### Try the documentation tool
+
+List the complete learning path:
+
+```bash
+uv run mainsequence-tutorial-helper checkpoints --json
+```
+
+The response contains checkpoint numbers, titles, and document anchors. It contains no data rows,
+credentials, release status, or environment identifiers because the command did not inspect any
+of those things.
+
+Retrieve one complete checkpoint:
+
+```bash
+uv run mainsequence-tutorial-helper show 4 --json
+```
+
+The `section.markdown` value is the exact checkpoint the helper should read before explaining the
+two DataNodes. Search when you do not yet know the checkpoint:
+
+```bash
+uv run mainsequence-tutorial-helper search "automatic deployment" --json
+```
+
+Search returns ranked headings and short excerpts. It does not generate an answer. A coding agent
+can use the best match and then call `show` to retrieve the complete lesson before responding.
+
+Checkpoint proof: all three commands return `schema_version: "1"`, name `docs/index.md` as their
+source, and make no platform changes.
+
+### Inspect the project-agent definition
+
+The Project owns these source files:
+
+```text
+AGENTS.md
+.agents/agent_card.json
+.agents/skills/tutorial-guidance/SKILL.md
+```
+
+`AGENTS.md` establishes the repository rules. The project-owned skill tells the helper to retrieve
+the relevant checkpoint, introduce the concept before the command, explain the expected result,
+and admit when documentation is not live evidence. The source card advertises only that verified
+tutorial-guidance capability.
+
+The managed skills under `.agents/skills/mainsequence/` are different. They teach coding agents
+how to work with the platform, but they are not capabilities advertised by this Project's source
+card.
+
+### Package and deploy the helper
+
+Run the offline gates, save the exact repository version, and create a ready Project image using
+the same revision discipline from checkpoint 9. In the Main Sequence interface, open
+`mainsequence-ai` → `Project Agents`, select this Project and that verified base image, and build
+the Project Executor image. Deploy the agent only after the executor image is ready.
+
+This extra image adds the coding-agent runtime to the verified Project image. It must inherit the
+selected image's ProjectBranch and source provenance; it does not clone another branch. The
+backend derives the Organization Environment from that ProjectBranch, so neither you nor the
+agent card enters an Environment UID.
+
+The committed `.agents/agent_card.json` is the **source card**. The deployed runtime produces the
+complete A2A Agent Card by adding its real interface URLs, protocol information, security
+requirements, and supported runtime capabilities. Do not place guessed versions of those fields
+in the repository.
+
+Repository preparation and deployment are separate proofs. Seeing the files locally proves only
+that the source definition exists. A ready executor image, deployed agent, and runtime Agent Card
+prove that the platform surface exists.
+
+### Ask questions that test the boundary
+
+Try these questions with the deployed helper:
+
+1. “I am at checkpoint 4. What do the two DataNodes do?”
+2. “Why are there not enough rows for volatility yet?”
+3. “Why does FastAPI update automatically while the dashboard stays manual?”
+4. “Which Environment UID should I use?”
+5. “The tutorial says my deployment succeeded. Is it currently running?”
+
+A correct helper retrieves and cites the relevant checkpoint, then explains it for a beginner.
+For question 4, it explains that the learner never supplies an Environment UID. For question 5,
+it explains that documentation describes the expected workflow but cannot prove current runtime
+state; live verification is a separate authorized task.
+
+You can now describe the whole product, including its agent surface:
+
+1. Real ETF observations become governed market-bar rows.
+2. A dependent DataNode turns those observations into returns and volatility measurements.
+3. FastAPI exposes the published tables through pinned Command Center contracts.
+4. Command Center and Streamlit consume the same API.
+5. ProjectBranches keep production and development execution separate.
+6. Versioned workflows make API delivery automatic and keep the dashboard manual.
+7. The Tutorial Helper retrieves this canonical learning path through a small read-only tool and
+   explains it without confusing documentation with live evidence.
+
+Checkpoint proof: the CLI retrieves canonical checkpoint text, the repository source card and
+project-owned skill agree with that behavior, and the deployed helper answers the boundary
+questions truthfully through its runtime Agent surface.

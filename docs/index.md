@@ -358,10 +358,13 @@ Select SPY, QQQ, and IWM. The dashboard requests `/market/latest`, `/market/bars
 `/market/metrics`. It does not read a MetaTable directly. That makes the Command Center exercise
 and the dashboard an honest comparison of two consumers of one API contract.
 
-The dashboard also reads `/deployment-context`. Local FastAPI shows `LOCAL DEVELOPMENT`; later,
-entering the released main or development API URL gives an obvious production or preview banner.
-That banner is presentation, not authorization. Data access remains bound to the API runtime's
-backend-derived ProjectBranch.
+The dashboard also asks the API, “Which branch are you running?” through `/deployment-context`.
+Local FastAPI answers `LOCAL DEVELOPMENT`. A released API answers `PRODUCTION` or
+`DEVELOPMENT PREVIEW`.
+
+The banner helps a person avoid confusing the two APIs. It is only a label: it cannot grant access
+or change environments. Main Sequence has already assigned the running API to its branch before
+the request arrives.
 
 For a non-local API, enter its root in the sidebar or set the project-owned
 `TUTORIAL_API_BASE_URL` configuration value through the supported release environment workflow.
@@ -370,11 +373,42 @@ Do not hard-code a workstation URL into source.
 Checkpoint proof: the displayed snapshot, price history, and measurements agree with FastAPI and
 Command Center for the selected symbol.
 
-## Checkpoint 9 — version, schedule, and release one revision
+## Checkpoint 9 — put one tested version online
 
-An image freezes one pushed Project revision. A Job points to an entrypoint in that image. A
-JobRun is one observable execution attempt. A ResourceRelease deploys a discovered API or dashboard
-from an image whose source commit matches the resource commit.
+The goal of this checkpoint is simple: take the exact code you tested and make it runnable on the
+platform.
+
+Before the commands, meet the objects involved:
+
+| Platform term | Plain-language meaning |
+|---|---|
+| Git commit | A saved snapshot of the Project files |
+| Image | A packaged, runnable copy of one saved snapshot |
+| Job | The instructions for what to run and when to run it |
+| JobRun | The record of one attempt to follow those instructions |
+| Release | A stable online home for an API or dashboard |
+| Automatic deployment | Permission for a release to follow a later eligible Git update without being rebuilt manually |
+
+These objects stay separate so you can answer practical questions: Which code is online? Did the
+daily update run? Did it succeed? Did the API move to a newer version?
+
+### Why only the API updates automatically
+
+The FastAPI service is the shared doorway to the data. After a tested update is published, we want
+that doorway to follow the new version automatically.
+
+The dashboard is different. It is our stable comparison screen. We keep it on a known image until
+someone deliberately changes it. This lets one dashboard compare the production and development
+APIs without the dashboard itself changing at the same time.
+
+So the rule is:
+
+```text
+FastAPI release   → follows eligible repository updates automatically
+Dashboard release → stays on its chosen image until a person changes it
+```
+
+### Save and package the tested code
 
 First run all local gates and preview the Git/backend-visible sync:
 
@@ -389,9 +423,11 @@ mainsequence project sync --path . \
   --dry-run
 ```
 
-Only when the preview contains this tutorial and no unrelated work, run the same command without
-`--dry-run`. It updates the Project version, lock/export, commit, backend-owned tag, and remote
-branch.
+`--dry-run` is a rehearsal. It shows what would be published but changes nothing. Continue only
+when the preview contains this tutorial and no unrelated files.
+
+Run the same command without `--dry-run`. The command saves the files in Git, gives the saved
+version the platform-approved label, and pushes both to the remote repository.
 
 Create and record a ready image from that pushed commit:
 
@@ -399,7 +435,12 @@ Create and record a ready image from that pushed commit:
 mainsequence project images create --path .
 ```
 
-Create one daily Job for the root dependency tree:
+The image command packages that saved version. Record the returned `<IMAGE_UID>`; later commands
+use it to ensure the Job, API, and dashboard all run the same code.
+
+### Schedule the market pipeline
+
+Create one daily Job for the complete pipeline:
 
 ```bash
 mainsequence project jobs create \
@@ -412,7 +453,8 @@ mainsequence project jobs create \
   --schedule-recurring
 ```
 
-Trigger it once and inspect its terminal result and sanitized logs:
+The Job is the reusable schedule. It has not proven that the code works remotely yet. Trigger one
+JobRun and inspect the result and sanitized logs:
 
 ```bash
 mainsequence project jobs run <JOB_UID>
@@ -422,63 +464,126 @@ mainsequence project jobs runs logs <JOB_RUN_UID> \
   --max-wait-seconds 900
 ```
 
-List resources at the remote branch head, then release the API and dashboard from the same image.
-The two final flags are deliberate: repository events may rotate the API, while the dashboard
-stays on this selected image until someone performs an explicit manual change.
+One successful JobRun means this particular attempt completed. A failed run is still useful: it
+keeps the error and logs so you can investigate instead of creating a duplicate Job.
+
+### Declare the API and dashboard releases
+
+List the API and dashboard discovered in the saved Project version. The release configuration is
+not a one-time command hidden in someone's terminal. It is saved with the Project in
+`.mainsequence/workflows/tutorial-releases.yaml` so another learner, maintainer, or coding agent
+can see the intended behavior before changing it:
 
 ```bash
 mainsequence project project_resource list --path .
-
-mainsequence project project_resource create_fastapi \
-  --path . \
-  --resource-uid <FASTAPI_RESOURCE_UID> \
-  --related-image-uid <IMAGE_UID> \
-  --automatic-deployment
-
-mainsequence project project_resource create_dashboard \
-  --path . \
-  --resource-uid <DASHBOARD_RESOURCE_UID> \
-  --related-image-uid <IMAGE_UID> \
-  --no-automatic-deployment
 ```
 
-Release creation performs the first deployment. It does not yet prove repository automation.
-`--automatic-deployment` persists the FastAPI master switch and the backend creates its default
-branch-aware tag policy. For `main`, that policy accepts the backend's stable SemVer tag. A future
-`mainsequence project sync` asks the backend for the correct tag, pushes the exact commit and tag,
-and lets the signed repository event create a new DeploymentRun with source `repository_event`.
+Now open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. The leading dot means
+`.mainsequence` is a Project configuration folder; it is still ordinary version-controlled text.
+You do not need to memorize every field. Start with the two small automation blocks below.
 
-The backend then reconciles the FastAPI resource at that full commit, builds or reuses the matching
-image, and rotates the existing release. It does not deploy the Organization Environment. Because
-the dashboard was created with `--no-automatic-deployment`, the same repository event must not
-rotate it.
+The `main` branch version contains two release declarations. Read their small automation blocks:
+
+```yaml
+- key: tutorial-fastapi-release
+  kind: resource_release
+  spec:
+    release_kind: fastapi
+    automatic_redeployment:
+      enabled: true
+
+- key: tutorial-dashboard-release
+  kind: resource_release
+  spec:
+    release_kind: streamlit_dashboard
+    automatic_redeployment:
+      enabled: false
+```
+
+In plain language:
+
+- `enabled: true` tells the FastAPI release that it may follow a later eligible Project update.
+- `enabled: false` tells the dashboard to remain on its selected image.
+
+The full file also records the API/dashboard resource UIDs and image UID used for the first
+deployment. Those objects must belong to this exact ProjectBranch and saved commit. They do not
+select an Organization Environment; the ProjectBranch already implies it.
+
+Do not copy a workflow from another branch and replace internal IDs by guesswork. When the file
+must be created or changed, ask the project coding agent to follow its `project-workflows` skill:
+retrieve the live template for the exact ProjectBranch, edit the advertised version, and run the
+backend's read-only workflow validator. Commit only when the response says `valid: true` with no
+errors. The backend—not the learner—owns parsing and applying the declaration.
+
+Pushing a valid workflow creates or updates what it declares. Removing a declaration later does
+not delete an existing release. A successful push also does **not** prove that an automatic update
+works; you will prove that in checkpoint 10 with a later eligible Git update and its DeploymentRun.
+
+When that later update happens, the platform should do this:
+
+```text
+new tested Git version
+        ↓
+repository notification reaches Main Sequence
+        ↓
+FastAPI automatic-deployment rule is checked
+        ↓
+matching image is built or reused
+        ↓
+FastAPI release moves to the new version
+        ↓
+DeploymentRun keeps the receipt
+
+Dashboard release does not move
+```
+
+A **DeploymentRun** is the receipt for one deployment attempt. It records which release was
+targeted, which exact Git commit was selected, why the attempt started, and whether it succeeded.
+The Organization Environment is not what gets deployed; only the branch-owned API release moves to
+a newer code version.
 
 Do not combine a successful Job from an older commit with API or dashboard evidence from a newer
 one. The pushed commit, image provenance, Job, project resources, and releases must describe one
 revision.
 
-Checkpoint proof: one JobRun succeeds, both resources are discovered, the image and resources
-share the same commit, each release answers from that revision, the FastAPI release reports
-`automatic_deployment=true`, and the dashboard reports `automatic_deployment=false`.
+Checkpoint proof: one JobRun succeeds, both resources are discovered, and the image, Job, API, and
+dashboard point to the intended saved commit. The workflow passes backend validation and its
+repository-event action succeeds. The FastAPI release says `automatic_deployment=true`; the
+dashboard says `automatic_deployment=false`.
 
-## Checkpoint 10 — compare development and production
+## Checkpoint 10 — see the same Project in development and production
 
-Now use a second ProjectBranch to see the difference between code branches and Organization
-Environments. This is still one logical Project. The platform owns the mapping:
+The goal is to compare two safe working areas of the same Project.
+
+Think of the Project as one house with two rooms. The rooms share the Project's purpose and source
+repository, but each can have its own data, Jobs, releases, and deployment history.
+
+| Term | What it means here |
+|---|---|
+| Project | The complete market-data product |
+| Git branch | A named line of code changes, such as `main` or `development` |
+| ProjectBranch | Main Sequence's record for that exact Git branch and its runtime resources |
+| Organization Environment | The separate data and configuration area assigned to the branch |
+
+The platform connects the rooms by exact branch name:
 
 ```text
 main branch        → production Organization Environment
 development branch → development Organization Environment
 ```
 
-The Organization administrator must already have created the non-production environment with
-required branch exactly `development`. The `development` ProjectBranch must also be registered for
-this Project. You do not enter an environment UID anywhere.
+This assignment is automatic from the branch. You never type, copy, or send an Environment UID.
+Application code also never chooses an environment.
 
-At the backend revision used to write this tutorial, automatic creation of an unknown
-ProjectBranch from its first signed push is designed but not deployed. If the next command cannot
-resolve `development`, stop and report that platform provisioning blocker. Do not call a raw API,
-copy a UID, or silently fall back to production.
+### Before you switch branches
+
+An Organization administrator must prepare the development environment once and associate it with
+the exact branch name `development`. The Project must also show a registered `development`
+ProjectBranch.
+
+If `development` is not ready, ask the platform administrator to finish that setup. Stop here
+instead of pasting internal IDs or using production as a substitute. Nothing is wrong with your
+market-data code; the second working area simply does not exist yet.
 
 Switch to the prepared branch and verify that this same checkout resolves a different
 ProjectBranch:
@@ -489,10 +594,16 @@ mainsequence project current --debug
 git status --short --branch
 ```
 
-The Project UID remains `6ef49578-7630-45a9-b968-5f00fb8f1ff9`; the Git branch and ProjectBranch UID
-change. In the platform ProjectBranch detail, the read-only Organization Environment name must be
-the non-production environment configured for exact branch `development`. That read-only field is
-proof of backend assignment, not an input.
+Expected result:
+
+- the Project UID remains `6ef49578-7630-45a9-b968-5f00fb8f1ff9`, because this is still the same
+  product;
+- the Git branch is now `development`;
+- the ProjectBranch UID is different, because the platform keeps separate records for the two
+  branches;
+- the platform shows the development Organization Environment as read-only information.
+
+That last item is something you confirm, not something you enter.
 
 ### Build independent development data
 
@@ -508,15 +619,20 @@ uv run --env-file .env python scripts/market_pipeline_launcher.py
 uv run --env-file .env python scripts/inspect_market_data.py
 ```
 
-The identifiers have not changed. The branch context has. Platform-managed MetaTables with those
-identifiers belong to the development branch's environment, so these rows are independent from the
-production rows. Creating a branch never copies tables, history, Secrets, Constants, Jobs,
-releases, or data from another environment.
+The table names stay the same because the product still means the same thing. The surrounding
+environment is different, so the rows are separate.
 
-### Create only the development API release
+For example, development can publish today's SPY row while production still contains yesterday's
+row. Updating development does not alter production. This is useful because a learner can test the
+full pipeline without treating production data as a scratchpad.
 
-Publish a development revision, create its image, and list the resources discovered at that exact
-commit:
+Creating a branch does not copy tables, history, Secrets, Constants, Jobs, releases, or data. Each
+working area starts with only the resources explicitly created there.
+
+### Declare only the development API release
+
+Publish the tested development files, package them into an image, and list the API resource found
+in that saved version:
 
 ```bash
 mainsequence project sync --path . \
@@ -530,18 +646,27 @@ mainsequence project images create --path .
 mainsequence project project_resource list --path .
 ```
 
-Create the branch-owned FastAPI release with automation enabled:
+Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it is shorter
+because development deliberately owns no dashboard release.
 
-```bash
-mainsequence project project_resource create_fastapi \
-  --path . \
-  --resource-uid <DEVELOPMENT_FASTAPI_RESOURCE_UID> \
-  --related-image-uid <DEVELOPMENT_IMAGE_UID> \
-  --automatic-deployment
+The `development` version of the workflow contains only this release intent:
+
+```yaml
+- key: tutorial-fastapi-release
+  kind: resource_release
+  spec:
+    release_kind: fastapi
+    automatic_redeployment:
+      enabled: true
 ```
 
-Do not create another dashboard release. The one manual dashboard from `main` can consume either
-API URL, which makes it a useful comparison tool.
+The complete declaration records the development resource and verified development image used for
+the initial release. The backend validator rejects cross-branch inputs. When this valid file is
+pushed, repository processing creates or updates the development FastAPI release and preserves its
+branch-aware automatic-redeployment policy.
+
+Do not add a development dashboard declaration. The one stable dashboard from `main` can point to
+either API URL. Keeping the screen unchanged makes the API and data differences easier to see.
 
 Open the development FastAPI URL and inspect:
 
@@ -550,15 +675,28 @@ curl <DEVELOPMENT_FASTAPI_URL>/deployment-context
 curl '<DEVELOPMENT_FASTAPI_URL>/market/latest?symbol=SPY'
 ```
 
-The first response must say `repository_branch: development`,
-`context_source: backend-derived`, and `DEVELOPMENT PREVIEW`. The second reads the development
-environment's published data. Neither request supplies an environment selector.
+The first response should contain the important parts below:
 
-### Prove that the API follows Git automatically
+```json
+{
+  "context_source": "backend-derived",
+  "repository_branch": "development",
+  "experience": {
+    "label": "DEVELOPMENT PREVIEW"
+  }
+}
+```
 
-Creating a release with automation enabled proves configuration, not an automatic rotation. Make
-one later development sync. Even if the product source is unchanged, `project sync` advances the
-Project package version, requests the backend's branch-qualified tag, commits, and pushes both:
+This means the running API learned its branch from Main Sequence. The second request reads the
+development data. Neither request selects or names an Organization Environment.
+
+### Prove that automatic deployment really happened
+
+Turning on a setting is not proof that the behavior works. We need a later saved version and a
+successful deployment receipt.
+
+Run one more development sync. The command advances the Project version, asks the backend for the
+correct development version label, and pushes the saved commit plus that label:
 
 ```bash
 mainsequence project sync --path . \
@@ -571,24 +709,34 @@ mainsequence project sync --path . \
 git rev-parse HEAD
 ```
 
-Wait for repository processing to finish, then inspect the platform's DeploymentRun for the
-development FastAPI release. It must have:
+`git rev-parse HEAD` prints the exact identity of the saved code. Keep it for comparison.
 
-- source `repository_event`;
-- the exact full commit printed by `git rev-parse HEAD`;
-- a successful terminal state;
-- the development FastAPI release as its target.
+Wait for repository processing to finish, then open the platform's DeploymentRun for the
+development FastAPI release. Read it as a receipt:
+
+| Receipt field | Expected value | What it tells you |
+|---|---|---|
+| Source | `repository_event` | Git, not a manual deploy button, started the attempt |
+| Commit | The value printed by `git rev-parse HEAD` | The API used the expected code |
+| State | Successful terminal state | The deployment finished rather than merely starting |
+| Target | Development FastAPI release | The correct release moved |
 
 Refresh `<DEVELOPMENT_FASTAPI_URL>/deployment-context` and the market query. They must still answer
-from `development`. No dashboard DeploymentRun should exist for this repository event, because the
-dashboard's automatic-deployment switch is off.
+from `development`.
+
+Also confirm that this Git update did **not** create a dashboard DeploymentRun. That absence is
+intentional: the dashboard's automatic-deployment switch is off.
 
 ### Compare both experiences in one dashboard
 
-In the main dashboard, enter the main FastAPI URL. It shows `PRODUCTION`. Then enter the development
-FastAPI URL. The same dashboard shows the highlighted `DEVELOPMENT PREVIEW` banner and reads the
-development dataset. This is a visible comparison of two ProjectBranches and two derived
-environments without duplicating the Project or the consumer.
+Open the stable dashboard and try both API URLs:
+
+1. Enter the main FastAPI URL. The dashboard shows `PRODUCTION` and reads production data.
+2. Enter the development FastAPI URL. The same dashboard highlights `DEVELOPMENT PREVIEW` and reads
+   development data.
+
+The screen did not change; only the API it contacted changed. This makes the boundary visible to a
+beginner: one Project and one dashboard, but two branch-owned APIs and two separate data areas.
 
 Return the checkout to `main` when the comparison is complete:
 
@@ -597,9 +745,10 @@ git switch main
 mainsequence project current --debug
 ```
 
-Moving code from `development` to `main` is an ordinary reviewed Git promotion. It does not copy
-data or configuration between environments. After an approved merge, the already-enabled main
-FastAPI release can follow the eligible main repository event; the dashboard remains manual.
+Moving tested code from `development` to `main` happens through the normal reviewed Git process.
+It does not copy development data or configuration into production. After an approved merge, the
+main FastAPI release can follow the eligible main update automatically. The dashboard still waits
+for an explicit manual change.
 
 You should now be able to explain the whole product without code:
 

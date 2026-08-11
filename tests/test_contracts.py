@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import re
 from pathlib import Path
 
 import pytest
@@ -70,18 +69,11 @@ def test_release_entrypoints_follow_platform_discovery_contract() -> None:
 
 def test_tutorial_enables_automatic_delivery_only_for_fastapi() -> None:
     tutorial = (PROJECT_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
-    command_blocks = re.findall(r"```bash\n(.*?)```", tutorial, flags=re.DOTALL)
-    fastapi_create_blocks = [
-        block for block in command_blocks if "project_resource create_fastapi" in block
-    ]
-    dashboard_create_blocks = [
-        block for block in command_blocks if "project_resource create_dashboard" in block
-    ]
 
-    assert len(fastapi_create_blocks) == 2
-    assert all("--automatic-deployment" in block for block in fastapi_create_blocks)
-    assert len(dashboard_create_blocks) == 1
-    assert "--no-automatic-deployment" in dashboard_create_blocks[0]
+    assert ".mainsequence/workflows/tutorial-releases.yaml" in tutorial
+    assert "automatic_redeployment:" in tutorial
+    assert "project_resource create_fastapi" not in tutorial
+    assert "project_resource create_dashboard" not in tutorial
 
 
 @pytest.mark.parametrize(

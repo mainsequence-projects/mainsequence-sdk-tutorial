@@ -241,11 +241,23 @@ contract without duplicating database access or analytics.
 
 ## Branch environments and automatic delivery contract
 
-`main` and `development` are ProjectBranches of the same Project, not two Projects. Each branch is
-assigned to its matching Organization Environment by the backend and owns its own images, Jobs,
-releases, and deployment history. Platform-managed MetaTables use the branch environment, so the
-same logical table identifiers may resolve to separate environment-scoped rows and data. Creating
-the branch does not copy tables, history, Jobs, releases, Secrets, Constants, or data from `main`.
+The learner-facing promise must be explained before the implementation details:
+
+- this is one product with two safe working areas, not two unrelated Projects;
+- `main` is the production area and `development` is the preview area;
+- Main Sequence chooses the area from the exact Git branch, so the learner never enters an
+  Environment UID;
+- both areas may use the same table names while keeping their rows separate;
+- the API follows eligible code updates automatically, while the dashboard stays on a known
+  version until a person changes it;
+- a DeploymentRun is the human-readable receipt proving what was deployed and whether it worked.
+
+Technical names may follow those explanations. `main` and `development` are ProjectBranches of the
+same Project. Each branch is assigned to its matching Organization Environment by the backend and
+owns its own images, Jobs, releases, and deployment history. Platform-managed MetaTables use the
+branch environment, so the same logical table identifiers may resolve to separate
+environment-scoped rows and data. Creating the branch does not copy tables, history, Jobs,
+releases, Secrets, Constants, or data from `main`.
 
 The tutorial deliberately configures release automation asymmetrically:
 
@@ -253,6 +265,21 @@ The tutorial deliberately configures release automation asymmetrically:
 |---|---|---|
 | FastAPI | `main` and `development` | Enabled explicitly on each branch-owned release |
 | Streamlit dashboard | `main` only | Disabled explicitly; it remains on its selected image until a manual action changes it |
+
+The branch-owned deployment policy is maintained as code in the direct workflow file
+`.mainsequence/workflows/tutorial-releases.yaml`, not as a sequence of ad hoc release commands.
+The `main` version declares the FastAPI release with
+`automatic_redeployment.enabled: true` and the dashboard with `enabled: false`. The
+`development` version declares only its FastAPI release with `enabled: true`. The workflow's
+resource and image UIDs establish the initial same-branch, same-revision deployment inputs; they
+are not environment selectors.
+
+Before either branch version is committed, the maintainer or project coding agent retrieves the
+current template from that exact ProjectBranch's `workflow-template` endpoint and sends the
+proposed path and content to its `validate-workflow` endpoint. Only a valid direct `.yaml` or
+`.yml` child is committed. Repository processing owns application and records the result. Removing
+a declaration does not delete an existing release, and a successful Git push alone does not prove
+deployment success.
 
 Automatic deployment means repository-driven source promotion for one durable release. It does not
 deploy an environment and does not copy environment state. Runtime release creation deploys the
@@ -276,6 +303,18 @@ The dashboard can point first at the main FastAPI URL and then at the developmen
 visible banner must change from `PRODUCTION` to `DEVELOPMENT PREVIEW`, while the dashboard release
 itself remains manual. This isolates the lesson: one consumer, two branch-owned APIs, two derived
 environments, and only the API following repository changes automatically.
+
+The learner tutorial must not lead with phrases such as “branch-aware tag policy,” “signed
+repository event,” “exact full commit SHA,” or “automatic rotation.” When those phrases are needed
+for verification, introduce them after the plain-language sequence and immediately explain:
+
+| Technical phrase | Required beginner explanation |
+|---|---|
+| Branch-aware tag policy | The backend gives each branch the correct version-label rule |
+| Repository event | Git notified Main Sequence that a saved version changed |
+| Exact commit SHA | The unique identity of the saved code |
+| Automatic rotation | The existing API release moved to that saved code |
+| DeploymentRun | The receipt for one deployment attempt |
 
 ## Beginner content contract
 
@@ -345,6 +384,8 @@ portion required for the product and links advanced detail outside the required 
 - released API discovery and responses still validate;
 - main and development FastAPI releases each report `automatic_deployment=true`;
 - the main dashboard reports `automatic_deployment=false`;
+- both branch versions of `.mainsequence/workflows/tutorial-releases.yaml` pass the live backend
+  validator and the repository event records successful workflow application;
 - an eligible later sync records a successful FastAPI DeploymentRun with source
   `repository_event` and the expected exact commit;
 - no dashboard repository-event DeploymentRun is created for that sync;

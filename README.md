@@ -16,10 +16,16 @@ Command Center and Streamlit consumers
 main and development ProjectBranches with automatic API-only delivery
 ```
 
-The final checkpoint compares the same Project in production and development environments. Each
-environment is derived by the backend from the exact ProjectBranch. FastAPI releases follow
-eligible repository events automatically; the single Streamlit dashboard remains a manual release
-and can point at either API to make their different experiences visible.
+The final checkpoint shows the same Project in two safe working areas: production and development.
+Main Sequence selects the correct area from the Git branch; the learner never enters an
+environment identifier. After a tested code update, each FastAPI release can move to the new
+version automatically. The single Streamlit dashboard stays fixed, so pointing it at each API
+makes the difference easy to see.
+
+That release policy is versioned with the Project under
+`.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
+the exact ProjectBranch that was pushed: FastAPI opts in to automatic redeployment, the `main`
+dashboard explicitly remains manual, and `development` declares no dashboard at all.
 
 The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,

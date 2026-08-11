@@ -20,13 +20,23 @@ examples. Complete the checkpoints in order:
 9. create an image, Job, JobRun, and consumer releases;
 10. explain the full product and its safe repeat/cleanup behavior.
 
-The detailed checkpoint instructions live in
-`docs/mainsequence-sdk-tutorial.md`. Start there:
+The complete tutorial and its content-design contract live in this repository:
+
+- [Tutorial](docs/index.md)
+- [Tutorial design contract](docs/design-contract.md)
+
+This repository is the only source of truth for tutorial documentation, runnable
+files, fixtures, and tutorial-specific tests. Start by preparing the Project and
+running its checks:
 
 ```bash
 uv sync
 uv run --env-file .env pytest
+uv run ruff check .
+uv run --group docs mkdocs build --strict
 ```
+
+The repository CI runs the same tests, lint, and strict documentation build.
 
 Do not print or commit `.env`; it contains the local Project binding and may
 contain authentication credentials.

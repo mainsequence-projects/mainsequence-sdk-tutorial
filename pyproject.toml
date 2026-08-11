@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.3"
+version = "0.1.4"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -17,7 +17,7 @@ dependencies = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["apis*", "mainsequence_sdk_tutorial*"]
+include = ["mainsequence_sdk_tutorial*"]
 
 [dependency-groups]
 dev = [
@@ -25,10 +25,13 @@ dev = [
   "ruff>=0.12,<1",
 ]
 
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+
 [tool.ruff]
 line-length = 100                 # Max line length for Ruff/Black.
 target-version = "py313"          # Optimize checks/fixes for Python 3.13.
-src = ["src"]
+src = ["src", "api", "dashboards", "scripts", "tests"]
 extend-exclude = [                # Extra paths to ignore.
   "build", "dist", ".venv", ".tox", ".mypy_cache", ".ruff_cache"
 ]
@@ -75,4 +78,4 @@ ignore = ["E203", "E501"]
 
 [tool.ruff.lint.isort]
 # Treat these as your own packages so they sort as "first-party".
-known-first-party = ["apis", "mainsequence_sdk_tutorial"]
+known-first-party = ["api", "mainsequence_sdk_tutorial"]

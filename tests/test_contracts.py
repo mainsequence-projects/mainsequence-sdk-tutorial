@@ -1,14 +1,20 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from mainsequence_sdk_tutorial.contracts import (
     ASSET_TABLE_IDENTIFIER,
     ASSET_TABLE_NAME,
     DAILY_PRICE_TABLE_IDENTIFIER,
     DAILY_PRICE_TABLE_NAME,
+    DASHBOARD_ENTRYPOINT,
+    FASTAPI_ENTRYPOINT,
     MIGRATION_PROVIDER,
 )
 from mainsequence_sdk_tutorial.migrations.registry import metatable_provider_models
 from mainsequence_sdk_tutorial.models import Asset, DailyPriceStorage
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_canonical_model_identities() -> None:
@@ -36,3 +42,11 @@ def test_daily_price_foreign_key_resolves_in_provider_metadata() -> None:
     assert Asset.__table__.schema is None
     assert DailyPriceStorage.__table__.schema is None
     assert foreign_key.column is Asset.__table__.c.asset_identifier
+
+
+def test_release_entrypoints_follow_backend_discovery_contract() -> None:
+    assert FASTAPI_ENTRYPOINT == "api/tutorial_api/main.py"
+    assert (PROJECT_ROOT / FASTAPI_ENTRYPOINT).is_file()
+    assert DASHBOARD_ENTRYPOINT == "dashboards/tutorial_price_dashboard/app.py"
+    assert (PROJECT_ROOT / DASHBOARD_ENTRYPOINT).is_file()
+    assert (PROJECT_ROOT / DASHBOARD_ENTRYPOINT).with_name("README.md").is_file()

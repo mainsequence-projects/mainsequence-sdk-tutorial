@@ -1,0 +1,9 @@
+site_name: MainSequence SDK tutorial
+site_description: Build and operate one deterministic daily-price product with MainSequence
+repo_url: https://github.com/mainsequence-projects/mainsequence-sdk-tutorial
+docs_dir: docs
+strict: true
+
+nav:
+  - Tutorial: index.md
+  - Maintainer design contract: design-contract.md

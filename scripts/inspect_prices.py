@@ -1,14 +1,12 @@
-"""Print the rows that all tutorial consumers read."""
-
-from __future__ import annotations
+"""Backward entrypoint; use ``inspect_market_data.py`` in the current tutorial."""
 
 import json
 
-from mainsequence_sdk_tutorial.consumers import daily_price_rows
+from mainsequence_sdk_tutorial.operations import inspect_market_data
 
 
 def main() -> None:
-    print(json.dumps(daily_price_rows(), indent=2))
+    print(json.dumps(inspect_market_data(), indent=2))
 
 
 if __name__ == "__main__":

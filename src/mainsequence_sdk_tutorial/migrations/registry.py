@@ -6,11 +6,22 @@ from typing import Any
 
 from mainsequence.meta_tables.migrations import build_metatable_model_registry
 
-from mainsequence_sdk_tutorial.models import Asset, Base, DailyPriceStorage
+from mainsequence_sdk_tutorial.models import (
+    Asset,
+    Base,
+    DailyMarketBarStorage,
+    DailyMarketMetricStorage,
+    DailyPriceStorage,
+)
 
 
 def _metatable_model_sources() -> list[type[Any]]:
-    return [Asset, DailyPriceStorage]
+    return [
+        Asset,
+        DailyPriceStorage,
+        DailyMarketBarStorage,
+        DailyMarketMetricStorage,
+    ]
 
 
 def metatable_provider_models() -> list[type[Any]]:

@@ -1,0 +1,27 @@
+"""Reusable operations kept outside thin script and Job entrypoints."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .consumers import daily_market_bar_rows, daily_market_metric_rows
+from .contracts import DAILY_MARKET_BAR_TABLE_IDENTIFIER, DAILY_MARKET_METRIC_TABLE_IDENTIFIER
+from .market_metrics import DailyMarketMetric
+
+
+def run_market_pipeline() -> dict[str, Any]:
+    node = DailyMarketMetric()
+    result = node.run(debug_mode=True, force_update=True)
+    return {
+        "dependency_identifier": DAILY_MARKET_BAR_TABLE_IDENTIFIER,
+        "output_identifier": DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
+        "update_hash": node.update_hash,
+        "metric_rows_returned": len(result) if hasattr(result, "__len__") else None,
+    }
+
+
+def inspect_market_data() -> dict[str, Any]:
+    return {
+        "market_bars": daily_market_bar_rows(),
+        "market_metrics": daily_market_metric_rows(),
+    }

@@ -1,52 +1,105 @@
 from __future__ import annotations
 
+import json
+import re
 from pathlib import Path
 
+import pytest
+from jsonschema import ValidationError
+
+from mainsequence_sdk_tutorial.command_center_contracts import (
+    CONTRACT_BUNDLE_ROOT,
+    contract_manifest_entry,
+    load_contract_manifest,
+    validate_contract,
+)
 from mainsequence_sdk_tutorial.contracts import (
     ASSET_TABLE_IDENTIFIER,
     ASSET_TABLE_NAME,
-    DAILY_PRICE_TABLE_IDENTIFIER,
-    DAILY_PRICE_TABLE_NAME,
+    COMMAND_CENTER_DISCOVERY_CONTRACT,
+    COMMAND_CENTER_SDK_COMMIT,
+    COMMAND_CENTER_TABULAR_FRAME_CONTRACT,
+    DAILY_MARKET_BAR_TABLE_IDENTIFIER,
+    DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
     DASHBOARD_ENTRYPOINT,
     FASTAPI_ENTRYPOINT,
+    JOB_ENTRYPOINT,
     MIGRATION_PROVIDER,
 )
 from mainsequence_sdk_tutorial.migrations.registry import metatable_provider_models
-from mainsequence_sdk_tutorial.models import Asset, DailyPriceStorage
+from mainsequence_sdk_tutorial.models import (
+    Asset,
+    DailyMarketBarStorage,
+    DailyMarketMetricStorage,
+    DailyPriceStorage,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_canonical_model_identities() -> None:
+def test_canonical_model_identities_and_registry() -> None:
     assert ASSET_TABLE_IDENTIFIER == ASSET_TABLE_NAME
-    assert DAILY_PRICE_TABLE_IDENTIFIER == DAILY_PRICE_TABLE_NAME
     assert Asset.__metatable_identifier__ == ASSET_TABLE_IDENTIFIER
-    assert Asset.__tablename__ == ASSET_TABLE_NAME
-    assert DailyPriceStorage.__metatable_identifier__ == DAILY_PRICE_TABLE_IDENTIFIER
-    assert DailyPriceStorage.__tablename__ == DAILY_PRICE_TABLE_NAME
+    assert DailyMarketBarStorage.__metatable_identifier__ == DAILY_MARKET_BAR_TABLE_IDENTIFIER
+    assert DailyMarketMetricStorage.__metatable_identifier__ == DAILY_MARKET_METRIC_TABLE_IDENTIFIER
+    assert metatable_provider_models() == [
+        Asset,
+        DailyPriceStorage,
+        DailyMarketBarStorage,
+        DailyMarketMetricStorage,
+    ]
     assert MIGRATION_PROVIDER == "mainsequence_sdk_tutorial.migrations:migration"
 
 
-def test_migration_registry_contains_both_product_tables() -> None:
-    assert metatable_provider_models() == [Asset, DailyPriceStorage]
+def test_time_series_index_and_foreign_key_contracts() -> None:
+    for storage in (DailyMarketBarStorage, DailyMarketMetricStorage):
+        assert storage.__time_index_name__ == "time_index"
+        assert storage.__index_names__ == ["time_index", "asset_identifier"]
+        foreign_key = next(iter(storage.__table__.foreign_keys))
+        assert foreign_key.column is Asset.__table__.c.asset_identifier
 
 
-def test_daily_price_index_contract() -> None:
-    assert DailyPriceStorage.__time_index_name__ == "time_index"
-    assert DailyPriceStorage.__index_names__ == ["time_index", "asset_identifier"]
-
-
-def test_daily_price_foreign_key_resolves_in_provider_metadata() -> None:
-    foreign_key = next(iter(DailyPriceStorage.__table__.foreign_keys))
-
-    assert Asset.__table__.schema is None
-    assert DailyPriceStorage.__table__.schema is None
-    assert foreign_key.column is Asset.__table__.c.asset_identifier
-
-
-def test_release_entrypoints_follow_backend_discovery_contract() -> None:
+def test_release_entrypoints_follow_platform_discovery_contract() -> None:
     assert FASTAPI_ENTRYPOINT == "api/tutorial_api/main.py"
-    assert (PROJECT_ROOT / FASTAPI_ENTRYPOINT).is_file()
     assert DASHBOARD_ENTRYPOINT == "dashboards/tutorial_price_dashboard/app.py"
-    assert (PROJECT_ROOT / DASHBOARD_ENTRYPOINT).is_file()
+    assert JOB_ENTRYPOINT == "scripts/market_pipeline_launcher.py"
+    for path in (FASTAPI_ENTRYPOINT, DASHBOARD_ENTRYPOINT, JOB_ENTRYPOINT):
+        assert (PROJECT_ROOT / path).is_file()
     assert (PROJECT_ROOT / DASHBOARD_ENTRYPOINT).with_name("README.md").is_file()
+
+
+def test_tutorial_enables_automatic_delivery_only_for_fastapi() -> None:
+    tutorial = (PROJECT_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
+    command_blocks = re.findall(r"```bash\n(.*?)```", tutorial, flags=re.DOTALL)
+    fastapi_create_blocks = [
+        block for block in command_blocks if "project_resource create_fastapi" in block
+    ]
+    dashboard_create_blocks = [
+        block for block in command_blocks if "project_resource create_dashboard" in block
+    ]
+
+    assert len(fastapi_create_blocks) == 2
+    assert all("--automatic-deployment" in block for block in fastapi_create_blocks)
+    assert len(dashboard_create_blocks) == 1
+    assert "--no-automatic-deployment" in dashboard_create_blocks[0]
+
+
+@pytest.mark.parametrize(
+    "contract",
+    [COMMAND_CENTER_DISCOVERY_CONTRACT, COMMAND_CENTER_TABULAR_FRAME_CONTRACT],
+)
+def test_pinned_command_center_valid_and_invalid_fixtures(contract: str) -> None:
+    entry = contract_manifest_entry(contract)
+    for fixture_path in entry["fixtures"]["valid"]:
+        payload = json.loads((CONTRACT_BUNDLE_ROOT / fixture_path).read_text(encoding="utf-8"))
+        validate_contract(payload, contract)
+    for fixture_path in entry["fixtures"]["invalid"]:
+        payload = json.loads((CONTRACT_BUNDLE_ROOT / fixture_path).read_text(encoding="utf-8"))
+        with pytest.raises((ValidationError, ValueError)):
+            validate_contract(payload, contract)
+
+
+def test_command_center_bundle_pin_is_explicit() -> None:
+    assert load_contract_manifest()["package"] == "@dev-mainsequence/command-center-sdk"
+    pin = (PROJECT_ROOT / "contracts" / "command-center-sdk" / "PINNED_FROM.md").read_text()
+    assert COMMAND_CENTER_SDK_COMMIT in pin

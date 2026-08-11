@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+import datetime
+import math
+
+import pandas as pd
+import pytest
+
+from mainsequence_sdk_tutorial.market_data import (
+    BAR_COLUMNS,
+    completed_market_data_end,
+    normalize_yahoo_download,
+)
+from mainsequence_sdk_tutorial.market_metrics import build_market_metric_frame
+
+
+def test_recorded_fixture_is_real_multi_instrument_ohlcv(market_bars_frame: pd.DataFrame) -> None:
+    assert market_bars_frame.index.names == ["time_index", "asset_identifier"]
+    assert list(market_bars_frame.columns) == list(BAR_COLUMNS)
+    assert set(market_bars_frame.index.get_level_values("asset_identifier")) == {
+        "SPY",
+        "QQQ",
+        "IWM",
+    }
+    assert len(market_bars_frame) == 69
+    assert market_bars_frame["volume"].min() > 0
+
+
+def test_yahoo_multi_index_is_normalized_to_storage_grain(
+    market_bars_frame: pd.DataFrame,
+) -> None:
+    source_names = {
+        "open": "Open",
+        "high": "High",
+        "low": "Low",
+        "close": "Close",
+        "adjusted_close": "Adj Close",
+        "volume": "Volume",
+    }
+    raw_parts = {}
+    for symbol in ("SPY", "QQQ"):
+        part = market_bars_frame.xs(symbol, level="asset_identifier").head(2).copy()
+        raw_parts[symbol] = part.rename(columns=source_names)
+    raw = pd.concat(raw_parts, axis="columns")
+
+    normalized = normalize_yahoo_download(raw, ("SPY", "QQQ"))
+
+    assert normalized.index.names == ["time_index", "asset_identifier"]
+    assert len(normalized) == 4
+    assert normalized.loc[(pd.Timestamp("2026-06-15", tz="UTC"), "SPY"), "close"] == pytest.approx(
+        754.830017
+    )
+
+
+def test_completed_data_end_excludes_the_current_utc_day() -> None:
+    now = datetime.datetime(2026, 8, 11, 18, 30, tzinfo=datetime.UTC)
+    assert completed_market_data_end(now) == pd.Timestamp("2026-08-11", tz="UTC")
+
+
+def test_metric_node_measures_returns_and_realized_volatility(
+    market_bars_frame: pd.DataFrame,
+) -> None:
+    metrics = build_market_metric_frame(market_bars_frame)
+
+    assert metrics.index.names == ["time_index", "asset_identifier"]
+    assert len(metrics) == 9
+    spy_prices = market_bars_frame.xs("SPY", level="asset_identifier")["adjusted_close"]
+    spy_latest = metrics.xs("SPY", level="asset_identifier").iloc[-1]
+    expected_daily = spy_prices.iloc[-1] / spy_prices.iloc[-2] - 1
+    expected_20d = spy_prices.iloc[-1] / spy_prices.iloc[-21] - 1
+    expected_volatility = spy_prices.pct_change().tail(20).std(ddof=1) * math.sqrt(252)
+    assert spy_latest["daily_return"] == pytest.approx(expected_daily)
+    assert spy_latest["return_20d"] == pytest.approx(expected_20d)
+    assert spy_latest["realized_volatility_20d"] == pytest.approx(expected_volatility)
+
+
+def test_metric_second_update_returns_only_newer_measurements(
+    market_bars_frame: pd.DataFrame,
+) -> None:
+    metrics = build_market_metric_frame(
+        market_bars_frame,
+        after=pd.Timestamp("2026-07-16", tz="UTC"),
+    )
+    assert len(metrics) == 3
+    assert set(metrics.index.get_level_values("time_index")) == {
+        pd.Timestamp("2026-07-17", tz="UTC")
+    }

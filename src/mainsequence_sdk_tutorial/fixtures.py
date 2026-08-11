@@ -1,4 +1,4 @@
-"""Idempotent seed operation for the tutorial Asset MetaTable."""
+"""Idempotent seed operation for the tutorial instrument master."""
 
 from __future__ import annotations
 
@@ -7,47 +7,55 @@ from typing import Any
 from mainsequence.client import MetaTable
 from mainsequence.meta_tables.compiled_sql.v1 import build_operation
 
-from .contracts import ASSET_TABLE_IDENTIFIER, TUTORIAL_ASSETS
+from .contracts import ASSET_TABLE_IDENTIFIER, TUTORIAL_INSTRUMENTS
 
 
-def seed_assets() -> list[dict[str, Any]]:
-    """Create or refresh the two deterministic Asset rows."""
+def seed_instruments() -> list[dict[str, Any]]:
+    """Create or refresh the three real ETF instruments used by every checkpoint."""
 
     asset_table = MetaTable.get(identifier=ASSET_TABLE_IDENTIFIER)
-    first, second = TUTORIAL_ASSETS
+    spy, qqq, iwm = TUTORIAL_INSTRUMENTS
     operation = build_operation(
         operation="insert",
         sql=f"""
             INSERT INTO {asset_table.physical_table_name}
                 (uid, asset_identifier, display_name)
             VALUES
-                (%(uid_a)s, %(identifier_a)s, %(display_name_a)s),
-                (%(uid_b)s, %(identifier_b)s, %(display_name_b)s)
+                (%(spy_uid)s, %(spy_symbol)s, %(spy_name)s),
+                (%(qqq_uid)s, %(qqq_symbol)s, %(qqq_name)s),
+                (%(iwm_uid)s, %(iwm_symbol)s, %(iwm_name)s)
             ON CONFLICT (asset_identifier) DO UPDATE SET
                 display_name = EXCLUDED.display_name
             RETURNING uid, asset_identifier, display_name
         """,
         parameters={
-            "uid_a": str(first.uid),
-            "identifier_a": first.identifier,
-            "display_name_a": first.display_name,
-            "uid_b": str(second.uid),
-            "identifier_b": second.identifier,
-            "display_name_b": second.display_name,
+            "spy_uid": str(spy.uid),
+            "spy_symbol": spy.symbol,
+            "spy_name": spy.display_name,
+            "qqq_uid": str(qqq.uid),
+            "qqq_symbol": qqq.symbol,
+            "qqq_name": qqq.display_name,
+            "iwm_uid": str(iwm.uid),
+            "iwm_symbol": iwm.symbol,
+            "iwm_name": iwm.display_name,
         },
         scope={
             "tables": [
                 {
                     "meta_table_uid": asset_table.uid,
-                    "alias": "asset",
+                    "alias": "instrument",
                     "access": "write",
                 }
             ]
         },
-        limits={"max_rows": 2, "statement_timeout_ms": 15000},
+        limits={"max_rows": 3, "statement_timeout_ms": 15000},
     )
     result = MetaTable.execute_operation(operation)
     rows = result.get("rows") if isinstance(result, dict) else None
-    if not isinstance(rows, list) or len(rows) != 2:
-        raise RuntimeError("Asset seed did not return the two expected rows.")
+    if not isinstance(rows, list) or len(rows) != 3:
+        raise RuntimeError("Instrument seed did not return the three expected rows.")
     return rows
+
+
+# The old name remains callable for already-deployed revision-0001 entrypoints.
+seed_assets = seed_instruments

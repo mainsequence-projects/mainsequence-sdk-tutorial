@@ -1,4 +1,4 @@
-"""Canonical identities and deterministic sample data for the whole tutorial."""
+"""Canonical identities shared by the tutorial's producers and consumers."""
 
 from __future__ import annotations
 
@@ -14,54 +14,60 @@ PROJECT_TABLE_APP = "mainsequence_sdk_tutorial"
 METATABLE_NAMESPACE = "mainsequence-sdk-tutorial"
 
 ASSET_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "asset")
-DAILY_PRICE_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "daily_price")
+# Kept because revision 0001 is immutable, but no current checkpoint publishes to it.
+LEGACY_DAILY_PRICE_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "daily_price")
+DAILY_MARKET_BAR_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "daily_market_bar")
+DAILY_MARKET_METRIC_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "daily_market_metric")
 ALEMBIC_VERSION_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "alembic_version")
 
-# Alembic-managed provider tables use their stable SQLAlchemy table names as
-# catalog identifiers. Keep consumers on these aliases instead of reconstructing
-# the physical naming convention independently.
 ASSET_TABLE_IDENTIFIER = ASSET_TABLE_NAME
-DAILY_PRICE_TABLE_IDENTIFIER = DAILY_PRICE_TABLE_NAME
+LEGACY_DAILY_PRICE_TABLE_IDENTIFIER = LEGACY_DAILY_PRICE_TABLE_NAME
+DAILY_MARKET_BAR_TABLE_IDENTIFIER = DAILY_MARKET_BAR_TABLE_NAME
+DAILY_MARKET_METRIC_TABLE_IDENTIFIER = DAILY_MARKET_METRIC_TABLE_NAME
 ALEMBIC_VERSION_IDENTIFIER = "mainsequence_sdk_tutorial.alembic_version"
 
+# Backward-readable names for the frozen 0001 migration.
+DAILY_PRICE_TABLE_NAME = LEGACY_DAILY_PRICE_TABLE_NAME
+DAILY_PRICE_TABLE_IDENTIFIER = LEGACY_DAILY_PRICE_TABLE_IDENTIFIER
+
 MIGRATION_PROVIDER = "mainsequence_sdk_tutorial.migrations:migration"
-JOB_NAME = "MainSequence SDK Tutorial - Daily Price Update"
-JOB_ENTRYPOINT = "scripts/daily_price_launcher.py"
+JOB_NAME = "MainSequence SDK Tutorial - Market Pipeline Update"
+JOB_ENTRYPOINT = "scripts/market_pipeline_launcher.py"
 FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"
 DASHBOARD_ENTRYPOINT = "dashboards/tutorial_price_dashboard/app.py"
 
+MARKET_DATA_PROVIDER = "Yahoo Finance via yfinance"
+DEFAULT_MARKET_SYMBOLS = ("SPY", "QQQ", "IWM")
+DEFAULT_MARKET_START = datetime.datetime(2026, 1, 2, tzinfo=datetime.UTC)
+TRADING_DAYS_PER_YEAR = 252
+METRIC_WINDOW = 20
+
+COMMAND_CENTER_SDK_COMMIT = "14bddb3ed97bebecb4d25a832fa705f2b8e610ec"
+COMMAND_CENTER_DISCOVERY_CONTRACT = "command-center.adapter_from_api.discovery@v1"
+COMMAND_CENTER_TABULAR_FRAME_CONTRACT = "core.tabular_frame@v1"
+
 
 @dataclass(frozen=True)
-class TutorialAsset:
+class TutorialInstrument:
     uid: uuid.UUID
-    identifier: str
+    symbol: str
     display_name: str
 
 
-@dataclass(frozen=True)
-class DailyPriceObservation:
-    time_index: datetime.datetime
-    asset_identifier: str
-    close: float
-
-
-TUTORIAL_ASSET_A = TutorialAsset(
-    uid=uuid.UUID("00000000-0000-4000-8000-00000000000a"),
-    identifier="TUTORIAL_ASSET_A",
-    display_name="Tutorial Asset A",
-)
-TUTORIAL_ASSET_B = TutorialAsset(
-    uid=uuid.UUID("00000000-0000-4000-8000-00000000000b"),
-    identifier="TUTORIAL_ASSET_B",
-    display_name="Tutorial Asset B",
-)
-TUTORIAL_ASSETS = (TUTORIAL_ASSET_A, TUTORIAL_ASSET_B)
-
-TUTORIAL_START = datetime.datetime(2026, 1, 5, tzinfo=datetime.UTC)
-TUTORIAL_END = datetime.datetime(2026, 1, 6, tzinfo=datetime.UTC)
-TUTORIAL_PRICES = (
-    DailyPriceObservation(TUTORIAL_START, TUTORIAL_ASSET_A.identifier, 100.0),
-    DailyPriceObservation(TUTORIAL_START, TUTORIAL_ASSET_B.identifier, 200.0),
-    DailyPriceObservation(TUTORIAL_END, TUTORIAL_ASSET_A.identifier, 101.5),
-    DailyPriceObservation(TUTORIAL_END, TUTORIAL_ASSET_B.identifier, 198.5),
+TUTORIAL_INSTRUMENTS = (
+    TutorialInstrument(
+        uid=uuid.UUID("00000000-0000-4000-8000-000000000101"),
+        symbol="SPY",
+        display_name="SPDR S&P 500 ETF Trust",
+    ),
+    TutorialInstrument(
+        uid=uuid.UUID("00000000-0000-4000-8000-000000000102"),
+        symbol="QQQ",
+        display_name="Invesco QQQ Trust",
+    ),
+    TutorialInstrument(
+        uid=uuid.UUID("00000000-0000-4000-8000-000000000103"),
+        symbol="IWM",
+        display_name="iShares Russell 2000 ETF",
+    ),
 )

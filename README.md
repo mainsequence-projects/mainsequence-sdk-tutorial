@@ -1,42 +1,47 @@
 # MainSequence SDK tutorial
 
-This Project contains one complete beginner tutorial. You will build and operate
-one small product: a deterministic daily-price dataset for two sample assets,
-then read the same published table from a script, a FastAPI endpoint, and a
-Streamlit dashboard.
+This repository contains one self-contained beginner tutorial. It builds one connected product:
 
-The tutorial is intentionally one sequence, not a collection of unrelated
-examples. Complete the checkpoints in order:
+```text
+Yahoo Finance daily ETF bars
+        ↓
+Main Sequence DailyMarketBar DataNode and published MetaTable
+        ↓
+DailyMarketMetric DataNode: returns and realized volatility
+        ↓
+FastAPI implementing pinned Command Center SDK contracts
+        ↓
+Command Center and Streamlit consumers
+        ↓
+main and development ProjectBranches with automatic API-only delivery
+```
 
-0. learn the product promise and the few concepts used by the flow;
-1. confirm this canonical Main Sequence Project;
-2. inspect the supplied product and its shared identities;
-3. migrate and seed the Asset MetaTable;
-4. run the DailyPrice DataNode twice;
-5. inspect the published rows and permissions;
-6. run the FastAPI consumer;
-7. run the Streamlit consumer;
-8. prepare a versioned Project revision;
-9. create an image, Job, JobRun, and consumer releases;
-10. explain the full product and its safe repeat/cleanup behavior.
+The final checkpoint compares the same Project in production and development environments. Each
+environment is derived by the backend from the exact ProjectBranch. FastAPI releases follow
+eligible repository events automatically; the single Streamlit dashboard remains a manual release
+and can point at either API to make their different experiences visible.
 
-The complete tutorial and its content-design contract live in this repository:
+The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
+agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,
+Command Center connections, Jobs, and releases. The tutorial explains why that context matters
+before asking an agent to change the product.
 
-- [Tutorial](docs/index.md)
-- [Tutorial design contract](docs/design-contract.md)
+Start with the [single tutorial](docs/index.md). The
+[maintainer design contract](docs/design-contract.md) defines what the same tutorial must continue
+to teach; it is not a second tutorial.
 
-This repository is the only source of truth for tutorial documentation, runnable
-files, fixtures, and tutorial-specific tests. Start by preparing the Project and
-running its checks:
+Run the offline quality gates from the Project root:
 
 ```bash
 uv sync
-uv run --env-file .env pytest
+uv run pytest
 uv run ruff check .
 uv run --group docs mkdocs build --strict
 ```
 
-The repository CI runs the same tests, lint, and strict documentation build.
+Tests use a recorded real-data fixture and never call Yahoo. A live DataNode run uses `yfinance`
+and therefore needs network access, is intended for education, and remains subject to Yahoo's
+availability and terms of use.
 
-Do not print or commit `.env`; it contains the local Project binding and may
-contain authentication credentials.
+Never print or commit `.env`. It contains the local Project binding and may contain authentication
+credentials.

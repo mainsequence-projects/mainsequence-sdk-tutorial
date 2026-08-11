@@ -9,6 +9,13 @@ operate within the Main Sequence platform and must follow Main Sequence platform
 This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Project.
 
 - Maintain one continuous beginner learning path, not a collection of tutorials.
+- The Project Coding Agent is the `MainSequence Tutorial Helper`. It guides learners through that
+  one path from the canonical documentation; it is not a general Main Sequence support agent.
+- Route tutorial questions through the project-owned
+  `.agents/skills/tutorial-guidance/SKILL.md` skill. Use the
+  `mainsequence-tutorial-helper` command to retrieve checkpoint text before answering.
+- Treat the helper CLI as read-only documentation retrieval. It does not prove live data,
+  authentication, ProjectBranch, Job, release, or deployment state.
 - Keep all learner documentation, source, recorded fixtures, release entrypoints, and tests here.
 - Write for a learner who understands neither Python nor financial engineering: introduce each
   concept before its command, explain the result in plain language, and connect every checkpoint

@@ -7,7 +7,7 @@ live platform flow, external data source, Command Center integration, and beginn
 
 The current implementation baseline was checked on 2026-08-11 against:
 
-- `mainsequence` SDK `6.0.25`;
+- `mainsequence` SDK `6.0.26`;
 - `yfinance` `1.5.2` for the live educational source and recorded fixture;
 - Command Center SDK commit `14bddb3ed97bebecb4d25a832fa705f2b8e610ec` for the vendored wire
   contracts.
@@ -25,9 +25,10 @@ real ETF bars → published market-bar table → measured market metrics
               → contract-bearing FastAPI → Command Center and Streamlit
               → versioned image, Job, JobRun, and branch-owned releases
               → automatic FastAPI rotation across main and development
+              → project-backed Tutorial Helper over the canonical documentation
 ```
 
-The tutorial has six independent obligations:
+The tutorial has seven independent obligations:
 
 1. **Data truth:** source observations are real, attributable, and never random.
 2. **Analytical truth:** the transformation has an understandable real-world meaning and is
@@ -41,6 +42,8 @@ The tutorial has six independent obligations:
 6. **Delivery truth:** the FastAPI release follows repository events automatically, the dashboard
    remains intentionally manual, and every claimed rotation is tied to one exact commit and
    successful DeploymentRun.
+7. **Agent truth:** the project-backed helper retrieves the canonical tutorial through a real,
+   read-only tool and never presents documentation lookup as live platform verification.
 
 Passing one obligation never implies the others pass.
 
@@ -107,6 +110,41 @@ The tutorial must explain the boundary accurately:
 For a missing or intentionally stale pin, the supported refresh sequence is `project update-sdk`,
 `project update_agent_skills`, then `project update AGENTS.md`. Routine runs must not refresh an
 already matching managed tree as a startup ritual.
+
+## Tutorial Helper project-agent contract
+
+The final application surface is a project-backed coding agent named `MainSequence Tutorial
+Helper`. Its scope is deliberately narrow: guide a beginner through this repository's one
+continuous tutorial. It is not a general platform-support agent, financial adviser, or autonomous
+operator.
+
+The repository-owned source artifacts are:
+
+- `.agents/agent_card.json`, containing the stable human-facing definition;
+- `.agents/skills/tutorial-guidance/SKILL.md`, containing the teaching and retrieval workflow;
+- the exact `## Project-Specific Instructions` section in `AGENTS.md`; and
+- the `mainsequence-tutorial-helper` executable interface.
+
+The executable interface is a deterministic documentation tool:
+
+| Command | Reads | Machine-readable result | Side effect |
+|---|---|---|---|
+| `mainsequence-tutorial-helper checkpoints --json` | Tutorial headings | Ordered checkpoint identities, titles, and anchors | None |
+| `mainsequence-tutorial-helper show <NUMBER> --json` | One checkpoint | Complete checkpoint Markdown plus its identity and anchor | None |
+| `mainsequence-tutorial-helper search "<TERMS>" --json` | Tutorial sections | Ranked headings and bounded excerpts | None |
+
+`docs/index.md` remains the learner source of truth. The tool retrieves text from it without
+inventing answers, executing tutorial commands, reading credentials, or calling the platform. The
+agent interprets that retrieved evidence in beginner language. When a learner asks whether data,
+authentication, a Job, release, or deployment is working now, the helper must say that lookup is
+not live proof. Any separately authorized live inspection is routed through the applicable
+managed Main Sequence skill.
+
+The source card contains only stable repository-authored name, description, version, and
+project-owned skill metadata. The deployed runtime owns A2A interfaces, protocol and security
+declarations, and concrete runtime capabilities. Neither the source card nor the CLI selects a
+ProjectBranch or Organization Environment. The deployed Project Executor derives that context
+from its persisted ProjectBranch.
 
 ## Canonical product and identity contract
 
@@ -349,6 +387,7 @@ portion required for the product and links advanced detail outside the required 
 | 8 | Streamlit as an API consumer | Dashboard values agree with FastAPI and Command Center |
 | 9 | Revision, image, Job, JobRun, release policy | One commit across image, successful run, resources, and releases; FastAPI automatic and dashboard explicitly manual |
 | 10 | Two ProjectBranches, derived environments, automatic API rotation, safe repeat | Main/development context proof, separate branch data/release ownership, repository-event DeploymentRun, visible experience change, and learner explanation |
+| 11 | Project-backed agent, source card, project skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
 
 ## Verification gates
 
@@ -397,6 +436,18 @@ portion required for the product and links advanced detail outside the required 
 - terms and transitions are understandable without access to internal systems;
 - no wording implies that liveness proves data access or that volatility predicts returns.
 
+### Gate F — project-agent surface
+
+- the source card parses and references only existing project-owned skills;
+- every advertised capability is supported by the tutorial-guidance skill and lookup CLI;
+- checkpoint listing is contiguous from 0 through 11;
+- `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
+- retrieval remains read-only and does not import platform clients or inspect credentials;
+- the deployed runtime Agent Card reflects the repository source skill while adding only
+  runtime-owned interfaces, security, and capabilities;
+- representative learner questions are answered from the relevant retrieved checkpoint;
+- the helper clearly distinguishes documented behavior from separately verified live state.
+
 ## Blockers and issue candidates
 
 A maintenance finding is classified before escalation. It may be tutorial code, documentation,
@@ -414,7 +465,8 @@ URL. A blocked run resumes from its recorded checkpoint after the issue is resol
 The required tutorial does not teach trading advice, production feed licensing, intraday data,
 portfolio construction, forecasting, authentication tokens in browsers, raw backend payloads,
 manual environment selection, advanced Alembic theory, destructive table cleanup, or alternative
-frontend architectures.
+frontend architectures. The Tutorial Helper does not add a generic platform-support surface,
+autonomous mutations, or an environment-selection mechanism.
 
-Those subjects may be referenced after checkpoint 10. They must not become optional branches or
+Those subjects may be referenced after checkpoint 11. They must not become optional branches or
 additional tutorials inside this one required learning path.

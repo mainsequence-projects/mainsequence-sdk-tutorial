@@ -467,35 +467,57 @@ mainsequence project jobs runs logs <JOB_RUN_UID> \
 One successful JobRun means this particular attempt completed. A failed run is still useful: it
 keeps the error and logs so you can investigate instead of creating a duplicate Job.
 
-### Create the API and dashboard releases
+### Declare the API and dashboard releases
 
-List the API and dashboard discovered in the saved Project version. Then create both releases from
-the same image:
+List the API and dashboard discovered in the saved Project version. The release configuration is
+not a one-time command hidden in someone's terminal. It is saved with the Project in
+`.mainsequence/workflows/tutorial-releases.yaml` so another learner, maintainer, or coding agent
+can see the intended behavior before changing it:
 
 ```bash
 mainsequence project project_resource list --path .
-
-mainsequence project project_resource create_fastapi \
-  --path . \
-  --resource-uid <FASTAPI_RESOURCE_UID> \
-  --related-image-uid <IMAGE_UID> \
-  --automatic-deployment
-
-mainsequence project project_resource create_dashboard \
-  --path . \
-  --resource-uid <DASHBOARD_RESOURCE_UID> \
-  --related-image-uid <IMAGE_UID> \
-  --no-automatic-deployment
 ```
 
-Read the last line of each command carefully:
+Now open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. The leading dot means
+`.mainsequence` is a Project configuration folder; it is still ordinary version-controlled text.
+You do not need to memorize every field. Start with the two small automation blocks below.
 
-- `--automatic-deployment` tells the FastAPI release that it may follow a later eligible Project
-  update.
-- `--no-automatic-deployment` tells the dashboard to remain on this exact image.
+The `main` branch version contains two release declarations. Read their small automation blocks:
 
-Creating the releases puts the selected image online for the first time. It does **not** yet prove
-that an automatic update works. You will prove that in checkpoint 10 with a later Git update.
+```yaml
+- key: tutorial-fastapi-release
+  kind: resource_release
+  spec:
+    release_kind: fastapi
+    automatic_redeployment:
+      enabled: true
+
+- key: tutorial-dashboard-release
+  kind: resource_release
+  spec:
+    release_kind: streamlit_dashboard
+    automatic_redeployment:
+      enabled: false
+```
+
+In plain language:
+
+- `enabled: true` tells the FastAPI release that it may follow a later eligible Project update.
+- `enabled: false` tells the dashboard to remain on its selected image.
+
+The full file also records the API/dashboard resource UIDs and image UID used for the first
+deployment. Those objects must belong to this exact ProjectBranch and saved commit. They do not
+select an Organization Environment; the ProjectBranch already implies it.
+
+Do not copy a workflow from another branch and replace internal IDs by guesswork. When the file
+must be created or changed, ask the project coding agent to follow its `project-workflows` skill:
+retrieve the live template for the exact ProjectBranch, edit the advertised version, and run the
+backend's read-only workflow validator. Commit only when the response says `valid: true` with no
+errors. The backend—not the learner—owns parsing and applying the declaration.
+
+Pushing a valid workflow creates or updates what it declares. Removing a declaration later does
+not delete an existing release. A successful push also does **not** prove that an automatic update
+works; you will prove that in checkpoint 10 with a later eligible Git update and its DeploymentRun.
 
 When that later update happens, the platform should do this:
 
@@ -525,8 +547,9 @@ one. The pushed commit, image provenance, Job, project resources, and releases m
 revision.
 
 Checkpoint proof: one JobRun succeeds, both resources are discovered, and the image, Job, API, and
-dashboard point to the same saved commit. The FastAPI release says
-`automatic_deployment=true`; the dashboard says `automatic_deployment=false`.
+dashboard point to the intended saved commit. The workflow passes backend validation and its
+repository-event action succeeds. The FastAPI release says `automatic_deployment=true`; the
+dashboard says `automatic_deployment=false`.
 
 ## Checkpoint 10 — see the same Project in development and production
 
@@ -606,7 +629,7 @@ full pipeline without treating production data as a scratchpad.
 Creating a branch does not copy tables, history, Secrets, Constants, Jobs, releases, or data. Each
 working area starts with only the resources explicitly created there.
 
-### Create only the development API release
+### Declare only the development API release
 
 Publish the tested development files, package them into an image, and list the API resource found
 in that saved version:
@@ -623,18 +646,27 @@ mainsequence project images create --path .
 mainsequence project project_resource list --path .
 ```
 
-Create the development FastAPI release and allow it to follow later eligible development updates:
+Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it is shorter
+because development deliberately owns no dashboard release.
 
-```bash
-mainsequence project project_resource create_fastapi \
-  --path . \
-  --resource-uid <DEVELOPMENT_FASTAPI_RESOURCE_UID> \
-  --related-image-uid <DEVELOPMENT_IMAGE_UID> \
-  --automatic-deployment
+The `development` version of the workflow contains only this release intent:
+
+```yaml
+- key: tutorial-fastapi-release
+  kind: resource_release
+  spec:
+    release_kind: fastapi
+    automatic_redeployment:
+      enabled: true
 ```
 
-Do not create a development dashboard. The one stable dashboard from `main` can point to either API
-URL. Keeping the screen unchanged makes the API and data differences easier to see.
+The complete declaration records the development resource and verified development image used for
+the initial release. The backend validator rejects cross-branch inputs. When this valid file is
+pushed, repository processing creates or updates the development FastAPI release and preserves its
+branch-aware automatic-redeployment policy.
+
+Do not add a development dashboard declaration. The one stable dashboard from `main` can point to
+either API URL. Keeping the screen unchanged makes the API and data differences easier to see.
 
 Open the development FastAPI URL and inspect:
 

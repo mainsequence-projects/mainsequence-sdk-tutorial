@@ -22,6 +22,11 @@ environment identifier. After a tested code update, each FastAPI release can mov
 version automatically. The single Streamlit dashboard stays fixed, so pointing it at each API
 makes the difference easy to see.
 
+That release policy is versioned with the Project under
+`.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
+the exact ProjectBranch that was pushed: FastAPI opts in to automatic redeployment, the `main`
+dashboard explicitly remains manual, and `development` declares no dashboard at all.
+
 The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters

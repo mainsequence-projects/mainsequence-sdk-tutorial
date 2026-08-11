@@ -1,0 +1,14 @@
+api_version: 1.0.0
+name: mainsequence-sdk-tutorial-development
+resources:
+- key: tutorial-fastapi-release
+  kind: resource_release
+  spec:
+    release_kind: fastapi
+    resource_uid: 6a891a61-02d3-4ffb-8a57-820f34e1b582
+    related_image_uid: bb09e0b1-c8ac-4c56-91f7-de6dd9e72b70
+    cpu_request: '0.25'
+    memory_request: '0.5'
+    spot: false
+    automatic_redeployment:
+      enabled: true

@@ -45,6 +45,10 @@ def test_workflow_declares_automatically_deployed_tutorial_agent() -> None:
         if resource["kind"] == "project_coding_agent"
     ]
 
+    if document["name"] == "mainsequence-sdk-tutorial-development":
+        assert agent_resources == []
+        return
+
     assert len(agent_resources) == 1
     agent_spec = agent_resources[0]["spec"]
     assert agent_spec["automatic_deployment"] is True

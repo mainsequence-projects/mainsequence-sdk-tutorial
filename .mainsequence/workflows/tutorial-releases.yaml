@@ -1,38 +1,14 @@
 api_version: 1.1.0
-name: mainsequence-sdk-tutorial-main
+name: mainsequence-sdk-tutorial-development
 resources:
 - key: tutorial-fastapi-release
   kind: resource_release
   spec:
     release_kind: fastapi
-    resource_uid: af669e94-7e49-4f6e-9e41-55d6ba413644
+    resource_uid: 6a891a61-02d3-4ffb-8a57-820f34e1b582
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
     automatic_redeployment:
       enabled: true
-      tag_regex: null
-- key: tutorial-dashboard-release
-  kind: resource_release
-  spec:
-    release_kind: streamlit_dashboard
-    resource_uid: 1d3e413f-1ff0-4c66-902d-de68724c0239
-    cpu_request: '0.25'
-    memory_request: '0.5'
-    spot: false
-    automatic_redeployment:
-      enabled: true
-      tag_regex: null
-- key: tutorial-project-agent
-  kind: project_coding_agent
-  spec:
-    llm_provider: openai
-    llm_model: gpt-5.4
-    llm_thinking: medium
-    cpu_request: 250m
-    cpu_limit: '1'
-    memory_request: 512Mi
-    memory_limit: 2Gi
-    automatic_deployment: true
-    automatic_redeployment_policy:
       tag_regex: null

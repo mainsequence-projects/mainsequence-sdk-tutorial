@@ -851,26 +851,51 @@ The managed skills under `.agents/skills/mainsequence/` are different. They teac
 how to work with the platform, but they are not capabilities advertised by this Project's source
 card.
 
-### Package and deploy the helper
+### Declare and deploy the helper with the Project workflow
 
-Run the offline gates, save the exact repository version, and create a ready Project image using
-the same revision discipline from checkpoint 9. In the Main Sequence interface, open
-`mainsequence-ai` → `Project Agents`, select this Project and that verified base image, and build
-the Project Executor image. Deploy the agent only after the executor image is ready.
+The helper is not created through a separate series of manual GUI steps. It is declared beside the
+other branch-owned application surfaces in `.mainsequence/workflows/tutorial-releases.yaml`.
+Open that file and find this resource:
 
-This extra image adds the coding-agent runtime to the verified Project image. It must inherit the
-selected image's ProjectBranch and source provenance; it does not clone another branch. The
-backend derives the Organization Environment from that ProjectBranch, so neither you nor the
-agent card enters an Environment UID.
+```yaml
+- key: tutorial-project-agent
+  kind: project_coding_agent
+  spec:
+    llm_provider: openai
+    llm_model: gpt-5.4
+    llm_thinking: medium
+    automatic_deployment: true
+    automatic_redeployment_policy:
+      tag_regex: null
+```
+
+`kind: project_coding_agent` tells repository processing to build and deploy the agent surface for
+this ProjectBranch. `automatic_deployment: true` keeps that durable agent eligible to follow later
+repository versions. Here `tag_regex: null` intentionally accepts every synchronized commit, so a
+change to the tutorial, its tool, or its agent instructions can update the helper without a
+separate deploy action.
+
+The complete workflow also records the supported compute limits. Do not copy an old workflow
+example or invent its fields. Retrieve the current template for the exact ProjectBranch and use
+the backend's read-only validator before committing. Workflow API `1.1.0` is required for the
+`project_coding_agent` kind.
+
+Run the offline gates and sync the repository using the same exact-revision discipline from
+checkpoint 9. The pushed workflow tells the backend to build the Project Executor image and deploy
+the agent. That executor image adds the coding-agent runtime to the verified Project source. It
+inherits the pushed ProjectBranch and source provenance; it does not clone or choose another
+branch. The backend derives the Organization Environment from that ProjectBranch, so neither you
+nor the agent card enters an Environment UID.
 
 The committed `.agents/agent_card.json` is the **source card**. The deployed runtime produces the
 complete A2A Agent Card by adding its real interface URLs, protocol information, security
 requirements, and supported runtime capabilities. Do not place guessed versions of those fields
 in the repository.
 
-Repository preparation and deployment are separate proofs. Seeing the files locally proves only
-that the source definition exists. A ready executor image, deployed agent, and runtime Agent Card
-prove that the platform surface exists.
+The declaration and deployment are still separate proofs even though one workflow connects them.
+Seeing the files locally proves only that the source definition exists. A successful repository
+workflow action, ready executor image, successful agent deployment run, and runtime Agent Card
+prove that the platform surface exists. A Git push by itself is not deployment proof.
 
 ### Ask questions that test the boundary
 

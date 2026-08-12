@@ -44,3 +44,5 @@ def test_agent_instructions_skill_cli_and_tutorial_stay_connected() -> None:
     for text in (agents, skill, tutorial, pyproject):
         assert "mainsequence-tutorial-helper" in text
     assert "## Checkpoint 11 — turn the Project into your helper" in tutorial
+    assert "kind: project_coding_agent" in tutorial
+    assert "separate series of manual GUI steps" in tutorial

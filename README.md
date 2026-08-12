@@ -27,7 +27,8 @@ makes the difference easy to see.
 That release policy is versioned with the Project under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
 the exact ProjectBranch that was pushed: FastAPI opts in to automatic redeployment, the `main`
-dashboard explicitly remains manual, and `development` declares no dashboard at all.
+dashboard explicitly remains manual, and the Tutorial Helper is declared as an automatically
+deployed Project Coding Agent. `development` declares no dashboard at all.
 
 The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,
@@ -37,7 +38,8 @@ before asking an agent to change the product.
 The final project surface is the MainSequence Tutorial Helper. Its project-owned skill uses the
 read-only `mainsequence-tutorial-helper` CLI to list, retrieve, and search sections of the single
 tutorial. The command returns documentation evidence; the agent turns that evidence into a clear
-beginner explanation.
+beginner explanation. Its release is maintained in the same branch-owned workflow file rather
+than through a separate manual build-and-deploy recipe.
 
 Start with the [single tutorial](docs/index.md). The
 [maintainer design contract](docs/design-contract.md) defines what the same tutorial must continue

@@ -146,6 +146,18 @@ declarations, and concrete runtime capabilities. Neither the source card nor the
 ProjectBranch or Organization Environment. The deployed Project Executor derives that context
 from its persisted ProjectBranch.
 
+The Project Coding Agent release is repository-managed. The `main` branch's direct workflow file,
+`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `1.1.0` and declares
+`kind: project_coding_agent`. Its spec selects the advertised executor model and resources, sets
+`automatic_deployment: true`, and configures an automatic-redeployment policy. Repository
+processing owns initial executor-image construction, deployment, and later eligible rotations.
+The learner does not perform a separate GUI build/deploy sequence.
+
+The workflow declaration and source card have different jobs. The source card states what the
+helper truthfully does. The workflow states how the branch-owned helper is built, released, and
+kept current. A valid file and successful workflow application prove configuration; the resulting
+agent deployment run and runtime A2A Agent Card prove availability.
+
 ## Canonical product and identity contract
 
 Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts.py`.
@@ -443,6 +455,10 @@ portion required for the product and links advanced detail outside the required 
 - checkpoint listing is contiguous from 0 through 11;
 - `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
+- the branch workflow passes live validation at API `1.1.0`, declares exactly one
+  `project_coding_agent`, and enables automatic deployment;
+- repository processing successfully applies that declaration and its resulting agent deployment
+  run reaches a successful terminal state for the expected commit;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
 - representative learner questions are answered from the relevant retrieved checkpoint;

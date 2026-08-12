@@ -13,7 +13,7 @@ FastAPI implementing pinned Command Center SDK contracts
         ↓
 Command Center and Streamlit consumers
         ↓
-main and development ProjectBranches with automatic API-only delivery
+main and development ProjectBranches with automatic application delivery
         ↓
 MainSequence Tutorial Helper backed by the same canonical documentation
 ```
@@ -21,14 +21,14 @@ MainSequence Tutorial Helper backed by the same canonical documentation
 Checkpoint 10 shows the same Project in two safe working areas: production and development.
 Main Sequence selects the correct area from the Git branch; the learner never enters an
 environment identifier. After a tested code update, each FastAPI release can move to the new
-version automatically. The single Streamlit dashboard stays fixed, so pointing it at each API
-makes the difference easy to see.
+version automatically. The `main` Streamlit dashboard follows tested `main` updates as well, while
+still allowing the learner to point it at either branch-owned API and compare the two experiences.
 
 That release policy is versioned with the Project under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
-the exact ProjectBranch that was pushed: FastAPI opts in to automatic redeployment, the `main`
-dashboard explicitly remains manual, and the Tutorial Helper is declared as an automatically
-deployed Project Coding Agent. `development` declares no dashboard at all.
+the exact ProjectBranch that was pushed: FastAPI and the `main` dashboard opt in to automatic
+redeployment, and the Tutorial Helper is declared as an automatically deployed Project Coding
+Agent. `development` declares no dashboard, so its workflow updates only its branch-owned API.
 
 The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,

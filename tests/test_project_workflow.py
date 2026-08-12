@@ -5,7 +5,7 @@ import yaml
 WORKFLOW_PATH = Path(".mainsequence/workflows/tutorial-releases.yaml")
 
 
-def test_release_workflow_keeps_api_automatic_and_dashboard_manual() -> None:
+def test_release_workflow_keeps_all_releases_automatic() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 
     assert document["api_version"] == "1.1.0"
@@ -19,6 +19,7 @@ def test_release_workflow_keeps_api_automatic_and_dashboard_manual() -> None:
     ]
     assert len(api_releases) == 1
     assert api_releases[0]["spec"]["automatic_redeployment"]["enabled"] is True
+    assert api_releases[0]["spec"]["automatic_redeployment"]["tag_regex"] is None
 
     dashboard_releases = [
         resource
@@ -28,10 +29,12 @@ def test_release_workflow_keeps_api_automatic_and_dashboard_manual() -> None:
     ]
     assert len(dashboard_releases) <= 1
     if dashboard_releases:
-        assert (
-            dashboard_releases[0]["spec"]["automatic_redeployment"]["enabled"]
-            is False
-        )
+        redeployment = dashboard_releases[0]["spec"]["automatic_redeployment"]
+        assert redeployment["enabled"] is True
+        assert redeployment["tag_regex"] is None
+
+    for release in [*api_releases, *dashboard_releases]:
+        assert "related_image_uid" not in release["spec"]
 
 
 def test_workflow_declares_automatically_deployed_tutorial_agent() -> None:

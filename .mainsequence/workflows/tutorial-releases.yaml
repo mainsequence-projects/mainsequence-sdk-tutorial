@@ -6,23 +6,23 @@ resources:
   spec:
     release_kind: fastapi
     resource_uid: af669e94-7e49-4f6e-9e41-55d6ba413644
-    related_image_uid: e8b001f1-aa89-4487-8c50-7aedeeec3422
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
     automatic_redeployment:
       enabled: true
+      tag_regex: null
 - key: tutorial-dashboard-release
   kind: resource_release
   spec:
     release_kind: streamlit_dashboard
     resource_uid: 1d3e413f-1ff0-4c66-902d-de68724c0239
-    related_image_uid: e8b001f1-aa89-4487-8c50-7aedeeec3422
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
     automatic_redeployment:
-      enabled: false
+      enabled: true
+      tag_regex: null
 - key: tutorial-project-agent
   kind: project_coding_agent
   spec:

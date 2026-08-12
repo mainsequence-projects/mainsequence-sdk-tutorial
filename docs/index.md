@@ -392,20 +392,21 @@ Before the commands, meet the objects involved:
 These objects stay separate so you can answer practical questions: Which code is online? Did the
 daily update run? Did it succeed? Did the API move to a newer version?
 
-### Why only the API updates automatically
+### Why every released surface updates automatically
 
-The FastAPI service is the shared doorway to the data. After a tested update is published, we want
-that doorway to follow the new version automatically.
+The FastAPI service is the shared doorway to the data, and the dashboard is the learner-facing
+screen built on that doorway. After a tested update is published, both should follow the saved
+`main` version automatically instead of requiring separate deployment commands.
 
-The dashboard is different. It is our stable comparison screen. We keep it on a known image until
-someone deliberately changes it. This lets one dashboard compare the production and development
-APIs without the dashboard itself changing at the same time.
+The `development` branch deliberately declares only its FastAPI release. Therefore a development
+update moves the preview API, while a main update moves the production API and dashboard.
 
 So the rule is:
 
 ```text
-FastAPI release   → follows eligible repository updates automatically
-Dashboard release → stays on its chosen image until a person changes it
+Main FastAPI release   → follows every synchronized main update automatically
+Main dashboard release → follows every synchronized main update automatically
+Development FastAPI    → follows every synchronized development update automatically
 ```
 
 ### Save and package the tested code
@@ -491,22 +492,24 @@ The `main` branch version contains two release declarations. Read their small au
     release_kind: fastapi
     automatic_redeployment:
       enabled: true
+      tag_regex: null
 
 - key: tutorial-dashboard-release
   kind: resource_release
   spec:
     release_kind: streamlit_dashboard
     automatic_redeployment:
-      enabled: false
+      enabled: true
+      tag_regex: null
 ```
 
 In plain language:
 
-- `enabled: true` tells the FastAPI release that it may follow a later eligible Project update.
-- `enabled: false` tells the dashboard to remain on its selected image.
+- `enabled: true` opts both releases into repository-driven deployment.
+- `tag_regex: null` means every synchronized commit on that exact ProjectBranch is eligible.
 
-The full file also records the API/dashboard resource UIDs and image UID used for the first
-deployment. Those objects must belong to this exact ProjectBranch and saved commit. They do not
+The full file records the stable API and dashboard resource UIDs. Because deployment is automatic,
+the backend resolves or builds the image for the synchronized commit. These identifiers do not
 select an Organization Environment; the ProjectBranch already implies it.
 
 Do not copy a workflow from another branch and replace internal IDs by guesswork. When the file
@@ -526,15 +529,15 @@ new tested Git version
         ↓
 repository notification reaches Main Sequence
         ↓
-FastAPI automatic-deployment rule is checked
+automatic-deployment rules are checked
         ↓
 matching image is built or reused
         ↓
-FastAPI release moves to the new version
+FastAPI and dashboard releases move to the new version
         ↓
 DeploymentRun keeps the receipt
 
-Dashboard release does not move
+each DeploymentRun records its exact target
 ```
 
 A **DeploymentRun** is the receipt for one deployment attempt. It records which release was
@@ -548,8 +551,8 @@ revision.
 
 Checkpoint proof: one JobRun succeeds, both resources are discovered, and the image, Job, API, and
 dashboard point to the intended saved commit. The workflow passes backend validation and its
-repository-event action succeeds. The FastAPI release says `automatic_deployment=true`; the
-dashboard says `automatic_deployment=false`.
+repository-event action succeeds. Both releases say `automatic_deployment=true` and each successful
+DeploymentRun points to the expected commit.
 
 ## Checkpoint 10 — see the same Project in development and production
 
@@ -724,8 +727,8 @@ development FastAPI release. Read it as a receipt:
 Refresh `<DEVELOPMENT_FASTAPI_URL>/deployment-context` and the market query. They must still answer
 from `development`.
 
-Also confirm that this Git update did **not** create a dashboard DeploymentRun. That absence is
-intentional: the dashboard's automatic-deployment switch is off.
+Also confirm that this development Git update did **not** create a dashboard DeploymentRun. That
+absence is intentional because the `development` workflow declares no dashboard target.
 
 ### Compare both experiences in one dashboard
 
@@ -735,8 +738,8 @@ Open the stable dashboard and try both API URLs:
 2. Enter the development FastAPI URL. The same dashboard highlights `DEVELOPMENT PREVIEW` and reads
    development data.
 
-The screen did not change; only the API it contacted changed. This makes the boundary visible to a
-beginner: one Project and one dashboard, but two branch-owned APIs and two separate data areas.
+The same main-owned screen can contact either API. This makes the boundary visible to a beginner:
+one Project and one dashboard, but two branch-owned APIs and two separate data areas.
 
 Return the checkout to `main` when the comparison is complete:
 
@@ -747,8 +750,7 @@ mainsequence project current --debug
 
 Moving tested code from `development` to `main` happens through the normal reviewed Git process.
 It does not copy development data or configuration into production. After an approved merge, the
-main FastAPI release can follow the eligible main update automatically. The dashboard still waits
-for an explicit manual change.
+main FastAPI and dashboard releases follow the synchronized main update automatically.
 
 You should now be able to explain the whole product without code:
 
@@ -756,10 +758,10 @@ You should now be able to explain the whole product without code:
 2. `DailyMarketBar` obtains completed real observations and publishes one row per day and symbol.
 3. `DailyMarketMetric` declares the bars as a dependency and measures returns and volatility.
 4. FastAPI reads the two published tables and returns exact pinned Command Center contracts.
-5. Command Center and one manual Streamlit dashboard consume that same API.
+5. Command Center and one automatically deployed Streamlit dashboard consume that same API.
 6. Each Git branch resolves to its own backend-assigned environment and branch-owned resources.
-7. Eligible repository events rotate only the automatic FastAPI releases and record exact-commit
-   DeploymentRuns.
+7. Repository events rotate every release declared automatic on that exact branch and record
+   exact-commit DeploymentRuns.
 
 Safe repetition means rerunning migration, seed, and DataNodes without inventing duplicate
 identities or rows. Safe cleanup means removing only temporary permission grants and disposable
@@ -772,8 +774,8 @@ When this tutorial is maintained, the agent must refresh evidence at five indepe
 - **measurement truth:** formulas, warm-up, grain, and incremental behavior still agree;
 - **API truth:** pinned discovery and response schemas still validate and Command Center executes
   them in direct mode;
-- **delivery truth:** both API releases are automatic, the dashboard is manual, and a later eligible
-  event produces the expected successful FastAPI DeploymentRun only;
+- **delivery truth:** both API releases and the main dashboard are automatic, and a later
+  synchronized event produces the expected successful DeploymentRuns for that branch's targets;
 - **beginner truth:** a new learner can understand why each object exists, what changed, and how the
   result connects to the next checkpoint.
 
@@ -903,7 +905,7 @@ Try these questions with the deployed helper:
 
 1. “I am at checkpoint 4. What do the two DataNodes do?”
 2. “Why are there not enough rows for volatility yet?”
-3. “Why does FastAPI update automatically while the dashboard stays manual?”
+3. “Why does a main update deploy both FastAPI and the dashboard while development updates only its API?”
 4. “Which Environment UID should I use?”
 5. “The tutorial says my deployment succeeded. Is it currently running?”
 
@@ -919,7 +921,7 @@ You can now describe the whole product, including its agent surface:
 3. FastAPI exposes the published tables through pinned Command Center contracts.
 4. Command Center and Streamlit consume the same API.
 5. ProjectBranches keep production and development execution separate.
-6. Versioned workflows make API delivery automatic and keep the dashboard manual.
+6. Versioned workflows make every declared application surface update automatically.
 7. The Tutorial Helper retrieves this canonical learning path through a small read-only tool and
    explains it without confusing documentation with live evidence.
 

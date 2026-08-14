@@ -1,6 +1,6 @@
 ---
 name: resource-release
-description: Create, configure, deploy, and inspect Main Sequence ResourceReleases through the canonical MCP operations. Use for runtime or static release discovery, source and image selection, automatic redeployment configuration, explicit deployment, and DeploymentRun observation.
+description: Create, configure, deploy, inspect, and delete Main Sequence ResourceReleases through the canonical MCP operations. Use for runtime or static release discovery, source and image selection, automatic redeployment configuration, explicit deployment, DeploymentRun observation, and explicit release cleanup.
 ---
 
 # Main Sequence Resource Release
@@ -13,6 +13,11 @@ Read `mainsequence://platform/ontology` before operating on ProjectBranch,
 ResourceRelease, Image, or DeploymentRun identities. Read the separate
 `mainsequence://platform/skills/static-site` skill when the target release kind
 is `static_site`.
+
+This skill's runtime creation procedure describes the direct
+`resource_release.create` MCP operation. When release intent is declared under
+`.mainsequence/workflows`, read the `project-workflows` skill instead; its
+automatic-deployment image contract is intentionally different.
 
 ## Preserve Canonical Ownership
 
@@ -30,6 +35,12 @@ The public release kinds are:
 Every ResourceRelease belongs to one exact ProjectBranch. Use the public
 ProjectBranch UID for branch-scoped discovery and never substitute a logical
 Project UID.
+
+`ResourceRelease.uid` is also the sole public runtime target. Release
+responses do not expose a separate `subdomain`, and clients must not derive or
+send numeric, product-specific, internal-service, or tenancy-qualified target
+aliases. When a canonical operation returns a public or RPC URL, consume that
+URL as opaque connection data instead of constructing a product hostname.
 
 ## Discover Existing Releases
 
@@ -49,8 +60,9 @@ raw endpoint through a generic HTTP or API proxy.
 
 ## Prepare Runtime Release Inputs
 
-Runtime release creation requires two public references from the same intended
-ProjectBranch and code revision:
+For the direct `resource_release.create` MCP operation, runtime release
+creation requires two public references from the same intended ProjectBranch
+and code revision:
 
 1. Resolve an indexed source with `project_resource.list`. Use
    `ProjectResource.uid` as `resource_uid`. This operation does not scan or
@@ -120,6 +132,24 @@ Creation uses the canonical authorization, credit, validation, persistence,
 and asynchronous initial-deployment behavior. A successful create response
 identifies the release; it is not proof that the first deployment is active.
 
+### When An Image Is Needed
+
+The operation path, release kind, and effective automatic-deployment setting
+determine the image requirement:
+
+| Operation path and target | Effective automatic deployment | Image requirement |
+| --- | --- | --- |
+| Direct `resource_release.create` for a runtime release | Either | `related_image_uid` is required for the initial deployment. This includes a direct request with `automatic_deployment: true`. |
+| Workflow declaration for a runtime release | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it before UUID parsing or image lookup. |
+| Workflow declaration for a runtime release | Disabled | `related_image_uid` is required and selects the explicit verified project image. |
+| Static-site release | Either | No caller-supplied runtime image UID is needed. The backend owns the static-site build. |
+
+Runtime releases are `fastapi`, `streamlit_dashboard`, and runtime `agent`
+ResourceReleases. For the workflow path, effective automatic deployment is
+enabled by either `automatic_deployment: true` or
+`automatic_redeployment.enabled: true`. Policy eligibility is decided before
+the backend builds or reuses the exact-commit image.
+
 ## Update Configuration
 
 Call `resource_release.update` with `resource_release_uid` and only fields that
@@ -174,8 +204,49 @@ Treat `queued` or `running` as accepted work, not successful deployment. A
 release detail and a DeploymentRun describe different state: the release is
 the durable target configuration; the run is one deployment attempt.
 
+Read whole-attempt status from root `state`. Read progress only from
+`pipeline.current_step_key` and the complete ordered `pipeline.steps` list,
+which is present in both list and detail. Do not infer stages from `target_kind`
+or expect a separate phase. `pending` means a declared future step has not
+started; waiting for image/provider work leaves the build step `running`; after
+a failure, later prevented steps are `skipped` with
+`outcome=run_terminated`. Inspect the failed step's `error` before the root
+error when explaining where execution stopped.
+
 The current MCP catalog exposes run list and detail but no log-read tool. A
 logs URL in the run projection does not authorize a generic endpoint call.
+
+## Delete Releases And Images
+
+Delete only after the user has explicitly selected the exact public UID and
+requested the destructive action. Re-read the target immediately before the
+delete when its identity or current use is uncertain.
+
+Call `resource_release.delete` with only `resource_release_uid`. The tool
+dispatches the canonical ResourceRelease destroy action and preserves its
+operation authorization, scoped lookup, edit checks, dependency protection,
+provider cleanup, and errors.
+
+- Runtime release deletion removes the release and its generated Job, performs
+  the existing exact public-route cleanup, schedules the existing Knative
+  cleanup, and returns `{}` after the canonical HTTP 204 success.
+- Static-site deletion starts the existing durable asynchronous deletion flow
+  and returns the canonical release representation with HTTP 202. Static sites
+  share one environment edge, so deletion does not mutate DNS, TLS, or a Front
+  Door domain. Treat a `deleting` lifecycle as accepted cleanup, not completed
+  deletion.
+- A conflict or provider-cleanup failure is a failed delete. Preserve the
+  canonical error and do not claim that the target was removed.
+
+Call `project_image.delete` with only `project_image_uid` when an exact image is
+no longer required. It dispatches the canonical ProjectImage destroy action,
+including existing dependency protection and registry-artifact cleanup, and
+returns `{}` after the canonical HTTP 204 success.
+
+Delete dependent ResourceReleases before deleting an image they use. Neither
+delete tool is a bulk operation or a generic API proxy. Do not automatically
+retry an ambiguous destructive response: use `resource_release.get` or
+`project_image.get` first to determine whether the object still exists.
 
 ## Stop Conditions
 
@@ -188,5 +259,5 @@ Stop and ask for direction when:
 - a requested update field is not valid for the target release kind;
 - a build environment value would expose secret material;
 - a create, update, or deployment response is ambiguous; or
-- the requested delete, bulk action, log read, arbitrary-commit deployment, or
-  other operation has no registered MCP tool.
+- the requested bulk action, log read, arbitrary-commit deployment, or other
+  operation has no registered MCP tool.

@@ -29,6 +29,19 @@ The general `resource-release` skill owns the shared `resource_release.list`,
 `resource_release.get`, `resource_release.create`, `resource_release.update`,
 `resource_release.deploy_current_version`, and DeploymentRun sequence.
 
+The static release UID is its sole public route target. The public location is
+tenant-free and has the canonical UID site hostname returned by the backend;
+there is no separate release subdomain or caller-selected tenancy route. The
+server-owned product namespace is `site-dev` in development and `site`
+in production; callers do not select or derive it. Treat `public_url` and
+signed launch URLs as opaque values.
+
+All site UIDs in one environment namespace use the same infrastructure-owned
+wildcard DNS, TLS certificate, and static gateway. Creating, deploying, or
+deleting a release does not create or remove a per-release edge resource. The
+gateway resolves the UID through Django, so artifact tenancy remains storage
+placement and is not encoded into edge lifecycle.
+
 This skill does not own:
 
 - frontend architecture or source layout;
@@ -139,6 +152,12 @@ map and never put secret material in it.
 Follow the general Resource Release skill for explicit deployment, ambiguous
 result handling, and `deployment_run.list/get` observation. Static deployment
 history uses `target_type=static_site`.
+
+Static build attempts expose the complete declared build pipeline under
+`pipeline.steps`; explicit activation/rollback attempts use the shorter
+`static_site.deploy` pipeline. Determine which workflow ran from
+`pipeline.key`, not from a phase string or the presence of only observed
+steps.
 
 Call `resource_release.deploy_current_version` only for an existing release
 when deployment is requested. It deploys the ProjectBranch's persisted current

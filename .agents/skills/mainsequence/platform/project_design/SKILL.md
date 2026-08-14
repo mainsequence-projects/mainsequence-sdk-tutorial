@@ -96,6 +96,12 @@ Keep these distinctions:
   the full commit is reachable from that branch's exact remote ref and then
   supplies every image provider one normalized checksummed archive; provider
   recipes do not clone or choose Git state.
+- When a runtime ResourceRelease is declared in `.mainsequence/workflows` with
+  automatic deployment enabled, project design does not select or require an
+  image. The workflow ignores any image UID, the target may remain pending
+  without an attached image, and the backend evaluates the target policy before
+  building or reusing the eligible exact-commit image. Direct ResourceRelease
+  creation remains a separate image-backed contract.
 - A deployed branch-owned runtime receives a backend-derived public context
   containing logical Project UID, exact ProjectBranch UID, descriptive branch
   name, and Organization Environment UID. That authenticated target chain is
@@ -408,6 +414,11 @@ or static-site target, hand the accepted release intent to the
 `resource-release` execution skill. Do not copy the live ResourceRelease
 serializer into the Blueprint.
 
+If the accepted runtime release is implemented as an automatically managed
+repository workflow, also use `project-workflows`: record source and promotion
+intent, but do not design, prebuild, or select `related_image_uid`. The backend
+owns image resolution after policy eligibility.
+
 ## Design The Project CLI
 
 Use `cli` to define the project's executable human-, automation-, and
@@ -458,6 +469,10 @@ command contract, hide a mutation, or invent project behavior.
 Use the separate `project-to-agent` platform skill to prepare repository
 instructions, project-owned skill files, and the source card after the
 Blueprint is accepted and the referenced CLI behavior exists.
+
+Project Coding Agent deployment intent never includes a caller-built project
+image or Project Executor image. The backend owns both builds; its server-side
+target policy owns later automatic-redeployment eligibility.
 
 ## Design Static Sites
 

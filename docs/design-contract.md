@@ -146,7 +146,7 @@ ProjectBranch or Organization Environment. The deployed Project Executor derives
 from its persisted ProjectBranch.
 
 The Project Coding Agent release is repository-managed. The `main` branch's direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `1.1.0` and declares
+`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `1.2.0` and declares
 `kind: project_coding_agent`. Its spec selects the advertised executor model and resources, sets
 `automatic_deployment: true`, and configures an automatic-redeployment policy. Repository
 processing owns initial executor-image construction, deployment, and later eligible rotations.

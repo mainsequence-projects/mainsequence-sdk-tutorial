@@ -659,14 +659,24 @@ The `development` version of the workflow contains only this release intent:
   kind: resource_release
   spec:
     release_kind: fastapi
+    cors_allowed_origins:
+    - https://*.site-dev.main-sequence.app
+    - https://*.site.main-sequence.app
     automatic_redeployment:
       enabled: true
 ```
 
-The complete declaration records the development resource and verified development image used for
-the initial release. The backend validator rejects cross-branch inputs. When this valid file is
-pushed, repository processing creates or updates the development FastAPI release and preserves its
-branch-aware automatic-redeployment policy.
+The two origin patterns let browser JavaScript from any deployed Main Sequence static site in the
+development or production site domain call this FastAPI release. They do not make the API public:
+the browser still needs the short-lived delegated credential supplied by the platform. The backend
+turns this release policy into runtime CORS configuration on deployment, so do not add custom CORS
+middleware or put `FASTAPI_CORS_ALLOW_ORIGINS` in workflow `env_vars`.
+
+The complete declaration records the development API resource. Because automatic deployment is
+enabled, the backend resolves or builds the verified development image for each eligible pushed
+commit. The backend validator rejects cross-branch inputs. Repository processing creates or
+updates the development FastAPI release and preserves its branch-aware automatic-redeployment
+policy.
 
 Do not add a development dashboard declaration. The one stable dashboard from `main` can point to
 either API URL. Keeping the screen unchanged makes the API and data differences easier to see.
@@ -879,8 +889,8 @@ separate deploy action.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
 example or invent its fields. Retrieve the current template for the exact ProjectBranch and use
-the backend's read-only validator before committing. Workflow API `1.1.0` is required for the
-`project_coding_agent` kind.
+the backend's read-only validator before committing. This Project uses workflow API `1.2.0` for
+the Project Coding Agent and the FastAPI browser-origin policy.
 
 Run the offline gates and sync the repository using the same exact-revision discipline from
 checkpoint 9. The pushed workflow tells the backend to build the Project Executor image and deploy

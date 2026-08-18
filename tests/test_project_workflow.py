@@ -8,7 +8,7 @@ WORKFLOW_PATH = Path(".mainsequence/workflows/tutorial-releases.yaml")
 def test_release_workflow_keeps_all_releases_automatic() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 
-    assert document["api_version"] == "1.1.0"
+    assert document["api_version"] == "1.2.0"
     resources = document["resources"]
 
     api_releases = [
@@ -20,6 +20,10 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     assert len(api_releases) == 1
     assert api_releases[0]["spec"]["automatic_redeployment"]["enabled"] is True
     assert api_releases[0]["spec"]["automatic_redeployment"]["tag_regex"] is None
+    assert api_releases[0]["spec"]["cors_allowed_origins"] == [
+        "https://*.site-dev.main-sequence.app",
+        "https://*.site.main-sequence.app",
+    ]
 
     dashboard_releases = [
         resource

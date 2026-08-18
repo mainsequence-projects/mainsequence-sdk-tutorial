@@ -2,7 +2,8 @@
 
 This is one tutorial with one outcome. You will publish real daily market bars for three familiar
 exchange-traded funds, measure their returns and volatility, expose the published data through a
-FastAPI contract understood by Command Center, and view the same API in Streamlit.
+FastAPI contract understood by Command Center, view the same API in Streamlit, and use the human
+identity supplied by Main Sequence to personalize the application without building a login system.
 
 You do not need to be a software developer or a finance specialist. Every checkpoint explains the
 idea before the command and tells you what the result means.
@@ -126,6 +127,8 @@ DailyMarketMetric DataNode ──writes──> daily_market_metric TimeIndexMeta
     │ governed reads through stable table identifiers
     ▼
 FastAPI ──same tabular contract──> Command Center and Streamlit
+    │
+    └──trusted request user──> user_profile MetaTable──> personalized response
 ```
 
 The important files are:
@@ -133,11 +136,12 @@ The important files are:
 | File | Beginner meaning |
 |---|---|
 | `src/mainsequence_sdk_tutorial/contracts.py` | One source for Project, table, Job, release, and Command Center identities |
-| `src/mainsequence_sdk_tutorial/models.py` | The governed instrument, market-bar, and measurement table contracts |
+| `src/mainsequence_sdk_tutorial/models.py` | The governed instrument, market-bar, measurement, and application-profile table contracts |
 | `src/mainsequence_sdk_tutorial/migrations/` | The ordered database changes; applied history is never rewritten |
 | `src/mainsequence_sdk_tutorial/market_data.py` | The source DataNode and the small Yahoo provider boundary |
 | `src/mainsequence_sdk_tutorial/market_metrics.py` | The transformation DataNode and understandable measurements |
 | `src/mainsequence_sdk_tutorial/command_center_api.py` | Exact Command Center discovery and tabular response construction |
+| `src/mainsequence_sdk_tutorial/user_profiles.py` | Scoped reads and updates for the calling user's application preferences |
 | `contracts/command-center-sdk/` | Wire schemas pinned to one Command Center SDK Git commit |
 | `api/tutorial_api/main.py` | Thin HTTP routes over the published data |
 | `dashboards/tutorial_price_dashboard/app.py` | A consumer of those HTTP routes, not another database reader |
@@ -156,7 +160,8 @@ A Python model describes a table; a migration creates the physical structure and
 governed MetaTable registration.
 
 Revision `0001` is retained as immutable history. Revision `0002` adds the real market-bar and
-derived-metric tables. Apply the current head:
+derived-metric tables. Revision `0003` adds one relational profile row per tutorial user. Apply the
+current head:
 
 ```bash
 uv run --env-file .env mainsequence migrations current \
@@ -191,12 +196,19 @@ uv run --env-file .env mainsequence meta-table list \
 
 uv run --env-file .env mainsequence meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__daily_market_metric
+
+uv run --env-file .env mainsequence meta-table list \
+  --filter identifier=mainsequence_sdk_tutorial__user_profile
 ```
+
+The fourth table is not a second copy of the platform user account. Main Sequence owns account
+identity. This Project owns only the preferences its application needs: explanation level,
+preferred symbol, and preferred metric. The public user UID connects those responsibilities.
 
 The old `mainsequence_sdk_tutorial__daily_price` table may still be visible because revision `0001`
 created it. It is migration history, not the current product, and no current producer writes to it.
 
-Checkpoint proof: the migration reports revision `0002`, each current identifier resolves to one
+Checkpoint proof: the migration reports revision `0003`, each current identifier resolves to one
 active MetaTable, and repeated seeding returns the same three symbols.
 
 ## Checkpoint 4 — run the source and transformation together
@@ -314,9 +326,80 @@ accepts no input, returns no Organization Environment UID, and does not select a
 The local browser-facing contract declares no secret fields. The API process uses the Project SDK
 session from `.env`; those credentials are never sent to the browser.
 
+### See how the same API becomes personal
+
+Main Sequence already knows which signed-in human made a request. The tutorial does not add a
+login screen and it does not ask the user to type a UID. In a released FastAPI service, the Main
+Sequence gateway authenticates the human and the Pod Deployment Orchestrator wraps the whole
+application with the platform request-identity layer. Project code does not import or install an
+authentication middleware. It simply receives two trusted request-state values before a route
+runs:
+
+```text
+request.state.user      → public UID plus an optional username
+request.state.user_uid  → the same canonical public UID as a string
+```
+
+There is no numeric `request.state.user_id`. The UID describes the human making this request, not
+the release owner, ProjectBranch, runtime credential, or Organization Environment.
+
+The personalized area uses that UID to join trusted platform identity to a small application-owned
+profile. First read it through `GET /me/`. A new user receives documented defaults without a row
+being created:
+
+```json
+{
+  "identity": {
+    "uid": "<PUBLIC_USER_UID>",
+    "username": "<OPTIONAL_USERNAME>",
+    "source": "Main Sequence authenticated request context"
+  },
+  "application_profile": {
+    "status": "defaults",
+    "preferences": {
+      "experience_level": "beginner",
+      "preferred_symbol": "SPY",
+      "preferred_metric": "realized_volatility_20d"
+    },
+    "updated_at": null
+  }
+}
+```
+
+Then replace the application preferences through `PUT /me/profile` with this JSON body:
+
+```json
+{
+  "experience_level": "comfortable",
+  "preferred_symbol": "QQQ",
+  "preferred_metric": "return_20d"
+}
+```
+
+The body intentionally contains no `user_uid`. The route takes the UID from the authenticated
+request, so one user cannot choose another user's profile by changing JSON. It inserts the row the
+first time and updates the same row later. A following `GET /me/` shows `status: "saved"`, suggests
+`/market/latest?symbol=QQQ`, focuses on `return_20d`, and uses the requested explanation level.
+
+The three allowed symbols match the real instruments already used by the tutorial. The allowed
+metrics match measurements this product actually publishes. This is a small but real example of
+customizing an application per user rather than merely printing an identity.
+
+The platform owns authenticated transport to the released API. Every non-`OPTIONS` route in that
+released service passes through the platform launcher, including `/market/...` and `/me/...`.
+Caller-supplied identity headers are never authentication evidence: the public gateway removes
+them, validates the release Bearer token through Django, and installs the trusted human identity.
+
+The plain Uvicorn commands earlier in this checkpoint are local contract and data checks. They do
+not reproduce the deployment launcher and therefore do not prove request identity. Exercise
+`/me/` through the released platform route, or through the platform launcher with a real supported
+Bearer credential. The tutorial never invents a token, accepts a UID in request JSON, or installs
+its own authentication middleware.
+
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
-`latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1`, and the local
-deployment diagnostic makes no false claim about a deployed environment.
+`latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1`, the local deployment
+diagnostic makes no false claim about a deployed environment, and the personalized area derives
+the UID from request context, saves valid preferences, and rejects a caller-supplied UID.
 
 ## Checkpoint 7 — use the API in Command Center
 
@@ -430,32 +513,35 @@ when the preview contains this tutorial and no unrelated files.
 Run the same command without `--dry-run`. The command saves the files in Git, gives the saved
 version the platform-approved label, and pushes both to the remote repository.
 
-Create and record a ready image from that pushed commit:
-
-```bash
-mainsequence project images create --path .
-```
-
-The image command packages that saved version. Record the returned `<IMAGE_UID>`; later commands
-use it to ensure the Job, API, and dashboard all run the same code.
-
 ### Schedule the market pipeline
 
-Create one daily Job for the complete pipeline:
+The market tables do not fill themselves merely because the API is deployed. The Project workflow
+therefore declares one recurring Job beside the releases:
 
-```bash
-mainsequence project jobs create \
-  --name "MainSequence SDK Tutorial - Market Pipeline Update" \
-  --execution-path scripts/market_pipeline_launcher.py \
-  --related-image-uid <IMAGE_UID> \
-  --schedule-type interval \
-  --schedule-every 1 \
-  --schedule-period days \
-  --schedule-recurring
+```yaml
+- key: tutorial-market-pipeline-job
+  kind: job
+  spec:
+    name: MainSequence SDK Tutorial - Market Pipeline Update
+    execution_path: scripts/market_pipeline_launcher.py
+    task_schedule:
+      schedule:
+        type: crontab
+        expression: '0 6 * * *'
 ```
 
-The Job is the reusable schedule. It has not proven that the code works remotely yet. Trigger one
-JobRun and inspect the result and sanitized logs:
+At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and then derives the
+20-session measurements. A new environment needs at least 21 adjusted-close observations per
+symbol before it can calculate a 20-session return and volatility. Until that first backfill runs,
+a chart may correctly say that it does not have enough observations.
+
+The backend applies this declaration for the exact pushed ProjectBranch and builds or selects that
+commit's verified image. Do not create an untracked schedule manually or paste an image UID into
+the workflow.
+
+A declared schedule is not proof that the data exists. After the first workflow application,
+trigger one JobRun immediately and inspect its result and sanitized logs instead of waiting for the
+next 06:00 UTC run:
 
 ```bash
 mainsequence project jobs run <JOB_UID>
@@ -490,6 +576,9 @@ The `main` branch version contains two release declarations. Read their small au
   kind: resource_release
   spec:
     release_kind: fastapi
+    cors_allowed_origins:
+    - https://*.site-dev.main-sequence.app
+    - https://*.site.main-sequence.app
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -507,10 +596,19 @@ In plain language:
 
 - `enabled: true` opts both releases into repository-driven deployment.
 - `tag_regex: null` means every synchronized commit on that exact ProjectBranch is eligible.
+- `cors_allowed_origins` lets browser JavaScript from any deployed development or production
+  Main Sequence static-site UID hostname call the FastAPI release. It does not match dashboard
+  domains and it does not replace the release Bearer token.
 
 The full file records the stable API and dashboard resource UIDs. Because deployment is automatic,
 the backend resolves or builds the image for the synchronized commit. These identifiers do not
 select an Organization Environment; the ProjectBranch already implies it.
+
+The backend turns the FastAPI origin policy into its reserved
+`FASTAPI_CORS_ALLOW_ORIGINS` launcher setting. Do not reproduce that setting in workflow
+`env_vars`, application authentication code, or project-owned CORS middleware. The launcher
+validates each wildcard as one complete leftmost hostname label and installs the runtime CORS
+behavior automatically.
 
 Do not copy a workflow from another branch and replace internal IDs by guesswork. When the file
 must be created or changed, ask the project coding agent to follow its `project-workflows` skill:
@@ -548,6 +646,10 @@ a newer code version.
 Do not combine a successful Job from an older commit with API or dashboard evidence from a newer
 one. The pushed commit, image provenance, Job, project resources, and releases must describe one
 revision.
+
+Before releasing this version, confirm migration head `0003` is applied in the branch environment.
+The API code and its profile MetaTable are one feature: deploying the route without its migration
+would leave preference reads and writes without their governed storage.
 
 Checkpoint proof: one JobRun succeeds, both resources are discovered, and the image, Job, API, and
 dashboard point to the intended saved commit. The workflow passes backend validation and its
@@ -703,6 +805,11 @@ The first response should contain the important parts below:
 This means the running API learned its branch from Main Sequence. The second request reads the
 development data. Neither request selects or names an Organization Environment.
 
+The same signed-in user may save a different tutorial preference in development without changing
+the main preference row. The public user UID is stable, while each ProjectBranch's backend-assigned
+environment keeps the application-profile MetaTable separate. This is useful for testing a
+personalized experience before promoting code to main.
+
 ### Prove that automatic deployment really happened
 
 Turning on a setting is not proof that the behavior works. We need a later saved version and a
@@ -768,9 +875,10 @@ You should now be able to explain the whole product without code:
 2. `DailyMarketBar` obtains completed real observations and publishes one row per day and symbol.
 3. `DailyMarketMetric` declares the bars as a dependency and measures returns and volatility.
 4. FastAPI reads the two published tables and returns exact pinned Command Center contracts.
-5. Command Center and one automatically deployed Streamlit dashboard consume that same API.
-6. Each Git branch resolves to its own backend-assigned environment and branch-owned resources.
-7. Repository events rotate every release declared automatic on that exact branch and record
+5. The same API uses trusted request identity to load or change application-owned preferences.
+6. Command Center and one automatically deployed Streamlit dashboard consume that same API.
+7. Each Git branch resolves to its own backend-assigned environment and branch-owned resources.
+8. Repository events rotate every release declared automatic on that exact branch and record
    exact-commit DeploymentRuns.
 
 Safe repetition means rerunning migration, seed, and DataNodes without inventing duplicate
@@ -865,9 +973,9 @@ card.
 
 ### Declare and deploy the helper with the Project workflow
 
-The helper is not created through a separate series of manual GUI steps. It is declared beside the
-other branch-owned application surfaces in `.mainsequence/workflows/tutorial-releases.yaml`.
-Open that file and find this resource:
+The versioned Project workflow is the deployment source of truth for the helper. It declares the
+helper beside the other branch-owned application surfaces in
+`.mainsequence/workflows/tutorial-releases.yaml`. Open that file and find this resource:
 
 ```yaml
 - key: tutorial-project-agent
@@ -908,6 +1016,10 @@ The declaration and deployment are still separate proofs even though one workflo
 Seeing the files locally proves only that the source definition exists. A successful repository
 workflow action, ready executor image, successful agent deployment run, and runtime Agent Card
 prove that the platform surface exists. A Git push by itself is not deployment proof.
+
+After those checks pass, open [Main Sequence](https://main-sequence.app) to interact with the
+Tutorial Helper. The repository workflow remains the durable deployment instruction even if the
+platform navigation changes.
 
 ### Ask questions that test the boundary
 

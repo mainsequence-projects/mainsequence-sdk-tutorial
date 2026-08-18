@@ -12,6 +12,7 @@ from mainsequence_sdk_tutorial.models import (
     DailyMarketBarStorage,
     DailyMarketMetricStorage,
     DailyPriceStorage,
+    TutorialUserProfile,
 )
 
 
@@ -21,6 +22,7 @@ def _metatable_model_sources() -> list[type[Any]]:
         DailyPriceStorage,
         DailyMarketBarStorage,
         DailyMarketMetricStorage,
+        TutorialUserProfile,
     ]
 
 

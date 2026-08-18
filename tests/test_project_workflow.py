@@ -11,6 +11,16 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     assert document["api_version"] == "1.2.0"
     resources = document["resources"]
 
+    pipeline_jobs = [resource for resource in resources if resource["kind"] == "job"]
+    assert len(pipeline_jobs) == 1
+    pipeline_spec = pipeline_jobs[0]["spec"]
+    assert pipeline_spec["execution_path"] == "scripts/market_pipeline_launcher.py"
+    assert pipeline_spec["task_schedule"]["schedule"] == {
+        "type": "crontab",
+        "expression": "0 6 * * *",
+    }
+    assert "related_image_uid" not in pipeline_spec
+
     api_releases = [
         resource
         for resource in resources

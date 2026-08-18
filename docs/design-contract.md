@@ -183,6 +183,7 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Transformation DataNode | `DailyMarketMetric` |
 | Job | `MainSequence SDK Tutorial - Market Pipeline Update` |
 | Job entrypoint | `scripts/market_pipeline_launcher.py` |
+| Job schedule | Daily at `06:00 UTC` from the branch workflow |
 | FastAPI entrypoint | `api/tutorial_api/main.py` |
 | Streamlit entrypoint | `dashboards/tutorial_price_dashboard/app.py` |
 
@@ -234,6 +235,12 @@ as variation, not as a forecast or investment recommendation.
 An incremental run reads enough preceding history to rebuild the current window, then emits only
 measurements after the stored progress. Rerunning the same completed source range must not create
 duplicate rows.
+
+Each ProjectBranch declares the recurring market-pipeline Job in
+`.mainsequence/workflows/tutorial-releases.yaml`. Repository processing owns its verified image,
+and the daily schedule runs the complete dependency tree. An API or dashboard deployment does not
+populate these tables by itself. Initial branch verification must trigger one immediate JobRun and
+prove that every symbol has enough adjusted-close history for the 20-session warm-up.
 
 ## FastAPI and Command Center contract
 
@@ -337,6 +344,7 @@ The learner-facing promise must be explained before the implementation details:
 - both areas may use the same table names while keeping their rows separate;
 - the API and dashboard follow synchronized code updates automatically on the branches that
   declare them;
+- each branch workflow owns one daily market-pipeline Job so its separate tables remain current;
 - a DeploymentRun is the human-readable receipt proving what was deployed and whether it worked.
 
 Technical names may follow those explanations. `main` and `development` are ProjectBranches of the

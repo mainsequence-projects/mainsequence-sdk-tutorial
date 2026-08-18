@@ -525,7 +525,7 @@ wheels = [
 
 [[package]]
 name = "mainsequence"
-version = "6.0.29"
+version = "6.0.30"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -546,15 +546,14 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests" },
     { name = "sqlalchemy" },
-    { name = "starlette" },
     { name = "structlog" },
     { name = "tqdm" },
     { name = "typer" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c3/08/3ee9d3a3a2b1aa042c55bfede6739e740c97e094b888002ae9a2a04dced3/mainsequence-6.0.29.tar.gz", hash = "sha256:68b63fac607e5a0cadded77b97595a44e9e3f53e10d40fb55c535e372297471d", size = 498692, upload-time = "2026-08-17T16:33:05.877Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/90/c0d9dd8e78bd10d3c3a7b38b81b7810e4f4354f33a8fc273b3de5feadd3c/mainsequence-6.0.30.tar.gz", hash = "sha256:56740deabd45c26fb2020b20a7cd60ba7a6c8c6d166e4bec35f53389680cd8b6", size = 496599, upload-time = "2026-08-18T09:29:45.664Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/bd/26/ac43c079c7d234e4dc653c8afabe3c530687b8dd62bebe303a9403912db4/mainsequence-6.0.29-py3-none-any.whl", hash = "sha256:3c42dace2b49f2182906e52e005ae3913b7a68527346a619e2d48af9cf39df30", size = 395336, upload-time = "2026-08-17T16:33:04.176Z" },
+    { url = "https://files.pythonhosted.org/packages/1a/cb/677d480b109cf9bcb37d184d930f56b9e945132e7c0b0d96507428188c1d/mainsequence-6.0.30-py3-none-any.whl", hash = "sha256:acedf0d54db7be11c1ac39aecea465649ee9f9d9381dea9b8324ef154a7f806f", size = 394065, upload-time = "2026-08-18T09:29:44.009Z" },
 ]
 
 [[package]]

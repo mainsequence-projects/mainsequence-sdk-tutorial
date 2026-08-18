@@ -513,32 +513,35 @@ when the preview contains this tutorial and no unrelated files.
 Run the same command without `--dry-run`. The command saves the files in Git, gives the saved
 version the platform-approved label, and pushes both to the remote repository.
 
-Create and record a ready image from that pushed commit:
-
-```bash
-mainsequence project images create --path .
-```
-
-The image command packages that saved version. Record the returned `<IMAGE_UID>`; later commands
-use it to ensure the Job, API, and dashboard all run the same code.
-
 ### Schedule the market pipeline
 
-Create one daily Job for the complete pipeline:
+The market tables do not fill themselves merely because the API is deployed. The Project workflow
+therefore declares one recurring Job beside the releases:
 
-```bash
-mainsequence project jobs create \
-  --name "MainSequence SDK Tutorial - Market Pipeline Update" \
-  --execution-path scripts/market_pipeline_launcher.py \
-  --related-image-uid <IMAGE_UID> \
-  --schedule-type interval \
-  --schedule-every 1 \
-  --schedule-period days \
-  --schedule-recurring
+```yaml
+- key: tutorial-market-pipeline-job
+  kind: job
+  spec:
+    name: MainSequence SDK Tutorial - Market Pipeline Update
+    execution_path: scripts/market_pipeline_launcher.py
+    task_schedule:
+      schedule:
+        type: crontab
+        expression: '0 6 * * *'
 ```
 
-The Job is the reusable schedule. It has not proven that the code works remotely yet. Trigger one
-JobRun and inspect the result and sanitized logs:
+At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and then derives the
+20-session measurements. A new environment needs at least 21 adjusted-close observations per
+symbol before it can calculate a 20-session return and volatility. Until that first backfill runs,
+a chart may correctly say that it does not have enough observations.
+
+The backend applies this declaration for the exact pushed ProjectBranch and builds or selects that
+commit's verified image. Do not create an untracked schedule manually or paste an image UID into
+the workflow.
+
+A declared schedule is not proof that the data exists. After the first workflow application,
+trigger one JobRun immediately and inspect its result and sanitized logs instead of waiting for the
+next 06:00 UTC run:
 
 ```bash
 mainsequence project jobs run <JOB_UID>
@@ -603,8 +606,9 @@ select an Organization Environment; the ProjectBranch already implies it.
 
 The backend turns the FastAPI origin policy into its reserved
 `FASTAPI_CORS_ALLOW_ORIGINS` launcher setting. Do not reproduce that setting in workflow
-`env_vars` or application authentication code. The launcher validates each wildcard as one
-complete leftmost hostname label and installs the runtime CORS behavior automatically.
+`env_vars`, application authentication code, or project-owned CORS middleware. The launcher
+validates each wildcard as one complete leftmost hostname label and installs the runtime CORS
+behavior automatically.
 
 Do not copy a workflow from another branch and replace internal IDs by guesswork. When the file
 must be created or changed, ask the project coding agent to follow its `project-workflows` skill:

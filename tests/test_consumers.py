@@ -183,6 +183,7 @@ def test_project_app_does_not_install_request_identity_middleware() -> None:
     middleware_names = [middleware.cls.__name__ for middleware in main.app.user_middleware]
 
     assert "LoggedUserContextMiddleware" not in middleware_names
+    assert "CORSMiddleware" not in middleware_names
 
 
 def test_personalized_application_uses_platform_state_not_identity_headers(

@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Query, Request
-from fastapi.middleware.cors import CORSMiddleware
 
 from mainsequence_sdk_tutorial.command_center_api import (
     discovery_document,
@@ -37,13 +36,7 @@ app = FastAPI(
     ),
     version="1.1.0",
 )
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
-    allow_credentials=False,
-    allow_methods=["GET", "PUT"],
-    allow_headers=["Authorization", "Content-Type"],
-)
+
 
 def _symbols(symbol: str | None) -> list[str] | None:
     return [symbol] if symbol else None

@@ -166,20 +166,19 @@ use the backend-provided API `1.2.0` template for the exact YAML shape.
 ## Configure FastAPI Browser Origins
 
 For one FastAPI release that should accept browser requests from every deployed
-static site in the development site domain, the intended policy can be written
-conceptually as:
+static site in the development site domain, pass the canonical release field
+on create, partial update, or an API `1.2.0` project-workflow declaration:
 
 ```yaml
 cors_allowed_origins:
   - "https://*.site-dev.main-sequence.app"
 ```
 
-Do not pass `cors_allowed_origins` as a `ResourceRelease` or project-workflow
-field: it is policy notation, not a currently registered public API field. The
-Pod Deployment Orchestrator launcher consumes the backend-owned,
-comma-separated `FASTAPI_CORS_ALLOW_ORIGINS` setting. It accepts an exact origin
-or a wildcard only as the complete leftmost hostname label, so the launcher
-setting for the policy above is:
+The list accepts at most 32 exact HTTP(S) origins or a wildcard only as the
+complete leftmost hostname label. The backend normalizes and deduplicates the
+list, persists it on that FastAPI release, and supplies the platform-owned,
+comma-separated `FASTAPI_CORS_ALLOW_ORIGINS` setting on the next deployment.
+Do not put that reserved setting in workflow `env_vars`.
 
 ```text
 FASTAPI_CORS_ALLOW_ORIGINS=https://*.site-dev.main-sequence.app
@@ -193,9 +192,9 @@ glob by itself. The launcher validates the glob and compiles it to an anchored
 cors_allowed_origin_regex: '^https://[^.]+\.site-dev\.main-sequence\.app$'
 ```
 
-When application code owns `CORSMiddleware` directly, prefer restricting the
-host label to the platform's UID hostname shape and pass the following value to
-Starlette's actual `allow_origin_regex` argument:
+The public release contract intentionally does not accept an arbitrary regex.
+For understanding or testing the stricter platform UID-host policy, the
+preferred equivalent regex is:
 
 ```yaml
 cors_allowed_origin_regex: '^https://[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.site-dev\.main-sequence\.app$'
@@ -209,16 +208,40 @@ parent domain, nested subdomains, or Streamlit dashboard origins under
 still present the FastAPI release's valid Bearer token and target the exact
 release UID.
 
-The public gateway currently terminates `OPTIONS` and owns its edge CORS
-headers. The launcher policy cannot widen a narrower gateway allowlist. Verify
-an actual public preflight before claiming the site can call the release; if
-the gateway has not delegated the release's policy, report that infrastructure
-gap as well.
+The public gateway delegates unauthenticated `OPTIONS` preflight to the exact
+release runtime and preserves its CORS headers. Normal requests remain
+Bearer-authenticated, and the gateway preserves the runtime's CORS response.
 
-The backend currently owns `FASTAPI_CORS_ALLOW_ORIGINS`, and workflow `env_vars`
-rejects the reserved `FASTAPI_` prefix. If the canonical deployment contract
-does not advertise a per-release browser-origin input, stop and report that
-control-plane gap; do not invent a YAML field or bypass the reservation.
+## Compose A Static Site With One FastAPI Release
+
+The existing authenticated ResourceRelease action supports a narrow delegated
+FastAPI exchange without adding another credential endpoint:
+
+```text
+GET /api/v1/resource-releases/<fastapi_release_uid>/exchange-launch/
+    ?static_site_release_uid=<static_site_release_uid>
+```
+
+Use the exact source StaticSiteRelease UID and exact target FastAPI
+ResourceRelease UID. The backend derives the source origin; never submit or
+infer an origin, user, Organization, branch, environment, target URL, or token
+claim. The target FastAPI release must explicitly admit that source through its
+current `cors_allowed_origins` policy.
+
+Issuance and every delegated validation require an active user with current
+view access to both releases, servable/routable release state, same-Organization
+ownership, an exact Origin match, exact target identity, and current CORS
+admission. The releases do not need to share a ProjectBranch or
+OrganizationProjectEnvironment. CORS remains browser admission and never
+replaces the delegated credential or project route authorization.
+
+The successful no-store response supplies an opaque `rpc_url`, the exact
+target `resource_release_uid`, expiration, and a maximum-five-minute token
+bound to the source release, source origin, user, target, and FastAPI RPC
+purpose. This flow never transfers the user's general platform JWT to project
+code. Frontend acquisition and transport belong to the installed Command
+Center SDK skill bundle; do not duplicate its message protocol or TypeScript
+API here.
 
 ## Read The Authenticated FastAPI Request User
 

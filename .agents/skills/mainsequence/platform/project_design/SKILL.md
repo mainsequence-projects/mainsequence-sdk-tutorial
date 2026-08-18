@@ -427,6 +427,21 @@ or static-site target, hand the accepted release intent to the
 `resource-release` execution skill. Do not copy the live ResourceRelease
 serializer into the Blueprint.
 
+For a browser-called FastAPI, record the intended exact or wildcard browser
+origins as API deployment intent. The execution handoff uses the FastAPI
+release's canonical `cors_allowed_origins`; project code and workflow
+`env_vars` do not install or configure platform CORS middleware.
+
+When an accepted static site calls an accepted FastAPI release through
+platform delegation, record the exact source StaticSiteRelease UID, exact
+target FastAPI ResourceRelease UID, required target CORS origin policy, and
+same-Organization requirement in the connected API/static-site design and
+implementation handoff. Do not infer or require a common ProjectBranch,
+repository branch, or OrganizationProjectEnvironment. These UIDs are deployed
+release identities, not a new persistent Blueprint relationship model; if the
+releases do not yet exist, make their later UID resolution an explicit handoff
+condition rather than inventing values.
+
 If the accepted runtime release is implemented as an automatically managed
 repository workflow, also use `project-workflows`: record source and promotion
 intent, but do not design, prebuild, or select `related_image_uid`. The backend
@@ -514,6 +529,15 @@ reference. Do not invent a build-environment variable name in project design;
 transport configuration belongs to the frontend implementation selected
 through the installed Command Center SDK skills.
 
+If the static site will call that API through platform delegation, its API
+dependency and constraints must state that implementation resolves the exact
+source StaticSiteRelease UID and target FastAPI ResourceRelease UID, configures
+the target CORS policy for the source origin, and preserves same-Organization
+ownership. Do not add a ProjectBranch or OrganizationProjectEnvironment
+co-location constraint. The installed Command Center SDK skills own frontend
+credential transport; the Blueprint must not contain tokens or reproduce that
+protocol.
+
 Do not put API URLs, environment values, tokens, credentials, provider state,
 framework versions, Node versions, output defaults, or a copy of the
 ResourceRelease serializer in the Blueprint. The complete installed Command
@@ -569,6 +593,10 @@ Before handoff, verify:
 - every CLI command maps to real components and declares side effects;
 - every project-agent skill references at least one compatible CLI command;
 - every static-site dependency and consumer reference resolves;
+- every delegated static-site-to-FastAPI composition records exact deployed
+  source and target release identity resolution, target CORS intent, and
+  same-Organization ownership without inventing an environment co-location
+  rule;
 - every organization-environment assumption uses an Organization-owned
   environment and backend-resolved ProjectBranch assignment;
 - every proposed shared environment requires the same exact repository branch

@@ -152,7 +152,7 @@ ProjectBranch or Organization Environment. The deployed Project Executor derives
 from its persisted ProjectBranch.
 
 The Project Coding Agent release is repository-managed. The `main` branch's direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `1.1.0` and declares
+`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `1.2.0` and declares
 `kind: project_coding_agent`. Its spec selects the advertised executor model and resources, sets
 `automatic_deployment: true`, and configures an automatic-redeployment policy. Repository
 processing owns initial executor-image construction, deployment, and later eligible rotations.
@@ -271,10 +271,12 @@ uses its own Project SDK context for governed reads. Browser code never receives
 token, or Command Center-managed secret.
 
 The `/me/` application area teaches a separate concept without changing that Command Center flow.
-Main Sequence already authenticates the human request. `LoggedUserContextMiddleware` exposes the
-result as `request.state.user` and canonical string `request.state.user_uid`; application code does
-not parse headers, implement login, or choose between local and deployed identity modes. The
-tutorial never uses a numeric `user_id`.
+Main Sequence already authenticates the human request. The public gateway validates the FastAPI
+release credential and the Pod Deployment Orchestrator installs trusted
+`request.state.user` and canonical string `request.state.user_uid` before project routes run.
+Application code does not import or install request-identity middleware, parse headers, implement
+login, or choose between local and deployed identity modes. The tutorial never uses a numeric
+`user_id`.
 
 The `mainsequence_sdk_tutorial__user_profile` MetaTable stores only application-owned fields:
 `experience_level`, `preferred_symbol`, `preferred_metric`, and `updated_at`, keyed by the public
@@ -289,9 +291,10 @@ runtime identity. The application behavior is exact:
   user's row through request input;
 - the response shows how preferred symbol, metric, and explanation level customize an application.
 
-The personalization surface is mounted separately only because the existing local market and
-Command Center routes intentionally remain anonymous. This is an application-boundary decision,
-not an authentication tutorial: the platform still owns authentication and supplies the user.
+The personalization routes live on the same FastAPI application as the market routes. In a
+released service, the platform launcher authenticates every non-`OPTIONS` route. Plain local
+Uvicorn remains only a contract/data development check and is not evidence that deployed request
+identity works. This is an application-personalization lesson, not an authentication tutorial.
 
 `deploymentContext` is a tutorial diagnostic, not a Command Center query operation. It returns the
 repository branch, a presentation label, and whether complete backend-derived runtime context is
@@ -357,6 +360,14 @@ The `main` version declares the FastAPI release and dashboard with
 only its FastAPI release with the same policy. Stable resource UIDs identify the discovered source;
 the backend resolves or builds the image for the exact synchronized commit. These UIDs are not
 environment selectors.
+
+Each automatically managed FastAPI declaration also records the browser origins permitted to
+call it: `https://*.site-dev.main-sequence.app` and
+`https://*.site.main-sequence.app`. The backend validates those one-label wildcards, persists the
+policy on the durable release, and supplies the reserved `FASTAPI_CORS_ALLOW_ORIGINS` launcher
+setting on deployment. The policy admits every development and production static-site UID
+hostname, but it does not admit dashboard domains and does not replace the FastAPI Bearer token.
+Project workflow `env_vars` must never reproduce that reserved setting.
 
 Before either branch version is committed, the maintainer or project coding agent retrieves the
 current template from that exact ProjectBranch's `workflow-template` endpoint and sends the
@@ -494,7 +505,7 @@ portion required for the product and links advanced detail outside the required 
 - checkpoint listing is contiguous from 0 through 11;
 - `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
-- the branch workflow passes live validation at API `1.1.0`, declares exactly one
+- the branch workflow passes live validation at API `1.2.0`, declares exactly one
   `project_coding_agent`, and enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;

@@ -102,6 +102,12 @@ Keep these distinctions:
   without an attached image, and the backend evaluates the target policy before
   building or reusing the eligible exact-commit image. Direct ResourceRelease
   creation remains a separate image-backed contract.
+- Workflow API `1.2.0` can carry non-secret target-owned `env_vars` for Jobs,
+  runtime ResourceReleases, and Project Coding Agents. Static sites use
+  `build_environment`. These literals configure only the declared target or
+  its backing Job: they do not create or resolve platform Secrets/Constants,
+  select an Organization Environment, write branch-wide configuration, or
+  enter project-image builds.
 - A deployed branch-owned runtime receives a backend-derived public context
   containing logical Project UID, exact ProjectBranch UID, descriptive branch
   name, and Organization Environment UID. That authenticated target chain is
@@ -295,6 +301,13 @@ For every MetaTable, DataNode, Job, API, CLI command, and static site, record:
 
 Reject orphan components that support no outcome or have no meaningful
 consumer.
+
+When a component requires process configuration, record the required variable
+names, non-secret value intent, target ownership, and secret exclusions in its
+existing constraints, decisions, dependencies, and acceptance criteria. The
+implementation handoff uses the live `project-workflows` API `1.2.0` template.
+Do not add a second Blueprint environment-variable domain or represent a
+workflow literal as a platform Secret/Constant resource.
 
 `depends_on`, `consumers`, and acceptance criteria are Blueprint architecture
 links. Do not misrepresent them as persisted fields on a MetaTable, DataNode,

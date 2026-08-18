@@ -6,7 +6,6 @@ from typing import Any
 
 from fastapi import FastAPI, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from mainsequence.client.fastapi import LoggedUserContextMiddleware
 
 from mainsequence_sdk_tutorial.command_center_api import (
     discovery_document,
@@ -45,17 +44,6 @@ app.add_middleware(
     allow_methods=["GET", "PUT"],
     allow_headers=["Authorization", "Content-Type"],
 )
-
-# The market routes remain usable by the tutorial's anonymous local consumers. This mounted
-# application adds Main Sequence's request-user context only to the personalization lesson.
-personalization_app = FastAPI(
-    title="MainSequence tutorial personalized application",
-    description="Shows how platform request identity can drive application-owned preferences.",
-    version="1.0.0",
-)
-personalization_app.add_middleware(LoggedUserContextMiddleware)
-app.mount("/me", personalization_app)
-
 
 def _symbols(symbol: str | None) -> list[str] | None:
     return [symbol] if symbol else None
@@ -102,7 +90,7 @@ def _personalized_application_response(
     }
 
 
-@personalization_app.get("/", operation_id="getMyTutorialProfile")
+@app.get("/me/", operation_id="getMyTutorialProfile")
 def get_my_tutorial_profile(request: Request) -> dict[str, Any]:
     """Show trusted platform identity together with this application's preferences."""
 
@@ -110,7 +98,7 @@ def get_my_tutorial_profile(request: Request) -> dict[str, Any]:
     return _personalized_application_response(request, profile)
 
 
-@personalization_app.put("/profile", operation_id="replaceMyTutorialProfile")
+@app.put("/me/profile", operation_id="replaceMyTutorialProfile")
 def replace_my_tutorial_profile(
     request: Request,
     preferences: UserPreferences,

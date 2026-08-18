@@ -97,6 +97,10 @@ agent. Only project-owned skills outside that tree belong in the source card.
    `project_coding_agent` declaration under `.mainsequence/workflows/`, validate
    it through the backend, and inspect its deployment run after commit. No
    ProjectBranch or Project Executor image input is needed for this declaration.
+   API `1.2.0` may include non-secret target-owned `env_vars`; retrieve the live
+   template for their exact shape. Those literals configure only the service
+   backing Job and cannot create platform Secrets/Constants or select branch,
+   environment, harness, image, or runtime credentials.
 
 When the user asks only for a plan, stop after presenting the plan.
 

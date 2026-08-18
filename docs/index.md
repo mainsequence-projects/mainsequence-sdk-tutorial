@@ -329,9 +329,11 @@ session from `.env`; those credentials are never sent to the browser.
 ### See how the same API becomes personal
 
 Main Sequence already knows which signed-in human made a request. The tutorial does not add a
-login screen and it does not ask the user to type a UID. The SDK's
-`LoggedUserContextMiddleware` gives the application two values after the platform has handled the
-request:
+login screen and it does not ask the user to type a UID. In a released FastAPI service, the Main
+Sequence gateway authenticates the human and the Pod Deployment Orchestrator wraps the whole
+application with the platform request-identity layer. Project code does not import or install an
+authentication middleware. It simply receives two trusted request-state values before a route
+runs:
 
 ```text
 request.state.user      → public UID plus an optional username
@@ -383,10 +385,16 @@ The three allowed symbols match the real instruments already used by the tutoria
 metrics match measurements this product actually publishes. This is a small but real example of
 customizing an application per user rather than merely printing an identity.
 
-The platform owns authenticated transport to the released API. Locally, the SDK can validate a
-real bearer token for this mounted area, but the tutorial does not invent tokens or teach header
-spoofing. Its existing `/market/...` and Command Center Debug Direct routes remain unchanged and
-anonymous by design.
+The platform owns authenticated transport to the released API. Every non-`OPTIONS` route in that
+released service passes through the platform launcher, including `/market/...` and `/me/...`.
+Caller-supplied identity headers are never authentication evidence: the public gateway removes
+them, validates the release Bearer token through Django, and installs the trusted human identity.
+
+The plain Uvicorn commands earlier in this checkpoint are local contract and data checks. They do
+not reproduce the deployment launcher and therefore do not prove request identity. Exercise
+`/me/` through the released platform route, or through the platform launcher with a real supported
+Bearer credential. The tutorial never invents a token, accepts a UID in request JSON, or installs
+its own authentication middleware.
 
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
 `latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1`, the local deployment
@@ -565,6 +573,9 @@ The `main` branch version contains two release declarations. Read their small au
   kind: resource_release
   spec:
     release_kind: fastapi
+    cors_allowed_origins:
+    - https://*.site-dev.main-sequence.app
+    - https://*.site.main-sequence.app
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -582,10 +593,18 @@ In plain language:
 
 - `enabled: true` opts both releases into repository-driven deployment.
 - `tag_regex: null` means every synchronized commit on that exact ProjectBranch is eligible.
+- `cors_allowed_origins` lets browser JavaScript from any deployed development or production
+  Main Sequence static-site UID hostname call the FastAPI release. It does not match dashboard
+  domains and it does not replace the release Bearer token.
 
 The full file records the stable API and dashboard resource UIDs. Because deployment is automatic,
 the backend resolves or builds the image for the synchronized commit. These identifiers do not
 select an Organization Environment; the ProjectBranch already implies it.
+
+The backend turns the FastAPI origin policy into its reserved
+`FASTAPI_CORS_ALLOW_ORIGINS` launcher setting. Do not reproduce that setting in workflow
+`env_vars` or application authentication code. The launcher validates each wildcard as one
+complete leftmost hostname label and installs the runtime CORS behavior automatically.
 
 Do not copy a workflow from another branch and replace internal IDs by guesswork. When the file
 must be created or changed, ask the project coding agent to follow its `project-workflows` skill:
@@ -964,8 +983,8 @@ separate deploy action.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
 example or invent its fields. Retrieve the current template for the exact ProjectBranch and use
-the backend's read-only validator before committing. Workflow API `1.1.0` is required for the
-`project_coding_agent` kind.
+the backend's read-only validator before committing. This Project uses workflow API `1.2.0` for
+the Project Coding Agent and the FastAPI browser-origin policy.
 
 Run the offline gates and sync the repository using the same exact-revision discipline from
 checkpoint 9. The pushed workflow tells the backend to build the Project Executor image and deploy

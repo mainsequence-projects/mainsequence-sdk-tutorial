@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import datetime
 import json
+from types import SimpleNamespace
 
 from api.tutorial_api import main
 from mainsequence_sdk_tutorial.command_center_api import (
@@ -19,20 +20,23 @@ from mainsequence_sdk_tutorial.market_metrics import build_market_metric_frame
 from mainsequence_sdk_tutorial.user_profiles import StoredUserProfile
 
 USER_UID = "8f5d6b54-2f5e-4a8b-bb10-0b17f3f4c123"
+OTHER_USER_UID = "9f5d6b54-2f5e-4a8b-bb10-0b17f3f4c123"
 
 
 def _request_api(
     *,
     method: str,
     path: str,
-    headers: dict[str, str],
+    headers: dict[str, str] | None = None,
     json_body: dict | None = None,
+    user_uid: str = USER_UID,
+    username: str | None = None,
 ) -> tuple[int, dict]:
     messages: list[dict] = []
     body = json.dumps(json_body).encode() if json_body is not None else b""
     request_sent = False
     request_headers = {
-        **headers,
+        **(headers or {}),
         **({"Content-Type": "application/json"} if json_body is not None else {}),
     }
     scope = {
@@ -50,6 +54,13 @@ def _request_api(
         ],
         "client": ("testclient", 50000),
         "server": ("testserver", 80),
+        # The deployed Pod Deployment Orchestrator installs this state before
+        # project route code runs. Unit tests provide the same trusted boundary
+        # without adding application authentication middleware.
+        "state": {
+            "user": SimpleNamespace(uid=user_uid, username=username),
+            "user_uid": user_uid,
+        },
     }
 
     async def receive():
@@ -148,7 +159,7 @@ def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> Non
     status, payload = _request_api(
         method="GET",
         path="/me/",
-        headers={"X-User-UID": USER_UID, "X-Username": "jose"},
+        username="jose",
     )
 
     assert status == 200
@@ -168,19 +179,28 @@ def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> Non
     }
 
 
-def test_personalized_application_requires_platform_request_identity(monkeypatch) -> None:
-    profile_reads: list[str] = []
-    monkeypatch.setattr(
-        main,
-        "read_user_profile",
-        lambda _user_uid: profile_reads.append("called"),
+def test_project_app_does_not_install_request_identity_middleware() -> None:
+    middleware_names = [middleware.cls.__name__ for middleware in main.app.user_middleware]
+
+    assert "LoggedUserContextMiddleware" not in middleware_names
+
+
+def test_personalized_application_uses_platform_state_not_identity_headers(
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr(main, "read_user_profile", lambda _user_uid: None)
+
+    status, payload = _request_api(
+        method="GET",
+        path="/me/",
+        headers={"X-User-UID": OTHER_USER_UID, "X-Username": "spoofed"},
+        user_uid=USER_UID,
+        username="jose",
     )
 
-    status, payload = _request_api(method="GET", path="/me/", headers={})
-
-    assert status == 401
-    assert payload == {"detail": "Authenticated request user could not be resolved."}
-    assert profile_reads == []
+    assert status == 200
+    assert payload["identity"]["uid"] == USER_UID
+    assert payload["identity"]["username"] == "jose"
 
 
 def test_preference_update_is_scoped_to_authenticated_user(monkeypatch) -> None:
@@ -201,7 +221,7 @@ def test_preference_update_is_scoped_to_authenticated_user(monkeypatch) -> None:
     status, payload = _request_api(
         method="PUT",
         path="/me/profile",
-        headers={"X-User-UID": USER_UID, "X-Username": "jose"},
+        username="jose",
         json_body={
             "experience_level": "comfortable",
             "preferred_symbol": "QQQ",
@@ -235,7 +255,6 @@ def test_preference_update_rejects_caller_supplied_user_uid(monkeypatch) -> None
     status, _payload = _request_api(
         method="PUT",
         path="/me/profile",
-        headers={"X-User-UID": USER_UID},
         json_body={
             "user_uid": "b63979e5-4341-47bd-9e83-c08685404385",
             "experience_level": "advanced",

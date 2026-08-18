@@ -299,6 +299,14 @@ Organization-global resources
 + resources scoped to E
 ```
 
+Do not confuse those platform configuration resources with workflow API
+`1.2.0` `env_vars`. A workflow literal is target-owned process configuration
+stored on one Job or one runtime target's backing Job. It does not perform
+global-plus-environment name resolution, create a Secret or Constant, select
+an Organization Environment, or change ProjectBranch assignment. The branch's
+backend-derived environment remains the authorization and discovery boundary;
+the literal only reaches the target process after its normal deployment path.
+
 Resources from another environment are not eligible. When a global and an
 environment row share the same logical `(namespace, name)` identity, the
 approved name-based resolution selects the environment row. Public-UID lookup

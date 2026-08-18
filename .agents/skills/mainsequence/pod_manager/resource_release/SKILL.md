@@ -150,6 +150,117 @@ enabled by either `automatic_deployment: true` or
 `automatic_redeployment.enabled: true`. Policy eligibility is decided before
 the backend builds or reuses the exact-commit image.
 
+Workflow API `1.2.0` also accepts target-owned non-secret `env_vars` for these
+runtime releases. The backend persists the normalized mapping on the release's
+generated Job before deployment. Omission preserves, an empty list clears, and
+a present list replaces the mapping. This workflow-only adapter does not add a
+direct `resource_release.create` or `resource_release.update` field.
+
+Static sites reject `env_vars` and continue to use `build_environment`.
+Workflow environment values never create, resolve, or mutate platform Secrets,
+Constants, ProjectSecrets, or Organization Environments, and never enter the
+project-image build. Deployment context contains only names, count, and a keyed
+HMAC digest; it never exposes values. Read the `project-workflows` skill and
+use the backend-provided API `1.2.0` template for the exact YAML shape.
+
+## Configure FastAPI Browser Origins
+
+For one FastAPI release that should accept browser requests from every deployed
+static site in the development site domain, the intended policy can be written
+conceptually as:
+
+```yaml
+cors_allowed_origins:
+  - "https://*.site-dev.main-sequence.app"
+```
+
+Do not pass `cors_allowed_origins` as a `ResourceRelease` or project-workflow
+field: it is policy notation, not a currently registered public API field. The
+Pod Deployment Orchestrator launcher consumes the backend-owned,
+comma-separated `FASTAPI_CORS_ALLOW_ORIGINS` setting. It accepts an exact origin
+or a wildcard only as the complete leftmost hostname label, so the launcher
+setting for the policy above is:
+
+```text
+FASTAPI_CORS_ALLOW_ORIGINS=https://*.site-dev.main-sequence.app
+```
+
+Starlette's `allow_origins` accepts exact origins and does not interpret that
+glob by itself. The launcher validates the glob and compiles it to an anchored
+`allow_origin_regex` equivalent to:
+
+```yaml
+cors_allowed_origin_regex: '^https://[^.]+\.site-dev\.main-sequence\.app$'
+```
+
+When application code owns `CORSMiddleware` directly, prefer restricting the
+host label to the platform's UID hostname shape and pass the following value to
+Starlette's actual `allow_origin_regex` argument:
+
+```yaml
+cors_allowed_origin_regex: '^https://[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.site-dev\.main-sequence\.app$'
+```
+
+The `*` policy authorizes browser JavaScript from every matching
+`<site-uid>.site-dev.main-sequence.app` static-site deployment origin to make
+and read CORS-enabled requests to that FastAPI release. It does not match the
+parent domain, nested subdomains, or Streamlit dashboard origins under
+`*.dash-dev.main-sequence.app`. CORS is not API authentication: the caller must
+still present the FastAPI release's valid Bearer token and target the exact
+release UID.
+
+The public gateway currently terminates `OPTIONS` and owns its edge CORS
+headers. The launcher policy cannot widen a narrower gateway allowlist. Verify
+an actual public preflight before claiming the site can call the release; if
+the gateway has not delegated the release's policy, report that infrastructure
+gap as well.
+
+The backend currently owns `FASTAPI_CORS_ALLOW_ORIGINS`, and workflow `env_vars`
+rejects the reserved `FASTAPI_` prefix. If the canonical deployment contract
+does not advertise a per-release browser-origin input, stop and report that
+control-plane gap; do not invent a YAML field or bypass the reservation.
+
+## Read The Authenticated FastAPI Request User
+
+FastAPI releases served by `pod-orchestrator serve_fastapi` always receive the
+platform-authenticated human caller through request state. Pod Deployment
+Orchestrator owns and installs the middleware; project code must not import or
+install `mainsequence.client.fastapi.LoggedUserContextMiddleware` or any other
+request-identity middleware.
+
+```python
+from fastapi import FastAPI, Request
+
+
+app = FastAPI()
+
+
+@app.get("/me")
+def get_me(request: Request) -> dict[str, str | None]:
+    return {
+        "uid": request.state.user_uid,
+        "username": request.state.user.username,
+    }
+```
+
+- `request.state.user` has canonical `uid` and optional `username`.
+- `request.state.user_uid` is the same public UUID string.
+- `request.state.user_id` does not exist.
+- FastAPI code passes request state explicitly to shared services; it does not
+  use `User.get_logged_user()` as the handler entry point.
+
+The public FastAPI gateway removes caller-supplied identity headers, validates
+the release Bearer token through Django, installs Django's trusted UID headers,
+and removes the Bearer credential before project code runs. Direct local
+launcher requests validate a Bearer token through `/api/v1/users/me/`. Every
+non-`OPTIONS` route is authenticated; CORS preflight remains outside identity
+resolution.
+
+Request identity names the human making the call. It is not the release owner,
+ProjectBranch, Organization Environment, runtime workload principal, or an
+authorization grant. Each route must still apply its own object and operation
+authorization using the canonical request UID.
+
 ## Update Configuration
 
 Call `resource_release.update` with `resource_release_uid` and only fields that

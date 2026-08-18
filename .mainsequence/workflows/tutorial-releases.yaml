@@ -1,4 +1,4 @@
-api_version: 1.1.0
+api_version: 1.2.0
 name: mainsequence-sdk-tutorial-main
 resources:
 - key: tutorial-fastapi-release
@@ -9,6 +9,9 @@ resources:
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
+    cors_allowed_origins:
+    - https://*.site-dev.main-sequence.app
+    - https://*.site.main-sequence.app
     automatic_redeployment:
       enabled: true
       tag_regex: null

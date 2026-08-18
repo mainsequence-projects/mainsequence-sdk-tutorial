@@ -41,7 +41,7 @@ versions differ from the document version.
 - Every file is independent and requires `api_version`, `name`, and
   `resources`.
 - Version `1.0.0` supports `job` and `resource_release`; version `1.1.0` adds
-  `project_coding_agent`.
+  `project_coding_agent`; version `1.2.0` adds `env_vars` to process targets.
 - Each resource has a stable `key`, a supported `kind`, and a typed `spec`.
 - `spec` fields follow the canonical backend create/update endpoint contract.
 - The validation endpoint is read-only and uses the same validator as
@@ -50,6 +50,37 @@ versions differ from the document version.
   extensions are ignored.
 
 Do not maintain `scheduled_jobs.yaml`; it is not a supported input.
+
+## Runtime Environment Variables
+
+The current API `1.2.0` template returned by
+`/api/v1/project-branches/{uid}/workflow-template/` includes `env_vars`
+examples. Always preserve that list-of-items shape:
+
+```yaml
+env_vars:
+  - name: LOG_LEVEL
+    value: INFO
+  - name: POLL_INTERVAL_SECONDS
+    value: "30"
+```
+
+`env_vars` is accepted for `job`, runtime `resource_release` kinds, and
+`project_coding_agent`. Omission preserves an existing target mapping, an
+empty list clears it, and a present non-empty list replaces it. Static sites
+reject this field because `build_environment` is their separate build-time
+contract.
+
+These are non-secret literals committed to Git. Never place passwords, API
+keys, access tokens, private keys, provider credentials, or signing material
+in `env_vars`. The backend rejects reserved runtime identity/authentication
+names and warns about suspicious names without echoing values.
+
+The mapping belongs only to the declared Job or to the ResourceRelease/Project
+Coding Agent backing Job. Workflow application does not create, resolve,
+shadow, update, or delete platform Secrets, Constants, ProjectSecrets, or
+Organization Environments, and it does not write ProjectBranch-wide
+configuration. Runtime values never become project-image build inputs.
 
 ## When An Image Is Needed
 
@@ -96,6 +127,9 @@ input.
     automatic_deployment: true
     automatic_redeployment_policy:
       tag_regex: null
+    env_vars:
+      - name: PROJECT_OPERATING_MODE
+        value: review
 ```
 
 Prepare `.agents/agent_card.json`, project-owned skills, and project
@@ -156,6 +190,26 @@ deployed commit.
 
 When automatic deployment is disabled, use the existing explicit image-backed
 runtime contract and provide `related_image_uid`.
+
+A runtime release may also carry target-owned process configuration:
+
+```yaml
+- key: orders-api
+  kind: resource_release
+  spec:
+    release_kind: fastapi
+    resource_uid: "00000000-0000-4000-8000-000000000002"
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
+    env_vars:
+      - name: PUBLIC_MARKET
+        value: XNYS
+```
+
+Deployment history records only sorted variable names, count, and a keyed
+HMAC digest. Repository-event action results do not retain normalized content
+or environment values.
 
 ## Stop Conditions
 

@@ -1,4 +1,4 @@
-"""Migration provider for the tutorial's Asset and DailyPrice contracts."""
+"""Migration provider for every MetaTable owned by the tutorial Project."""
 
 from __future__ import annotations
 

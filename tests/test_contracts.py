@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from jsonschema import ValidationError
+from sqlalchemy import CheckConstraint
 
 from mainsequence_sdk_tutorial.command_center_contracts import (
     CONTRACT_BUNDLE_ROOT,
@@ -24,6 +25,8 @@ from mainsequence_sdk_tutorial.contracts import (
     FASTAPI_ENTRYPOINT,
     JOB_ENTRYPOINT,
     MIGRATION_PROVIDER,
+    USER_PROFILE_TABLE_IDENTIFIER,
+    USER_PROFILE_TABLE_NAME,
 )
 from mainsequence_sdk_tutorial.migrations.registry import metatable_provider_models
 from mainsequence_sdk_tutorial.models import (
@@ -31,6 +34,7 @@ from mainsequence_sdk_tutorial.models import (
     DailyMarketBarStorage,
     DailyMarketMetricStorage,
     DailyPriceStorage,
+    TutorialUserProfile,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -41,13 +45,23 @@ def test_canonical_model_identities_and_registry() -> None:
     assert Asset.__metatable_identifier__ == ASSET_TABLE_IDENTIFIER
     assert DailyMarketBarStorage.__metatable_identifier__ == DAILY_MARKET_BAR_TABLE_IDENTIFIER
     assert DailyMarketMetricStorage.__metatable_identifier__ == DAILY_MARKET_METRIC_TABLE_IDENTIFIER
+    assert USER_PROFILE_TABLE_IDENTIFIER == USER_PROFILE_TABLE_NAME
+    assert TutorialUserProfile.__metatable_identifier__ == USER_PROFILE_TABLE_IDENTIFIER
     assert metatable_provider_models() == [
         Asset,
         DailyPriceStorage,
         DailyMarketBarStorage,
         DailyMarketMetricStorage,
+        TutorialUserProfile,
     ]
     assert MIGRATION_PROVIDER == "mainsequence_sdk_tutorial.migrations:migration"
+    assert len(
+        [
+            constraint
+            for constraint in TutorialUserProfile.__table__.constraints
+            if isinstance(constraint, CheckConstraint)
+        ]
+    ) == 3
 
 
 def test_time_series_index_and_foreign_key_contracts() -> None:

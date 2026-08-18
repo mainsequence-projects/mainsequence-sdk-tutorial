@@ -1,6 +1,19 @@
 api_version: 1.2.0
 name: mainsequence-sdk-tutorial-development
 resources:
+- key: tutorial-market-pipeline-job
+  kind: job
+  spec:
+    name: MainSequence SDK Tutorial - Market Pipeline Update
+    execution_path: scripts/market_pipeline_launcher.py
+    cpu_request: '0.25'
+    memory_request: '0.5'
+    max_runtime_seconds: 1800
+    spot: false
+    task_schedule:
+      schedule:
+        type: crontab
+        expression: '0 6 * * *'
 - key: tutorial-fastapi-release
   kind: resource_release
   spec:

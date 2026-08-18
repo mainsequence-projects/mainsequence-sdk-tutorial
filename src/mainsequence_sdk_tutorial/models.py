@@ -10,7 +10,18 @@ from mainsequence.meta_tables import (
     PlatformTimeIndexMetaTable,
     sqlalchemy_naming_convention,
 )
-from sqlalchemy import BigInteger, DateTime, Float, ForeignKey, Index, MetaData, String, Uuid
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    MetaData,
+    String,
+    Uuid,
+    func,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .contracts import (
@@ -23,6 +34,8 @@ from .contracts import (
     LEGACY_DAILY_PRICE_TABLE_IDENTIFIER,
     LEGACY_DAILY_PRICE_TABLE_NAME,
     METATABLE_NAMESPACE,
+    USER_PROFILE_TABLE_IDENTIFIER,
+    USER_PROFILE_TABLE_NAME,
 )
 
 
@@ -185,5 +198,80 @@ class DailyMarketMetricStorage(PlatformTimeIndexMetaTable, Base):
             "description": (
                 "Sample standard deviation of 20 daily returns, annualized with sqrt(252)."
             )
+        },
+    )
+
+
+class TutorialUserProfile(PlatformManagedMetaTable, Base):
+    """Application-owned preferences for one authenticated tutorial user."""
+
+    __tablename__ = USER_PROFILE_TABLE_NAME
+    __table_args__ = (
+        CheckConstraint(
+            "experience_level IN ('beginner', 'comfortable', 'advanced')",
+            name="experience_level_allowed",
+        ),
+        CheckConstraint(
+            "preferred_symbol IN ('SPY', 'QQQ', 'IWM')",
+            name="preferred_symbol_allowed",
+        ),
+        CheckConstraint(
+            "preferred_metric IN "
+            "('daily_return', 'return_20d', 'realized_volatility_20d')",
+            name="preferred_metric_allowed",
+        ),
+    )
+    __metatable_namespace__ = METATABLE_NAMESPACE
+    __metatable_identifier__ = USER_PROFILE_TABLE_IDENTIFIER
+    __metatable_description__ = (
+        "Per-user tutorial preferences keyed by the public user UID authenticated by Main Sequence."
+    )
+    __metatable_labels__ = ["tutorial", "application-profile", "personalization", "beginner"]
+
+    user_uid: Mapped[uuid.UUID] = mapped_column(
+        Uuid,
+        primary_key=True,
+        info={
+            "label": "User UID",
+            "description": (
+                "Canonical public UUID of the authenticated human; the API derives it from "
+                "request context and never accepts it from a preference update body."
+            ),
+        },
+    )
+    experience_level: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        server_default="beginner",
+        info={
+            "label": "Experience Level",
+            "description": "Application preference controlling how much explanation the tutorial shows.",
+        },
+    )
+    preferred_symbol: Mapped[str] = mapped_column(
+        String(16),
+        nullable=False,
+        server_default="SPY",
+        info={
+            "label": "Preferred Symbol",
+            "description": "ETF symbol the tutorial application should present first for this user.",
+        },
+    )
+    preferred_metric: Mapped[str] = mapped_column(
+        String(64),
+        nullable=False,
+        server_default="realized_volatility_20d",
+        info={
+            "label": "Preferred Metric",
+            "description": "Market measurement the tutorial application should emphasize for this user.",
+        },
+    )
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now(),
+        info={
+            "label": "Updated At",
+            "description": "UTC timestamp of the most recent preference change.",
         },
     )

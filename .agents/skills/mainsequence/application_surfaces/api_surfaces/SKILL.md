@@ -93,8 +93,37 @@ Record:
   development transport
 
 Use `LoggedUserContextMiddleware` when the platform-authenticated request user
-must be available through `request.state`. This middleware binds request headers
-to the SDK request context; it is not an authorization policy by itself.
+must be available through `request.state`. Install it once when constructing the
+FastAPI application:
+
+```python
+from mainsequence.client.fastapi import LoggedUserContextMiddleware
+
+app.add_middleware(LoggedUserContextMiddleware)
+```
+
+After installation, route code must not detect local versus deployed execution,
+parse authentication headers, or resolve the request user itself. The SDK
+automatically handles both sources:
+
+- in local development, it validates the request bearer token through
+  `/api/v1/users/me/`;
+- in a deployed runtime, it reads the trusted `X-User-UID` supplied by the
+  authenticated platform gateway.
+
+The middleware exposes only the human caller's UID-based request identity:
+
+- `request.state.user` is `RequestUserIdentity`
+- `request.state.user_uid` is the canonical public user UUID
+- `request.state.user_id` does not exist
+
+This identity is the human making the current HTTP request. It is not the
+release creator, deployment owner, runtime workload principal, or runtime
+target. If a transport supplies both a bearer token and `X-User-UID`, the SDK
+validates the token and requires the UIDs to match. Application code must never
+manufacture `X-User-UID` as authentication evidence. The middleware establishes
+identity, not resource authorization; use `request.state.user_uid` when applying
+the endpoint's authorization policy.
 
 ### 2. Implement the provider
 

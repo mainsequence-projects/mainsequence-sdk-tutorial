@@ -225,17 +225,18 @@ delete when its identity or current use is uncertain.
 Call `resource_release.delete` with only `resource_release_uid`. The tool
 dispatches the canonical ResourceRelease destroy action and preserves its
 operation authorization, scoped lookup, edit checks, dependency protection,
-provider cleanup, and errors.
+target-specific cleanup, and errors.
 
-- Runtime release deletion removes the release and its generated Job, performs
-  the existing exact public-route cleanup, schedules the existing Knative
-  cleanup, and returns `{}` after the canonical HTTP 204 success.
+- Runtime release deletion removes the release and its generated Job, schedules
+  the existing UID-named Knative cleanup, and returns `{}` after the canonical
+  HTTP 204 success. It never mutates DNS, TLS, a Front Door custom domain, or
+  an edge route; those shared wildcard resources are infrastructure-owned.
 - Static-site deletion starts the existing durable asynchronous deletion flow
   and returns the canonical release representation with HTTP 202. Static sites
-  share one environment edge, so deletion does not mutate DNS, TLS, or a Front
-  Door domain. Treat a `deleting` lifecycle as accepted cleanup, not completed
-  deletion.
-- A conflict or provider-cleanup failure is a failed delete. Preserve the
+  share the same infrastructure-owned environment edge, so deletion does not
+  mutate DNS, TLS, or a Front Door domain. Treat a `deleting` lifecycle as
+  accepted cleanup, not completed deletion.
+- A conflict or target-cleanup failure is a failed delete. Preserve the
   canonical error and do not claim that the target was removed.
 
 Call `project_image.delete` with only `project_image_uid` when an exact image is

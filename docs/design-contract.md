@@ -5,12 +5,12 @@
 **Implemented in the canonical tutorial Project. Every maintenance run must re-verify the code,
 live platform flow, external data source, Command Center integration, and beginner experience.**
 
-The current implementation baseline was checked on 2026-08-11 against:
+The current implementation baseline was checked on 2026-08-17 against:
 
-- `mainsequence` SDK `6.0.26`;
-- `tdag-django` development commit `5bb324895502a1b6a026edb128fd44b6ee575249` for
-  ProjectBranch environment assignment, release automation, repository-event processing, and
-  deployment-run evidence;
+- `mainsequence` SDK `6.0.29`;
+- `tdag-django` development commit `8a36c20c878d5cfb7f051bae48b9807ebf642176` for
+  ProjectBranch environment assignment, release automation, repository-event processing,
+  deployment-run evidence, and authenticated request-user forwarding;
 - `yfinance` `1.5.2` for the live educational source and recorded fixture;
 - Command Center SDK commit `14bddb3ed97bebecb4d25a832fa705f2b8e610ec` for the vendored wire
   contracts.
@@ -26,12 +26,13 @@ coherent market-data product from source to operation:
 ```text
 real ETF bars → published market-bar table → measured market metrics
               → contract-bearing FastAPI → Command Center and Streamlit
+              → trusted request user → application-owned preferences → personalized response
               → versioned image, Job, JobRun, and branch-owned releases
               → automatic FastAPI rotation across main and development
               → project-backed Tutorial Helper over the canonical documentation
 ```
 
-The tutorial has seven independent obligations:
+The tutorial has eight independent obligations:
 
 1. **Data truth:** source observations are real, attributable, and never random.
 2. **Analytical truth:** the transformation has an understandable real-world meaning and is
@@ -46,6 +47,8 @@ The tutorial has seven independent obligations:
    claimed rotation is tied to one exact commit and successful DeploymentRun.
 7. **Agent truth:** the project-backed helper retrieves the canonical tutorial through a real,
    read-only tool and never presents documentation lookup as live platform verification.
+8. **Personalization truth:** Main Sequence supplies trusted request identity, while the tutorial
+   application owns only its own preference fields and can read or change only the caller's row.
 
 Passing one obligation never implies the others pass.
 
@@ -153,7 +156,9 @@ The Project Coding Agent release is repository-managed. The `main` branch's dire
 `kind: project_coding_agent`. Its spec selects the advertised executor model and resources, sets
 `automatic_deployment: true`, and configures an automatic-redeployment policy. Repository
 processing owns initial executor-image construction, deployment, and later eligible rotations.
-The learner does not perform a separate GUI build/deploy sequence.
+Learner documentation links to [Main Sequence](https://main-sequence.app) only as the place to use
+the verified deployed helper. It must not depend on screenshots or changeable interface navigation;
+deployment remains repository-managed.
 
 The workflow declaration and source card have different jobs. The source card states what the
 helper truthfully does. The workflow states how the branch-owned helper is built, released, and
@@ -171,6 +176,7 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Instrument MetaTable | `mainsequence_sdk_tutorial__asset` |
 | Daily market-bar TimeIndexMetaTable | `mainsequence_sdk_tutorial__daily_market_bar` |
 | Daily market-metric TimeIndexMetaTable | `mainsequence_sdk_tutorial__daily_market_metric` |
+| Tutorial user-profile MetaTable | `mainsequence_sdk_tutorial__user_profile` |
 | Migration provider | `mainsequence_sdk_tutorial.migrations:migration` |
 | Symbols | `SPY`, `QQQ`, `IWM` |
 | Source DataNode | `DailyMarketBar` |
@@ -180,9 +186,10 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | FastAPI entrypoint | `api/tutorial_api/main.py` |
 | Streamlit entrypoint | `dashboards/tutorial_price_dashboard/app.py` |
 
-Revision `0001` and its close-only table are immutable migration history. The current learning path
-starts from the real tables added by revision `0002`. No current DataNode, API operation, dashboard,
-or checkpoint publishes to or teaches the legacy close-only table as the product.
+Revision `0001` and its close-only table are immutable migration history. Revision `0002` adds the
+real market tables, and revision `0003` adds the application-owned user-profile table. No current
+DataNode, API operation, dashboard, or checkpoint publishes to or teaches the legacy close-only
+table as the product.
 
 ## Real market-data contract
 
@@ -250,6 +257,8 @@ The provider exposes:
 | `listMarketBars` | `GET /market/bars` | Published OHLCV rows |
 | `listMarketMetrics` | `GET /market/metrics` | Published derived measurements |
 | `latestMarketSnapshot` | `GET /market/latest` | Latest bar joined to latest measurements by symbol |
+| `getMyTutorialProfile` | `GET /me/` | Trusted request identity plus saved or default application preferences |
+| `replaceMyTutorialProfile` | `PUT /me/profile` | Replace only the calling user's application preferences |
 
 The well-known discovery route is
 `/.well-known/command-center/connection-contract`. Query bodies already match
@@ -260,6 +269,29 @@ The local direct-debug flow is deliberately unauthenticated from the browser, us
 secrets, and allows only the documented local Command Center development origins. The API process
 uses its own Project SDK context for governed reads. Browser code never receives `.env`, an SDK
 token, or Command Center-managed secret.
+
+The `/me/` application area teaches a separate concept without changing that Command Center flow.
+Main Sequence already authenticates the human request. `LoggedUserContextMiddleware` exposes the
+result as `request.state.user` and canonical string `request.state.user_uid`; application code does
+not parse headers, implement login, or choose between local and deployed identity modes. The
+tutorial never uses a numeric `user_id`.
+
+The `mainsequence_sdk_tutorial__user_profile` MetaTable stores only application-owned fields:
+`experience_level`, `preferred_symbol`, `preferred_metric`, and `updated_at`, keyed by the public
+`user_uid`. It does not copy email, organization, permissions, account profile, release owner, or
+runtime identity. The application behavior is exact:
+
+- `GET /me/` derives the UID from request context and returns documented defaults when no row
+  exists; reading does not create data;
+- `PUT /me/profile` accepts the three preference fields and rejects `user_uid` as an extra field;
+- the write is an idempotent upsert whose key always comes from `request.state.user_uid`;
+- both operations use scoped compiled-SQL MetaTable operations, so a caller cannot select another
+  user's row through request input;
+- the response shows how preferred symbol, metric, and explanation level customize an application.
+
+The personalization surface is mounted separately only because the existing local market and
+Command Center routes intentionally remain anonymous. This is an application-boundary decision,
+not an authentication tutorial: the platform still owns authentication and supplies the user.
 
 `deploymentContext` is a tutorial diagnostic, not a Command Center query operation. It returns the
 repository branch, a presentation label, and whether complete backend-derived runtime context is
@@ -278,12 +310,15 @@ Before a Command Center contract pin is changed, the maintenance run must:
 
 ## Consumer contract
 
-FastAPI is the public consumer boundary over the two published MetaTables.
+FastAPI is the public consumer boundary over the published market tables and the application-owned
+profile MetaTable.
 
 - The terminal inspection script may read published tables through `APIDataNode`.
 - FastAPI reads published tables through the shared consumer module.
 - Command Center calls FastAPI through Adapter From API.
 - Streamlit calls the same FastAPI routes and must not import `APIDataNode`.
+- The personalization routes use the authenticated UID to read or upsert only one application
+  profile; they do not expose the profile table as an arbitrary query surface.
 
 This shape is intentional. It demonstrates that two applications can share one stable API
 contract without duplicating database access or analytics.
@@ -392,10 +427,10 @@ portion required for the product and links advanced detail outside the required 
 | 0 | Project-local agent skills and ownership boundaries | SDK version equals sentinel pin; learner can explain what skills do and do not do |
 | 1 | Canonical Project, ProjectBranch, environment derivation, authentication, Git state | Exact Project UID/branch and known working-tree state |
 | 2 | One connected architecture and offline reproducibility | Tests and lint pass; all referenced files and fixture provenance exist |
-| 3 | MetaTables and migration lifecycle | Revision `0002`, three current identifiers, repeatable instrument seed |
+| 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
 | 4 | Source and transformation DataNode dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | APIDataNode rows plus temporary grant/add/remove evidence |
-| 6 | FastAPI and exact Command Center wire contracts | Health, discovery, bars, metrics, latest; schema validation |
+| 6 | FastAPI, exact Command Center contracts, and per-user application preferences | Health, discovery, bars, metrics, latest; identity-derived profile read/update; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
 | 8 | Streamlit as an API consumer | Dashboard values agree with FastAPI and Command Center |
 | 9 | Revision, image, Job, JobRun, release policy | One commit across image, successful run, resources, and releases; every declared release automatic |
@@ -416,13 +451,16 @@ portion required for the product and links advanced detail outside the required 
 - authenticated canonical Project context;
 - migration at current head;
 - live Yahoo request succeeds or is classified as an external-source blocker;
-- both current MetaTables contain expected real rows;
+- the asset, market-bar, market-metric, and user-profile MetaTables resolve in the correct branch;
+- the two market tables contain expected real rows;
 - transformation output agrees with independently recomputed sample values;
 - repeat run adds no duplicate grain.
 
 ### Gate C — consumer integration
 
 - local FastAPI routes answer and validate against the pinned bundle;
+- the personalization area resolves the platform request user, returns defaults without writing,
+  persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
 - Command Center direct-debug discovery and each operation execute in the real frontend;
 - Streamlit reads the API, not the database, and agrees on selected values.
 

@@ -168,6 +168,26 @@ def _source(identifier: str, label: str, rows: list[dict[str, Any]]) -> dict[str
     return source
 
 
+def with_market_refresh(
+    payload: dict[str, Any],
+    refresh: dict[str, Any],
+) -> dict[str, Any]:
+    """Attach application refresh state without changing the pinned top-level contract."""
+
+    payload.setdefault("meta", {})["refresh"] = refresh
+    data_state = refresh["data_state"]
+    refresh_state = refresh["refresh_state"]
+    if data_state == "empty":
+        if refresh_state in {"started", "already_running", "recently_succeeded"}:
+            payload["status"] = "loading"
+            payload.pop("error", None)
+        elif refresh_state in {"unavailable", "failed", "recently_failed"}:
+            payload["status"] = "error"
+            payload["error"] = refresh["message"]
+    validate_contract(payload, COMMAND_CENTER_TABULAR_FRAME_CONTRACT)
+    return payload
+
+
 def market_bar_tabular_frame(frame: pd.DataFrame, *, max_rows: int = 500) -> dict[str, Any]:
     table = _bounded_table(frame, max_rows)
     rows = [

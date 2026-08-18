@@ -27,12 +27,13 @@ coherent market-data product from source to operation:
 real ETF bars → published market-bar table → measured market metrics
               → contract-bearing FastAPI → Command Center and Streamlit
               → trusted request user → application-owned preferences → personalized response
-              → versioned image, Job, JobRun, and branch-owned releases
+              → query-driven or explicit API refresh → existing branch Job → JobRun
+              → versioned image, scheduled Job, JobRun, and branch-owned releases
               → automatic FastAPI rotation across main and development
               → project-backed Tutorial Helper over the canonical documentation
 ```
 
-The tutorial has eight independent obligations:
+The tutorial has nine independent obligations:
 
 1. **Data truth:** source observations are real, attributable, and never random.
 2. **Analytical truth:** the transformation has an understandable real-world meaning and is
@@ -49,6 +50,8 @@ The tutorial has eight independent obligations:
    read-only tool and never presents documentation lookup as live platform verification.
 8. **Personalization truth:** Main Sequence supplies trusted request identity, while the tutorial
    application owns only its own preference fields and can read or change only the caller's row.
+9. **Runtime refresh truth:** the API can recognize empty or stale market data, start the existing
+   branch-owned Job, and expose its JobRun without moving producer logic into the request handler.
 
 Passing one obligation never implies the others pass.
 
@@ -184,6 +187,7 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Job | `MainSequence SDK Tutorial - Market Pipeline Update` |
 | Job entrypoint | `scripts/market_pipeline_launcher.py` |
 | Job schedule | Daily at `06:00 UTC` from the branch workflow |
+| API freshness threshold | Strictly more than one day since the newest required observation |
 | FastAPI entrypoint | `api/tutorial_api/main.py` |
 | Streamlit entrypoint | `dashboards/tutorial_price_dashboard/app.py` |
 
@@ -238,9 +242,12 @@ duplicate rows.
 
 Each ProjectBranch declares the recurring market-pipeline Job in
 `.mainsequence/workflows/tutorial-releases.yaml`. Repository processing owns its verified image,
-and the daily schedule runs the complete dependency tree. An API or dashboard deployment does not
-populate these tables by itself. Initial branch verification must trigger one immediate JobRun and
-prove that every symbol has enough adjusted-close history for the 20-session warm-up.
+and the daily schedule runs the complete dependency tree. Deploying the API does not execute the
+producer by itself. A market query can, however, ask the platform to start that existing Job when
+the required published data is empty or more than one day old. The request handler never performs
+the Yahoo download or measurement calculation itself. Initial branch verification must trigger
+one immediate JobRun and prove that every symbol has enough adjusted-close history for the
+20-session warm-up.
 
 ## FastAPI and Command Center contract
 
@@ -264,6 +271,8 @@ The provider exposes:
 | `listMarketBars` | `GET /market/bars` | Published OHLCV rows |
 | `listMarketMetrics` | `GET /market/metrics` | Published derived measurements |
 | `latestMarketSnapshot` | `GET /market/latest` | Latest bar joined to latest measurements by symbol |
+| `runMarketRefresh` | `POST /market/refresh` | Explicitly ask the existing branch Job to run now |
+| `getMarketRefreshStatus` | `GET /market/refresh/status` | Inspect the latest safe JobRun projection without starting work |
 | `getMyTutorialProfile` | `GET /me/` | Trusted request identity plus saved or default application preferences |
 | `replaceMyTutorialProfile` | `PUT /me/profile` | Replace only the calling user's application preferences |
 
@@ -271,6 +280,59 @@ The well-known discovery route is
 `/.well-known/command-center/connection-contract`. Query bodies already match
 `core.tabular_frame@v1`; neither direct nor backend transport may extract, infer, coerce, or repair
 arbitrary provider JSON.
+
+The two refresh operations are application-owned operational API contracts. They appear in the
+generated OpenAPI document and FastAPI `/docs`, but they are not mislabeled as Command Center
+tabular query contracts. This lets any authorized API client request and observe work without
+forcing an operational action into an unrelated frontend wire schema.
+
+### API-driven market refresh contract
+
+The daily 06:00 UTC schedule remains the baseline. Query-driven refresh is a recovery path, and
+`POST /market/refresh` is an explicit operational path. Both operate the same workflow-declared
+Job; neither creates a new Job.
+
+For `GET /market/bars`, `GET /market/metrics`, and `GET /market/latest`, the API evaluates the
+newest observation required by the requested symbol without treating a historical `start` or
+`end` filter as the table's freshness boundary:
+
+- data at most one day old is `fresh`, is returned immediately, and causes no Job API call;
+- data strictly more than one day old is `stale`, remains visible, and may start one JobRun;
+- missing required data is `empty`; the response becomes `loading` when a JobRun starts or is
+  already active;
+- a `PENDING` or `RUNNING` JobRun is reused instead of starting another;
+- a successful run within the previous day suppresses repeated closed-market queries;
+- a failed run receives a ten-minute cooldown so every query does not create another failure.
+
+Every tabular response keeps the pinned `core.tabular_frame@v1` shape and uses its extensible
+`meta` object for `meta.refresh`. That object reports `data_state`, `refresh_state`, trigger,
+latest observation, optional JobRun UID/status, cooldown, and a beginner-readable message. The
+supported refresh states are `not_needed`, `started`, `already_running`, `recently_succeeded`,
+`recently_failed`, `unavailable`, and `failed`.
+
+`POST /market/refresh` is intentionally different from the conditional query path: an
+authenticated caller explicitly asks for a run, so fresh data does not suppress it. Active-run
+deduplication still applies. The response names the requesting human from
+`request.state.user_uid` and `request.state.user`, but the API's runtime SDK session performs the
+branch-owned Job operation. The request accepts no user UID, Job UID, ProjectBranch UID,
+Organization Environment UID, or platform credential. For this low-cost tutorial endpoint, the
+route authorization policy is that every platform-authenticated caller allowed to invoke the
+tutorial API may request its refresh.
+
+`GET /market/refresh/status` returns the latest JobRun public UID, status, start/end times,
+response status, trigger label, and commit hash. It omits numeric trigger IDs, captured error text,
+credentials, and runtime-only objects. It never starts a run.
+
+The coordinator serializes starts inside one API process and rechecks active remote runs before
+and after an ambiguous start response. Because the current public start operation exposes no
+idempotency key or atomic `run-if-idle` contract, the tutorial does not claim distributed
+exactly-once behavior across several API replicas. A backend conflict followed by an observable
+active JobRun is treated as `already_running`; the non-idempotent start request is never retried.
+
+In plain local Uvicorn, no authenticated deployed ProjectBranch context exists. Stale or empty
+data therefore reports `unavailable` and tells the learner to run
+`scripts/market_pipeline_launcher.py` locally. Local code never invents a branch or activates a
+runtime environment from request input.
 
 The local direct-debug flow is deliberately unauthenticated from the browser, uses no declared
 secrets, and allows only the documented local Command Center development origins. The API process
@@ -449,10 +511,10 @@ portion required for the product and links advanced detail outside the required 
 | 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
 | 4 | Source and transformation DataNode dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | APIDataNode rows plus temporary grant/add/remove evidence |
-| 6 | FastAPI, exact Command Center contracts, and per-user application preferences | Health, discovery, bars, metrics, latest; identity-derived profile read/update; schema validation |
+| 6 | FastAPI, exact Command Center contracts, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; identity-derived profile read/update; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
 | 8 | Streamlit as an API consumer | Dashboard values agree with FastAPI and Command Center |
-| 9 | Revision, image, Job, JobRun, release policy | One commit across image, successful run, resources, and releases; every declared release automatic |
+| 9 | Revision, image, scheduled/on-demand JobRun, release policy | One commit across image, successful API-triggered run, resources, and releases; every declared release automatic |
 | 10 | Two ProjectBranches, derived environments, automatic API rotation, safe repeat | Main/development context proof, separate branch data/release ownership, repository-event DeploymentRun, visible experience change, and learner explanation |
 | 11 | Project-backed agent, source card, project skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
 
@@ -478,6 +540,10 @@ portion required for the product and links advanced detail outside the required 
 ### Gate C — consumer integration
 
 - local FastAPI routes answer and validate against the pinned bundle;
+- fresh market queries create no JobRun, while empty or stale queries expose refresh metadata and
+  start or reuse the branch Job as designed;
+- explicit refresh and status calls work through generated OpenAPI without caller-supplied
+  infrastructure identifiers;
 - the personalization area resolves the platform request user, returns defaults without writing,
   persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
 - Command Center direct-debug discovery and each operation execute in the real frontend;
@@ -487,6 +553,8 @@ portion required for the product and links advanced detail outside the required 
 
 - pushed commit, image source, Job, JobRun, project resources, and releases all match;
 - JobRun reaches a successful terminal state with inspected sanitized logs;
+- an API-triggered JobRun populates or refreshes the two DataNodes, and a following query becomes
+  fresh without creating another run;
 - released API discovery and responses still validate;
 - main and development FastAPI releases each report `automatic_deployment=true`;
 - the main dashboard reports `automatic_deployment=true`;

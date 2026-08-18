@@ -34,6 +34,20 @@ LOCAL_EXPERIENCE = {
 }
 
 
+def runtime_project_branch_uid(
+    environ: Mapping[str, str] | None = None,
+) -> str | None:
+    """Read the backend-written branch UID without treating it as caller input.
+
+    The SDK session receives its actual branch authority from authenticated runtime
+    context. This value is used only to reject a Job returned for another branch.
+    """
+
+    source = os.environ if environ is None else environ
+    value = str(source.get(RUNTIME_CONTEXT_ENVIRONMENT["project_branch_uid"]) or "").strip()
+    return value or None
+
+
 def deployment_context(environ: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Return diagnostic context without selecting or authorizing an environment.
 

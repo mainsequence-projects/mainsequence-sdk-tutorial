@@ -10,6 +10,7 @@ from mainsequence_sdk_tutorial.command_center_api import (
     discovery_document,
     market_bar_tabular_frame,
     market_metric_tabular_frame,
+    with_market_refresh,
 )
 from mainsequence_sdk_tutorial.consumers import daily_market_bar_rows
 from mainsequence_sdk_tutorial.contracts import (
@@ -17,6 +18,12 @@ from mainsequence_sdk_tutorial.contracts import (
     DAILY_MARKET_BAR_TABLE_IDENTIFIER,
 )
 from mainsequence_sdk_tutorial.market_metrics import build_market_metric_frame
+from mainsequence_sdk_tutorial.market_refresh import (
+    MarketDataState,
+    RefreshDecision,
+    RefreshState,
+    RefreshTrigger,
+)
 from mainsequence_sdk_tutorial.user_profiles import StoredUserProfile
 
 USER_UID = "8f5d6b54-2f5e-4a8b-bb10-0b17f3f4c123"
@@ -131,8 +138,41 @@ def test_tabular_frames_preserve_real_and_derived_values(market_bars_frame) -> N
     assert metrics_payload["meta"]["measurement"]["windowTradingSessions"] == 20
 
 
+def test_empty_tabular_response_reports_loading_while_refresh_runs(
+    market_bars_frame,
+) -> None:
+    payload = market_bar_tabular_frame(market_bars_frame.iloc[0:0])
+    refreshed = with_market_refresh(
+        payload,
+        {
+            "data_state": "empty",
+            "refresh_state": "started",
+            "trigger": "query",
+            "message": "The API started the existing tutorial market Job for this branch.",
+            "stale_after_seconds": 86400,
+            "served_stale_data": False,
+        },
+    )
+
+    assert refreshed["status"] == "loading"
+    assert refreshed["rows"] == []
+    assert refreshed["meta"]["refresh"]["refresh_state"] == "started"
+
+
 def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_frame) -> None:
     metrics = build_market_metric_frame(market_bars_frame)
+    no_refresh = RefreshDecision(
+        data_state=MarketDataState.FRESH,
+        refresh_state=RefreshState.NOT_NEEDED,
+        trigger=RefreshTrigger.QUERY,
+        message="The published market data is less than one day old.",
+        latest_observation_at="2026-07-17T00:00:00+00:00",
+    )
+    monkeypatch.setattr(
+        main,
+        "market_refresh_coordinator",
+        SimpleNamespace(request_refresh=lambda *_args, **_kwargs: no_refresh),
+    )
     monkeypatch.setattr(main, "read_daily_market_bar_frame", lambda **_kwargs: market_bars_frame)
     monkeypatch.setattr(main, "read_daily_market_metric_frame", lambda **_kwargs: metrics)
     assert main.health()["status"] == "ok"
@@ -149,8 +189,58 @@ def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_fram
         symbol="SPY", start=None, end=None, max_rows=1
     )
     assert metrics_response["status"] == "ready"
+    assert metrics_response["meta"]["refresh"]["refresh_state"] == "not_needed"
     latest_response = main.latest_market_snapshot(symbol=None)
     assert {row["symbol"] for row in latest_response["rows"]} == {"SPY", "QQQ", "IWM"}
+
+
+def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
+    monkeypatch,
+    market_bars_frame,
+) -> None:
+    metrics = build_market_metric_frame(market_bars_frame)
+    started = RefreshDecision(
+        data_state=MarketDataState.FRESH,
+        refresh_state=RefreshState.STARTED,
+        trigger=RefreshTrigger.MANUAL,
+        message="The API started the existing tutorial market Job for this branch.",
+        latest_observation_at="2026-07-17T00:00:00+00:00",
+        job_run_uid="00000000-0000-4000-8000-000000000999",
+        job_run_status="PENDING",
+    )
+    monkeypatch.setattr(main, "_all_market_frames", lambda: (market_bars_frame, metrics))
+    monkeypatch.setattr(main, "_repository_branch", lambda: "development")
+    monkeypatch.setattr(
+        main,
+        "market_refresh_coordinator",
+        SimpleNamespace(request_refresh=lambda *_args, **_kwargs: started),
+    )
+
+    status, payload = _request_api(
+        method="POST",
+        path="/market/refresh",
+        user_uid=USER_UID,
+        username="jose",
+    )
+
+    assert status == 200
+    assert payload["action"] == "started"
+    assert payload["job_run_uid"] == "00000000-0000-4000-8000-000000000999"
+    assert payload["repository_branch"] == "development"
+    assert payload["requested_by"] == {"uid": USER_UID, "username": "jose"}
+    assert "job_uid" not in payload
+    assert "project_branch_uid" not in payload
+    assert "organization_project_environment_uid" not in payload
+
+
+def test_openapi_exposes_refresh_action_and_status() -> None:
+    paths = main.app.openapi()["paths"]
+
+    assert paths["/market/refresh"]["post"]["operationId"] == "runMarketRefresh"
+    assert (
+        paths["/market/refresh/status"]["get"]["operationId"]
+        == "getMarketRefreshStatus"
+    )
 
 
 def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> None:

@@ -1,0 +1,282 @@
+from __future__ import annotations
+
+import datetime
+from types import SimpleNamespace
+
+import pandas as pd
+from mainsequence.client import JobRun
+
+from mainsequence_sdk_tutorial.market_refresh import (
+    MarketDataState,
+    MarketRefreshCoordinator,
+    RefreshConfigurationError,
+    RefreshState,
+    RefreshTrigger,
+    market_freshness,
+)
+
+BRANCH_UID = "1e7252f5-1d55-4a63-8be6-9cc5b42ffe7e"
+JOB_UID = "a9a050cd-355a-4ca7-b386-d3d91f067c91"
+NOW = datetime.datetime(2026, 8, 18, 12, 0, tzinfo=datetime.UTC)
+
+
+def _frame(timestamp: datetime.datetime) -> pd.DataFrame:
+    index = pd.MultiIndex.from_arrays(
+        [
+            pd.DatetimeIndex([timestamp], dtype="datetime64[ns, UTC]"),
+            ["SPY"],
+        ],
+        names=["time_index", "asset_identifier"],
+    )
+    return pd.DataFrame({"value": [1.0]}, index=index)
+
+
+def _empty_frame() -> pd.DataFrame:
+    index = pd.MultiIndex.from_arrays(
+        [pd.DatetimeIndex([], dtype="datetime64[ns, UTC]"), []],
+        names=["time_index", "asset_identifier"],
+    )
+    return pd.DataFrame({"value": pd.Series(dtype="float64")}, index=index)
+
+
+def _run(
+    *,
+    uid: str = "00000000-0000-4000-8000-000000000901",
+    status: str,
+    started_at: datetime.datetime,
+    ended_at: datetime.datetime | None = None,
+) -> JobRun:
+    return JobRun(
+        uid=uid,
+        name=f"tutorial-run-{uid[-4:]}",
+        unique_identifier=f"tutorial_run_{uid[-4:]}",
+        job_uid=JOB_UID,
+        job_name="MainSequence SDK Tutorial - Market Pipeline Update",
+        status=status,
+        execution_start=started_at,
+        execution_end=ended_at,
+        triggered_by="manual",
+        commit_hash="abc123",
+    )
+
+
+class FakeGateway:
+    def __init__(self, runs: list[JobRun] | None = None) -> None:
+        self.runs = list(runs or [])
+        self.find_calls = 0
+        self.start_calls = 0
+        self.job = SimpleNamespace(uid=JOB_UID, project_branch_uid=BRANCH_UID)
+
+    def find_job(self, project_branch_uid: str):
+        self.find_calls += 1
+        assert project_branch_uid == BRANCH_UID
+        return self.job
+
+    def list_runs(self, job_uid: str) -> list[JobRun]:
+        assert job_uid == JOB_UID
+        return list(self.runs)
+
+    def start_run(self, job) -> str:
+        assert job is self.job
+        self.start_calls += 1
+        return "00000000-0000-4000-8000-000000000999"
+
+
+def _coordinator(monkeypatch, gateway: FakeGateway) -> MarketRefreshCoordinator:
+    monkeypatch.setattr(
+        "mainsequence_sdk_tutorial.market_refresh.runtime_project_branch_uid",
+        lambda: BRANCH_UID,
+    )
+    return MarketRefreshCoordinator(gateway=gateway)
+
+
+def test_freshness_boundary_is_strictly_more_than_one_day() -> None:
+    exact_boundary = market_freshness(
+        [_frame(NOW - datetime.timedelta(days=1))],
+        now=NOW,
+    )
+    over_boundary = market_freshness(
+        [_frame(NOW - datetime.timedelta(days=1, seconds=1))],
+        now=NOW,
+    )
+
+    assert exact_boundary.data_state is MarketDataState.FRESH
+    assert over_boundary.data_state is MarketDataState.STALE
+    assert market_freshness([_empty_frame()], now=NOW).data_state is MarketDataState.EMPTY
+
+
+def test_fresh_query_does_not_contact_the_job_api(monkeypatch) -> None:
+    gateway = FakeGateway()
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_frame(NOW - datetime.timedelta(hours=12))],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.NOT_NEEDED
+    assert gateway.find_calls == 0
+    assert gateway.start_calls == 0
+
+
+def test_empty_query_starts_the_existing_job(monkeypatch) -> None:
+    gateway = FakeGateway()
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_empty_frame()],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.data_state is MarketDataState.EMPTY
+    assert decision.refresh_state is RefreshState.STARTED
+    assert decision.job_run_status == "PENDING"
+    assert gateway.start_calls == 1
+
+
+def test_active_run_is_reused_instead_of_duplicated(monkeypatch) -> None:
+    active = _run(status="RUNNING", started_at=NOW - datetime.timedelta(minutes=2))
+    gateway = FakeGateway([active])
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_frame(NOW - datetime.timedelta(days=2))],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.ALREADY_RUNNING
+    assert decision.job_run_uid == active.uid
+    assert gateway.start_calls == 0
+
+
+def test_recent_success_prevents_weekend_refresh_storm(monkeypatch) -> None:
+    recent = _run(
+        status="SUCCEEDED",
+        started_at=NOW - datetime.timedelta(hours=2),
+        ended_at=NOW - datetime.timedelta(hours=1),
+    )
+    gateway = FakeGateway([recent])
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_frame(NOW - datetime.timedelta(days=3))],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.RECENTLY_SUCCEEDED
+    assert decision.retry_after_seconds == 23 * 60 * 60
+    assert gateway.start_calls == 0
+
+
+def test_recent_failure_has_short_retry_cooldown(monkeypatch) -> None:
+    recent = _run(
+        status="FAILED",
+        started_at=NOW - datetime.timedelta(minutes=6),
+        ended_at=NOW - datetime.timedelta(minutes=5),
+    )
+    gateway = FakeGateway([recent])
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_empty_frame()],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.RECENTLY_FAILED
+    assert decision.retry_after_seconds == 5 * 60
+    assert decision.error_code == "recent_job_failure"
+    assert gateway.start_calls == 0
+
+
+def test_explicit_api_action_runs_even_when_data_is_fresh(monkeypatch) -> None:
+    gateway = FakeGateway()
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_frame(NOW - datetime.timedelta(hours=1))],
+        trigger=RefreshTrigger.MANUAL,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.STARTED
+    assert gateway.start_calls == 1
+
+
+def test_local_api_never_attempts_a_remote_run(monkeypatch) -> None:
+    gateway = FakeGateway()
+    monkeypatch.setattr(
+        "mainsequence_sdk_tutorial.market_refresh.runtime_project_branch_uid",
+        lambda: None,
+    )
+    decision = MarketRefreshCoordinator(gateway=gateway).request_refresh(
+        [_empty_frame()],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.UNAVAILABLE
+    assert decision.error_code == "deployed_branch_required"
+    assert gateway.find_calls == 0
+    assert gateway.start_calls == 0
+
+
+def test_missing_branch_job_is_a_configuration_error(monkeypatch) -> None:
+    class MissingJobGateway(FakeGateway):
+        def find_job(self, project_branch_uid: str):
+            raise RefreshConfigurationError(
+                "job_not_configured",
+                "The tutorial market Job is not configured for this ProjectBranch.",
+            )
+
+    gateway = MissingJobGateway()
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_empty_frame()],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.UNAVAILABLE
+    assert decision.error_code == "job_not_configured"
+    assert gateway.start_calls == 0
+
+
+def test_ambiguous_start_is_observed_without_retry(monkeypatch) -> None:
+    active = _run(status="PENDING", started_at=NOW)
+
+    class ConcurrentGateway(FakeGateway):
+        def __init__(self) -> None:
+            super().__init__()
+            self.list_calls = 0
+
+        def list_runs(self, job_uid: str) -> list[JobRun]:
+            self.list_calls += 1
+            return [] if self.list_calls == 1 else [active]
+
+        def start_run(self, job) -> str:
+            self.start_calls += 1
+            raise TimeoutError("ambiguous platform response")
+
+    gateway = ConcurrentGateway()
+    decision = _coordinator(monkeypatch, gateway).request_refresh(
+        [_empty_frame()],
+        trigger=RefreshTrigger.QUERY,
+        now=NOW,
+    )
+
+    assert decision.refresh_state is RefreshState.ALREADY_RUNNING
+    assert decision.job_run_uid == active.uid
+    assert gateway.start_calls == 1
+
+
+def test_status_projection_excludes_internal_trigger_id(monkeypatch) -> None:
+    latest = _run(status="SUCCEEDED", started_at=NOW - datetime.timedelta(hours=1))
+    latest.triggered_by_id = 77
+    inspection = _coordinator(monkeypatch, FakeGateway([latest])).inspect(
+        [_frame(NOW - datetime.timedelta(hours=1))],
+        now=NOW,
+    )
+
+    assert inspection.available is True
+    assert inspection.latest_run is not None
+    assert inspection.latest_run.as_dict() == {
+        "uid": latest.uid,
+        "status": "SUCCEEDED",
+        "execution_start": "2026-08-18T11:00:00+00:00",
+        "execution_end": None,
+        "response_status": None,
+        "triggered_by": "manual",
+        "commit_hash": "abc123",
+    }

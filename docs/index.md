@@ -580,6 +580,9 @@ therefore declares one recurring Job beside the releases:
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
     execution_path: scripts/market_pipeline_launcher.py
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
     task_schedule:
       schedule:
         type: crontab
@@ -647,6 +650,7 @@ The `main` branch version contains two release declarations. Read their small au
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -655,6 +659,7 @@ The `main` branch version contains two release declarations. Read their small au
   kind: resource_release
   spec:
     release_kind: streamlit_dashboard
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -834,6 +839,7 @@ The `development` version of the workflow contains only this release intent:
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
 ```
@@ -1060,14 +1066,16 @@ helper beside the other branch-owned application surfaces in
 ```
 
 `kind: project_coding_agent` tells repository processing to build and deploy the agent surface for
-this ProjectBranch. `automatic_deployment: true` keeps that durable agent eligible to follow later
-repository versions. Here `tag_regex: null` intentionally accepts every synchronized commit, so a
-change to the tutorial, its tool, or its agent instructions can update the helper without a
-separate deploy action.
+this ProjectBranch. Both `main` and `development` declare this resource in their own branch version
+of the workflow. The backend therefore creates and maintains two independent branch-owned helpers,
+even though they share the same source card and display name. `automatic_deployment: true` keeps
+each durable agent eligible to follow later repository versions. Here `tag_regex: null`
+intentionally accepts every synchronized commit, so a change to the tutorial, its tool, or its
+agent instructions can update the helper without a separate deploy action.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
 example or invent its fields. Retrieve the current template for the exact ProjectBranch and use
-the backend's read-only validator before committing. This Project uses workflow API `1.2.0` for
+the backend's read-only validator before committing. This Project uses workflow API `2.0.0` for
 the Project Coding Agent and the FastAPI browser-origin policy.
 
 Run the offline gates and sync the repository using the same exact-revision discipline from

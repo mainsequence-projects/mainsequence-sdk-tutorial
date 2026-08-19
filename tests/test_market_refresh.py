@@ -57,6 +57,8 @@ def _run(
         execution_end=ended_at,
         triggered_by="manual",
         commit_hash="abc123",
+        runtime_image_uid="00000000-0000-4000-8000-000000000801",
+        runtime_image_digest=f"sha256:{'a' * 64}",
     )
 
 

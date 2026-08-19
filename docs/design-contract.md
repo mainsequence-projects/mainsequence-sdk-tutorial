@@ -151,11 +151,14 @@ declarations, and concrete runtime capabilities. Neither the source card nor the
 ProjectBranch or Organization Environment. The deployed Project Executor derives that context
 from its persisted ProjectBranch.
 
-The Project Coding Agent release is repository-managed. The `main` branch's direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `1.2.0` and declares
-`kind: project_coding_agent`. Its spec selects the advertised executor model and resources, sets
-`automatic_deployment: true`, and configures an automatic-redeployment policy. Repository
-processing owns initial executor-image construction, deployment, and later eligible rotations.
+The Project Coding Agent release is repository-managed. Each ProjectBranch's direct workflow file,
+`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.0.0` and declares
+exactly one `kind: project_coding_agent`. The backend derives ownership from the branch whose
+repository event applies the file, so `main` and `development` deploy independent agents even
+though both agents use the same tutorial-helper source card and display name. The spec selects the
+advertised executor model and resources, sets `automatic_deployment: true`, and configures an
+automatic-redeployment policy. Repository processing owns initial executor-image construction,
+deployment, and later eligible rotations.
 Learner documentation links to [Main Sequence](https://main-sequence.app) only as the place to use
 the verified deployed helper. It must not depend on screenshots or changeable interface navigation;
 deployment remains repository-managed.
@@ -428,8 +431,8 @@ The tutorial configures every declared application release for automatic deploym
 The branch-owned deployment policy is maintained as code in the direct workflow file
 `.mainsequence/workflows/tutorial-releases.yaml`, not as a sequence of ad hoc release commands.
 The `main` version declares the FastAPI release and dashboard with
-`automatic_redeployment.enabled: true` and `tag_regex: null`. The `development` version declares
-only its FastAPI release with the same policy. Stable resource UIDs identify the discovered source;
+`automatic_deployment: true`, `automatic_redeployment.enabled: true`, and `tag_regex: null`. The
+`development` version declares only its FastAPI release with the same policy. Stable resource UIDs identify the discovered source;
 the backend resolves or builds the image for the exact synchronized commit. These UIDs are not
 environment selectors.
 
@@ -584,7 +587,7 @@ portion required for the product and links advanced detail outside the required 
 - checkpoint listing is contiguous from 0 through 11;
 - `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
-- the branch workflow passes live validation at API `1.2.0`, declares exactly one
+- the branch workflow passes live validation at API `2.0.0`, declares exactly one
   `project_coding_agent`, and enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;

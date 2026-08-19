@@ -558,8 +558,9 @@ portion required for the product and links advanced detail outside the required 
 
 - pushed commit, image source, Job, JobRun, project resources, and releases all match;
 - JobRun reaches a successful terminal state with inspected sanitized logs;
-- an API-triggered JobRun populates or refreshes the two DataNodes, and a following query becomes
-  fresh without creating another run;
+- an API-triggered JobRun populates or refreshes the two DataNodes, and a following query creates
+  no new run: it is either `fresh/not_needed` or, across a closed-market gap,
+  `stale/recently_succeeded`;
 - released API discovery and responses still validate;
 - main and development FastAPI releases each report `automatic_deployment=true`;
 - the main dashboard reports `automatic_deployment=true`;

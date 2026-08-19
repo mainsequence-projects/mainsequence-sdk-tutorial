@@ -236,6 +236,12 @@ authorization; it never replaces those checks. Container environment values
 and image provenance assist SDK initialization and diagnostics but do not
 replace backend authentication as the authority.
 
+Every runtime JWT also authenticates one persisted responsible User. Normal
+DRF, role, service-identity, object, and operation policy decides which actions
+that User may perform regardless of token scope. The branch/environment chain
+narrows which resources compose the result; it does not maintain a parallel
+action allowlist.
+
 ### Human Or Local Coding Agent
 
 A human JWT or local coding agent has no implicit authenticated ProjectBranch.
@@ -300,7 +306,7 @@ Organization-global resources
 ```
 
 Do not confuse those platform configuration resources with workflow API
-`1.2.0` `env_vars`. A workflow literal is target-owned process configuration
+`2.0.0` `env_vars`. A workflow literal is target-owned process configuration
 stored on one Job or one runtime target's backing Job. It does not perform
 global-plus-environment name resolution, create a Secret or Constant, select
 an Organization Environment, or change ProjectBranch assignment. The branch's

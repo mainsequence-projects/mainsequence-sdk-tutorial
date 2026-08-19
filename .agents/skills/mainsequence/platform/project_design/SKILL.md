@@ -88,8 +88,10 @@ Keep these distinctions:
   `TimeIndexMetaTable` data; its database identities are derived from its
   input and output MetaTables.
 - `Job` is a project-bound execution definition with a repository execution
-  path or app target, runtime resources, optional image/commit pinning, and an
-  optional schedule. `JobRun` is one execution. A branch-owned Job,
+  path or app target, runtime resources, exactly one image identity, an exact
+  full commit for project code, optional future exact-event image promotion,
+  and an optional schedule. `JobRun` is one execution and freezes that image,
+  digest, and commit before launch. A branch-owned Job,
   Project Executor, or runtime ResourceRelease may execute only a
   digest-pinned project image whose verified source provenance matches the
   exact ProjectBranch and commit. The backend admits source only after proving
@@ -98,11 +100,14 @@ Keep these distinctions:
   recipes do not clone or choose Git state.
 - When a runtime ResourceRelease is declared in `.mainsequence/workflows` with
   automatic deployment enabled, project design does not select or require an
-  image. The workflow ignores any image UID, the target may remain pending
-  without an attached image, and the backend evaluates the target policy before
-  building or reusing the eligible exact-commit image. Direct ResourceRelease
-  creation remains a separate image-backed contract.
-- Workflow API `1.2.0` can carry non-secret target-owned `env_vars` for Jobs,
+  image. The workflow ignores any image UID and validation accepts the
+  declaration without one. On first application the backend resolves the exact
+  repository-event image identity before materializing the backing Job; the
+  target remains non-runnable until that image is verified and digest-pinned.
+  The later repository-event handler owns policy evaluation and runtime
+  deployment. Direct ResourceRelease creation remains a separate image-backed
+  contract.
+- Workflow API `2.0.0` can carry non-secret target-owned `env_vars` for Jobs,
   runtime ResourceReleases, and Project Coding Agents. Static sites use
   `build_environment`. These literals configure only the declared target or
   its backing Job: they do not create or resolve platform Secrets/Constants,
@@ -111,9 +116,13 @@ Keep these distinctions:
 - A deployed branch-owned runtime receives a backend-derived public context
   containing logical Project UID, exact ProjectBranch UID, descriptive branch
   name, and Organization Environment UID. That authenticated target chain is
-  the runtime authority. Git is used only by a genuine local checkout to
-  discover a persisted ProjectBranch; a deployed image never requires `.git`
-  and cannot select another branch or environment.
+  the resource-composition and routing authority, not the action principal.
+  Every runtime credential authenticates one persisted responsible User, and
+  normal DRF, role, service-identity, object, and operation authorization
+  applies to that User without a token-scope action allowlist. Git is used only
+  by a genuine local checkout to discover a persisted ProjectBranch; a
+  deployed image never requires `.git` and cannot select another branch or
+  environment.
 - SDK application code never supplies deployed runtime mode, ProjectBranch,
   repository branch, or Organization Environment. The SDK installs context
   only from an authenticated startup or credential-exchange response and omits
@@ -128,8 +137,10 @@ Keep these distinctions:
 - `project_to_agent` exposes verified project CLI workflows as truthful
   project-agent skills; it is not generic Agent administration.
 - `AutomaticRedeploymentPolicy` is target-owned and ProjectBranch-scoped. It
-  refines the automatic-deployment master switch for one ResourceRelease or
-  Project Coding Agent; it is never a shared ProjectBranch-wide rule.
+  refines the automatic-deployment master switch for one standalone Job,
+  ResourceRelease, or Project Coding Agent; it is never a shared
+  ProjectBranch-wide rule. A Job policy controls only future qualifying exact
+  repository-event promotions and never means a mutable latest image.
 
 Use the platform ontology for global platform nouns. Define the project's own
 business concepts inside the Blueprint.
@@ -305,7 +316,7 @@ consumer.
 When a component requires process configuration, record the required variable
 names, non-secret value intent, target ownership, and secret exclusions in its
 existing constraints, decisions, dependencies, and acceptance criteria. The
-implementation handoff uses the live `project-workflows` API `1.2.0` template.
+implementation handoff uses the live `project-workflows` API `2.0.0` template.
 Do not add a second Blueprint environment-variable domain or represent a
 workflow literal as a platform Secret/Constant resource.
 
@@ -381,7 +392,10 @@ Record:
   - repository-relative `execution_path` for a `.py`, `.ipynb`, or `.yaml`
     project file; or
   - `app_name` for the existing app target;
-- optional project commit and project-image pinning intent;
+- image ownership intent: a caller-selected exact ready image for manual
+  pinning, or backend-derived exact image for automatic deployment;
+- whether future qualifying repository events may promote the Job to another
+  exact image, plus the optional exact-tag regex policy;
 - `cpu_request` and `memory_request`;
 - optional `gpu_request` and `gpu_type`;
 - `spot`;
@@ -392,6 +406,14 @@ Record:
 The canonical creation flow infers the Job type from `execution_path` or
 `app_name`. Do not declare an independent type or command contract in the
 Blueprint.
+
+Direct manual Job creation selects one already-ready exact project image.
+Direct automatic Job creation does not accept an image selector: the backend
+derives one exact initial image from the ProjectBranch's persisted synchronized
+commit and owns its preparation. Workflow Job declarations likewise carry no
+image or commit selectors: workflow API `2.0.0` derives the exact image from
+the immutable repository event. Neither automatic path resolves branch HEAD at
+runtime or persists an image-less Job.
 
 Explain why the workload is a Job rather than a DataNode, API request, or local
 developer command.

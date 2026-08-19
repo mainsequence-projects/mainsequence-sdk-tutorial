@@ -40,8 +40,10 @@ versions differ from the document version.
 
 - Every file is independent and requires `api_version`, `name`, and
   `resources`.
-- Version `1.0.0` supports `job` and `resource_release`; version `1.1.0` adds
-  `project_coding_agent`; version `1.2.0` adds `env_vars` to process targets.
+- Version `2.0.0` is the only supported workflow contract. It supports `job`,
+  `resource_release`, and `project_coding_agent`, including target-owned
+  `env_vars`. Pre-cutover workflow versions are rejected rather than parsed by
+  a permanent compatibility layer.
 - Each resource has a stable `key`, a supported `kind`, and a typed `spec`.
 - `spec` fields follow the canonical backend create/update endpoint contract.
 - The validation endpoint is read-only and uses the same validator as
@@ -53,7 +55,7 @@ Do not maintain `scheduled_jobs.yaml`; it is not a supported input.
 
 ## Runtime Environment Variables
 
-The current API `1.2.0` template returned by
+The current API `2.0.0` template returned by
 `/api/v1/project-branches/{uid}/workflow-template/` includes `env_vars`
 examples. Always preserve that list-of-items shape:
 
@@ -89,6 +91,7 @@ whether the declaration needs an image:
 
 | Workflow target | Effective automatic deployment | Image requirement |
 | --- | --- | --- |
+| Job | Either | The workflow never accepts an image or commit selector. The backend creates or reuses the exact image identity for the immutable repository-event commit and keeps the Job non-runnable until it is verified and digest-pinned. |
 | Static site | Either | No runtime image UID is needed. The backend owns the static-site build. |
 | Project Coding Agent | Either | No project-image or Project Executor image UID is needed. The backend builds the verified image chain. |
 | Runtime ResourceRelease (`fastapi`, `streamlit_dashboard`, or runtime `agent`) | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it. |
@@ -98,6 +101,39 @@ For a workflow runtime release, effective automatic deployment is enabled by
 either `automatic_deployment: true` or `automatic_redeployment.enabled: true`.
 The direct `resource_release.create` MCP operation has a different initial
 deployment contract; read the `resource-release` skill before using it.
+
+## Jobs
+
+Every workflow Job declaration must include explicit future-promotion intent:
+
+```yaml
+- key: daily-prices
+  kind: job
+  spec:
+    name: Daily Prices
+    execution_path: jobs/daily_prices.py
+    cpu_request: "1"
+    memory_request: "2"
+    max_runtime_seconds: 3600
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
+```
+
+Do not add `related_image_uid`, `project_repo_hash`, or
+`project_branch_uid`. The backend owns the exact ProjectBranch and immutable
+repository-event commit. On first application it creates or reuses the exact
+`ProjectJobImage`, persists the Job pointing to that identity, disables any
+schedule until the artifact is ready, and activates only after verified
+digest-pinned readiness. This exact initial image is required whether future
+automatic redeployment is enabled or disabled.
+
+`automatic_redeployment.enabled` controls only later qualifying immutable
+repository events. `tag_regex: null` admits every otherwise-valid event while
+enabled; a non-null regex full-matches an exact tag snapshot. It never means
+branch HEAD, a registry `latest` tag, an omitted image, or client-side Git
+selection. Each JobRun freezes the selected image UID, digest, and commit
+before launch and is unaffected by later promotions.
 
 ## Project Coding Agent
 
@@ -177,16 +213,16 @@ For a runtime `resource_release` with effective automatic deployment enabled,
 - provide `resource_uid` without waiting for an image;
 - if a legacy file supplies `related_image_uid`, the backend ignores it before
   UUID parsing or image lookup, so even a stale or invalid value has no effect;
-- workflow application creates or reconciles pending desired state without an
-  image and without an initial deployment run; and
+- workflow application creates or reuses the exact event image identity and
+  never materializes an image-less executable backing Job; and
 - the repository-event policy is evaluated before the backend builds or reuses
   an exact-commit image. An ineligible event performs no image work.
 
 The workflow handler does not dispatch a runtime deployment for that automatic
 target. The later generic ResourceRelease repository handler owns the policy
-decision, image build or reuse, and deployment. A pending Job commit is desired
-state, not proof of deployment; only an attached verified image establishes the
-deployed commit.
+decision, image build or reuse, and deployment. An exact pending image identity
+is desired state, not proof of deployment; only an attached verified
+digest-pinned image establishes the deployed commit.
 
 When automatic deployment is disabled, use the existing explicit image-backed
 runtime contract and provide `related_image_uid`.

@@ -55,7 +55,11 @@ branch. Runtime credential exchange supplies the same backend-derived public
 ProjectBranch context used by other branch-owned Kubernetes workloads. The SDK
 uses that authenticated context without inspecting Git; repository source-card
 metadata and container environment values are descriptive inputs, not the
-authorization root.
+action-authorization root. The runtime credential authenticates its persisted
+responsible User, whose normal DRF, role, service-identity, object, and
+operation policy applies without a token-scope action allowlist. The target
+chain remains authoritative only for the agent's object namespace,
+ProjectBranch, Organization Environment, and resource composition.
 
 A Project Coding Agent declaration does not need an image UID or a prebuilt
 image, regardless of its `automatic_deployment` setting. The backend owns the
@@ -97,7 +101,7 @@ agent. Only project-owned skills outside that tree belong in the source card.
    `project_coding_agent` declaration under `.mainsequence/workflows/`, validate
    it through the backend, and inspect its deployment run after commit. No
    ProjectBranch or Project Executor image input is needed for this declaration.
-   API `1.2.0` may include non-secret target-owned `env_vars`; retrieve the live
+   API `2.0.0` may include non-secret target-owned `env_vars`; retrieve the live
    template for their exact shape. Those literals configure only the service
    backing Job and cannot create platform Secrets/Constants or select branch,
    environment, harness, image, or runtime credentials.

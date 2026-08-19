@@ -1,4 +1,4 @@
-api_version: 1.2.0
+api_version: 2.0.0
 name: mainsequence-sdk-tutorial-development
 resources:
 - key: tutorial-market-pipeline-job
@@ -10,6 +10,9 @@ resources:
     memory_request: '0.5'
     max_runtime_seconds: 1800
     spot: false
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
     task_schedule:
       schedule:
         type: crontab
@@ -25,6 +28,20 @@ resources:
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
+      tag_regex: null
+- key: tutorial-project-agent
+  kind: project_coding_agent
+  spec:
+    llm_provider: openai
+    llm_model: gpt-5.4
+    llm_thinking: medium
+    cpu_request: 250m
+    cpu_limit: '1'
+    memory_request: 512Mi
+    memory_limit: 2Gi
+    automatic_deployment: true
+    automatic_redeployment_policy:
       tag_regex: null

@@ -150,7 +150,7 @@ enabled by either `automatic_deployment: true` or
 `automatic_redeployment.enabled: true`. Policy eligibility is decided before
 the backend builds or reuses the exact-commit image.
 
-Workflow API `1.2.0` also accepts target-owned non-secret `env_vars` for these
+Workflow API `2.0.0` also accepts target-owned non-secret `env_vars` for these
 runtime releases. The backend persists the normalized mapping on the release's
 generated Job before deployment. Omission preserves, an empty list clears, and
 a present list replaces the mapping. This workflow-only adapter does not add a
@@ -161,13 +161,13 @@ Workflow environment values never create, resolve, or mutate platform Secrets,
 Constants, ProjectSecrets, or Organization Environments, and never enter the
 project-image build. Deployment context contains only names, count, and a keyed
 HMAC digest; it never exposes values. Read the `project-workflows` skill and
-use the backend-provided API `1.2.0` template for the exact YAML shape.
+use the backend-provided API `2.0.0` template for the exact YAML shape.
 
 ## Configure FastAPI Browser Origins
 
 For one FastAPI release that should accept browser requests from every deployed
 static site in the development site domain, pass the canonical release field
-on create, partial update, or an API `1.2.0` project-workflow declaration:
+on create, partial update, or an API `2.0.0` project-workflow declaration:
 
 ```yaml
 cors_allowed_origins:
@@ -324,6 +324,13 @@ authenticated context for branch-owned operations without requiring a Git
 checkout. The container cannot select another ProjectBranch or Organization
 Environment through branch text, environment values, request data, or image
 metadata.
+
+The exchanged credential also authenticates its persisted responsible User.
+Runtime token scope neither grants nor removes API actions: canonical DRF,
+product-role, service-identity, object, and operation policy applies exactly as
+it would for another token belonging to that User. ProjectBranch and
+Organization Environment context still narrow resource discovery and routing;
+they are not a second action principal.
 
 ## Observe Deployment State
 

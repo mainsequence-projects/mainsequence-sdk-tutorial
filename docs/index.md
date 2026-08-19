@@ -219,11 +219,15 @@ Run the root of the dependency tree:
 uv run --env-file .env python scripts/market_pipeline_launcher.py
 ```
 
-This one command performs two ordered updates:
+This one command first reapplies the same idempotent instrument seed from Checkpoint 3, then
+performs two ordered updates:
 
-1. `DailyMarketBar` downloads completed daily observations from Yahoo and publishes open, high,
+1. The seed ensures SPY, QQQ, and IWM exist before rows can reference them. This makes scheduled
+   runs and API-triggered runs safe in a newly provisioned environment; it does not create
+   duplicate instruments.
+2. `DailyMarketBar` downloads completed daily observations from Yahoo and publishes open, high,
    low, close, adjusted close, and volume.
-2. `DailyMarketMetric` reads that published dependency and calculates three measurements.
+3. `DailyMarketMetric` reads that published dependency and calculates three measurements.
 
 The measurements are intentionally simple and real:
 

@@ -289,6 +289,11 @@ The daily 06:00 UTC schedule remains the baseline. Query-driven refresh is a rec
 `POST /market/refresh` is an explicit operational path. Both operate the same workflow-declared
 Job; neither creates a new Job.
 
+The Job entrypoint must be self-contained in a newly provisioned branch environment. Before it
+runs the DataNode dependency tree, it reapplies the idempotent SPY, QQQ, and IWM instrument seed.
+This preserves the bar and metric foreign-key contract without requiring a human to repeat a
+one-time tutorial command before an automatic schedule or API-triggered run can succeed.
+
 For `GET /market/bars`, `GET /market/metrics`, and `GET /market/latest`, the API evaluates the
 newest observation required by the requested symbol without treating a historical `start` or
 `end` filter as the table's freshness boundary:

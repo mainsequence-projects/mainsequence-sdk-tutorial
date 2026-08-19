@@ -11,6 +11,7 @@ from mainsequence_sdk_tutorial.command_center_api import (
     latest_market_tabular_frame,
     market_bar_tabular_frame,
     market_metric_tabular_frame,
+    with_market_refresh,
 )
 from mainsequence_sdk_tutorial.consumers import (
     read_daily_market_bar_frame,
@@ -19,8 +20,18 @@ from mainsequence_sdk_tutorial.consumers import (
 from mainsequence_sdk_tutorial.contracts import (
     DAILY_MARKET_BAR_TABLE_IDENTIFIER,
     DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
+    JOB_NAME,
+    MARKET_STALE_AFTER,
 )
 from mainsequence_sdk_tutorial.deployment_context import deployment_context
+from mainsequence_sdk_tutorial.market_refresh import (
+    JobRunStatusResponse,
+    MarketRefreshCoordinator,
+    RefreshActionResponse,
+    RefreshRequester,
+    RefreshStatusResponse,
+    RefreshTrigger,
+)
 from mainsequence_sdk_tutorial.user_profiles import (
     StoredUserProfile,
     UserPreferences,
@@ -36,6 +47,8 @@ app = FastAPI(
     ),
     version="1.1.0",
 )
+
+market_refresh_coordinator = MarketRefreshCoordinator()
 
 
 def _symbols(symbol: str | None) -> list[str] | None:
@@ -130,6 +143,75 @@ def command_center_connection_contract() -> dict[str, Any]:
     return discovery_document()
 
 
+def _repository_branch() -> str:
+    return str(deployment_context()["repository_branch"])
+
+
+def _all_market_frames():
+    return read_daily_market_bar_frame(), read_daily_market_metric_frame()
+
+
+@app.post(
+    "/market/refresh",
+    operation_id="runMarketRefresh",
+    response_model=RefreshActionResponse,
+    tags=["Market refresh"],
+)
+def run_market_refresh(request: Request) -> RefreshActionResponse:
+    """Ask the platform to run the existing market pipeline Job now."""
+
+    bars, metrics = _all_market_frames()
+    decision = market_refresh_coordinator.request_refresh(
+        [bars, metrics],
+        trigger=RefreshTrigger.MANUAL,
+    )
+    return RefreshActionResponse(
+        action=decision.refresh_state,
+        data_state=decision.data_state,
+        job_name=JOB_NAME,
+        job_run_uid=decision.job_run_uid,
+        job_run_status=decision.job_run_status,
+        latest_observation_at=decision.latest_observation_at,
+        repository_branch=_repository_branch(),
+        requested_by=RefreshRequester(
+            uid=request.state.user_uid,
+            username=request.state.user.username,
+        ),
+        message=decision.message,
+        retry_after_seconds=decision.retry_after_seconds,
+        stale_after_seconds=int(MARKET_STALE_AFTER.total_seconds()),
+    )
+
+
+@app.get(
+    "/market/refresh/status",
+    operation_id="getMarketRefreshStatus",
+    response_model=RefreshStatusResponse,
+    tags=["Market refresh"],
+)
+def market_refresh_status() -> RefreshStatusResponse:
+    """Return the latest JobRun state without starting another run."""
+
+    bars, metrics = _all_market_frames()
+    inspection = market_refresh_coordinator.inspect([bars, metrics])
+    latest_run = (
+        JobRunStatusResponse(**inspection.latest_run.as_dict())
+        if inspection.latest_run is not None
+        else None
+    )
+    return RefreshStatusResponse(
+        available=inspection.available,
+        data_state=inspection.freshness.data_state,
+        job_name=JOB_NAME,
+        latest_observation_at=inspection.freshness.latest_observation_at,
+        latest_run=latest_run,
+        repository_branch=_repository_branch(),
+        message=inspection.message,
+        error_code=inspection.error_code,
+        stale_after_seconds=int(MARKET_STALE_AFTER.total_seconds()),
+    )
+
+
 @app.get("/market/bars", operation_id="listMarketBars")
 def market_bars(
     symbol: str | None = Query(default=None, pattern="^(SPY|QQQ|IWM)$"),
@@ -142,7 +224,19 @@ def market_bars(
         end_date=end,
         symbols=_symbols(symbol),
     )
-    return market_bar_tabular_frame(frame, max_rows=max_rows)
+    freshness_frame = (
+        frame
+        if start is None and end is None
+        else read_daily_market_bar_frame(symbols=_symbols(symbol))
+    )
+    decision = market_refresh_coordinator.request_refresh(
+        [freshness_frame],
+        trigger=RefreshTrigger.QUERY,
+    )
+    return with_market_refresh(
+        market_bar_tabular_frame(frame, max_rows=max_rows),
+        decision.as_metadata(),
+    )
 
 
 @app.get("/market/metrics", operation_id="listMarketMetrics")
@@ -157,7 +251,19 @@ def market_metrics(
         end_date=end,
         symbols=_symbols(symbol),
     )
-    return market_metric_tabular_frame(frame, max_rows=max_rows)
+    freshness_frame = (
+        frame
+        if start is None and end is None
+        else read_daily_market_metric_frame(symbols=_symbols(symbol))
+    )
+    decision = market_refresh_coordinator.request_refresh(
+        [freshness_frame],
+        trigger=RefreshTrigger.QUERY,
+    )
+    return with_market_refresh(
+        market_metric_tabular_frame(frame, max_rows=max_rows),
+        decision.as_metadata(),
+    )
 
 
 @app.get("/market/latest", operation_id="latestMarketSnapshot")
@@ -167,4 +273,11 @@ def latest_market_snapshot(
     symbols = _symbols(symbol)
     bars = read_daily_market_bar_frame(symbols=symbols)
     metrics = read_daily_market_metric_frame(symbols=symbols)
-    return latest_market_tabular_frame(bars, metrics)
+    decision = market_refresh_coordinator.request_refresh(
+        [bars, metrics],
+        trigger=RefreshTrigger.QUERY,
+    )
+    return with_market_refresh(
+        latest_market_tabular_frame(bars, metrics),
+        decision.as_metadata(),
+    )

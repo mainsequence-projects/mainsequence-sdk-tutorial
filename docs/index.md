@@ -614,7 +614,9 @@ The released API provides the same operational loop without accepting infrastruc
 Open its `/docs`, execute `POST /market/refresh`, copy the returned public `job_run_uid`, and poll
 `GET /market/refresh/status`. The human request starts the action, but the released API's trusted
 runtime context limits Job discovery to its own ProjectBranch. A later market query should report
-`data_state: "fresh"` and `refresh_state: "not_needed"`.
+`refresh_state: "not_needed"` when the newest observation is recent, or
+`refresh_state: "recently_succeeded"` when the market is closed and the newest completed session
+is still old. In both cases it must reuse the successful run instead of starting another one.
 
 The daily schedule and the API action complement each other. The schedule keeps data current even
 when nobody is reading it. Query-driven refresh repairs an empty or stale experience, and the POST
@@ -717,8 +719,9 @@ Before releasing this version, confirm migration head `0003` is applied in the b
 The API code and its profile MetaTable are one feature: deploying the route without its migration
 would leave preference reads and writes without their governed storage.
 
-Checkpoint proof: one API-triggered JobRun succeeds, a following query reports fresh data without
-starting another run, both resources are discovered, and the image, Job, API, and dashboard point
+Checkpoint proof: one API-triggered JobRun succeeds and a following query starts no new run. It
+reports either `fresh/not_needed` or, across a closed-market gap, `stale/recently_succeeded` with
+the explanation above. Both resources are discovered, and the image, Job, API, and dashboard point
 to the intended saved commit. The workflow passes backend validation and its repository-event
 action succeeds. Both releases say `automatic_deployment=true` and each successful DeploymentRun
 points to the expected commit.

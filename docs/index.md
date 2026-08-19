@@ -219,11 +219,15 @@ Run the root of the dependency tree:
 uv run --env-file .env python scripts/market_pipeline_launcher.py
 ```
 
-This one command performs two ordered updates:
+This one command first reapplies the same idempotent instrument seed from Checkpoint 3, then
+performs two ordered updates:
 
-1. `DailyMarketBar` downloads completed daily observations from Yahoo and publishes open, high,
+1. The seed ensures SPY, QQQ, and IWM exist before rows can reference them. This makes scheduled
+   runs and API-triggered runs safe in a newly provisioned environment; it does not create
+   duplicate instruments.
+2. `DailyMarketBar` downloads completed daily observations from Yahoo and publishes open, high,
    low, close, adjusted close, and volume.
-2. `DailyMarketMetric` reads that published dependency and calculates three measurements.
+3. `DailyMarketMetric` reads that published dependency and calculates three measurements.
 
 The measurements are intentionally simple and real:
 
@@ -311,12 +315,63 @@ curl http://127.0.0.1:8001/.well-known/command-center/connection-contract
 curl 'http://127.0.0.1:8001/market/bars?symbol=SPY&max_rows=5'
 curl 'http://127.0.0.1:8001/market/metrics?symbol=SPY&max_rows=5'
 curl 'http://127.0.0.1:8001/market/latest?symbol=SPY'
+curl http://127.0.0.1:8001/market/refresh/status
 ```
 
 `/health` proves only that the API process can answer; its text says so. The three `/market/...`
 routes prove that the process can read published platform data. Their bodies already contain
 `status`, `columns`, `rows`, `fields`, and metadata in the canonical contract. Command Center does
 not extract or repair arbitrary JSON.
+
+### Let an API request ask for fresh data
+
+The three market queries do more than read rows. They inspect the newest required observation. If
+it is missing or strictly more than one day old, the API asks Main Sequence to run the existing
+`MainSequence SDK Tutorial - Market Pipeline Update` Job for this branch.
+
+This does **not** move the Yahoo request or calculation into FastAPI. The API only starts a
+JobRun—the platform record for one attempt—and the Job executes the same reusable DataNode
+pipeline already used by the daily schedule.
+
+Look at `meta.refresh` in any market response:
+
+```json
+{
+  "data_state": "empty",
+  "refresh_state": "started",
+  "trigger": "query",
+  "job_run_status": "PENDING",
+  "stale_after_seconds": 86400,
+  "served_stale_data": false,
+  "message": "The API started the existing tutorial market Job for this branch."
+}
+```
+
+The API returns existing stale rows while their update runs. If no rows exist yet, it returns
+`status: "loading"`. Repeating the query while the JobRun is pending or running returns
+`already_running` and the same active JobRun UID instead of deliberately creating another run.
+After a recent successful update, the API waits one day before trying again; that matters on
+weekends and market holidays, when the newest valid market date remains old even though the Job
+worked. A recent failure gets a ten-minute cooldown so every reader does not repeat it.
+
+You can also request an update explicitly. Open `http://127.0.0.1:8001/docs`, expand
+`POST /market/refresh`, and use **Try it out → Execute**. FastAPI generates that button from the
+same OpenAPI operation another application can call:
+
+```bash
+curl -X POST http://127.0.0.1:8001/market/refresh
+curl http://127.0.0.1:8001/market/refresh/status
+```
+
+The POST deliberately requests a run even when data is fresh, while still reusing an active run.
+The status route reads the latest JobRun and never starts one. Together, these routes demonstrate
+the platform's open API architecture: FastAPI's generated documentation, `curl`, Command Center,
+or another authorized program can invoke the same project capability.
+
+In local Uvicorn, the API has no deployed ProjectBranch runtime identity, so it refuses to invent
+one and tells you to run `scripts/market_pipeline_launcher.py` locally. Use the released API to
+exercise the real JobRun flow. The released route receives the signed-in human from Main Sequence;
+you never submit a user UID, Job UID, branch UID, Environment UID, or credential.
 
 `/deployment-context` is different: it is a read-only teaching diagnostic. Locally it says
 `local-unassigned`. In a released runtime the backend injects a complete ProjectBranch context, so
@@ -397,7 +452,8 @@ Bearer credential. The tutorial never invents a token, accepts a UID in request 
 its own authentication middleware.
 
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
-`latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1`, the local deployment
+`latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1` with refresh metadata,
+the generated OpenAPI exposes explicit refresh and status operations, the local deployment
 diagnostic makes no false claim about a deployed environment, and the personalized area derives
 the UID from request context, saves valid preferences, and rejects a caller-supplied UID.
 
@@ -554,6 +610,18 @@ mainsequence project jobs runs logs <JOB_RUN_UID> \
 One successful JobRun means this particular attempt completed. A failed run is still useful: it
 keeps the error and logs so you can investigate instead of creating a duplicate Job.
 
+The released API provides the same operational loop without accepting infrastructure identifiers.
+Open its `/docs`, execute `POST /market/refresh`, copy the returned public `job_run_uid`, and poll
+`GET /market/refresh/status`. The human request starts the action, but the released API's trusted
+runtime context limits Job discovery to its own ProjectBranch. A later market query should report
+`refresh_state: "not_needed"` when the newest observation is recent, or
+`refresh_state: "recently_succeeded"` when the market is closed and the newest completed session
+is still old. In both cases it must reuse the successful run instead of starting another one.
+
+The daily schedule and the API action complement each other. The schedule keeps data current even
+when nobody is reading it. Query-driven refresh repairs an empty or stale experience, and the POST
+operation lets another authorized API client request the same update immediately.
+
 ### Declare the API and dashboard releases
 
 List the API and dashboard discovered in the saved Project version. The release configuration is
@@ -651,10 +719,12 @@ Before releasing this version, confirm migration head `0003` is applied in the b
 The API code and its profile MetaTable are one feature: deploying the route without its migration
 would leave preference reads and writes without their governed storage.
 
-Checkpoint proof: one JobRun succeeds, both resources are discovered, and the image, Job, API, and
-dashboard point to the intended saved commit. The workflow passes backend validation and its
-repository-event action succeeds. Both releases say `automatic_deployment=true` and each successful
-DeploymentRun points to the expected commit.
+Checkpoint proof: one API-triggered JobRun succeeds and a following query starts no new run. It
+reports either `fresh/not_needed` or, across a closed-market gap, `stale/recently_succeeded` with
+the explanation above. Both resources are discovered, and the image, Job, API, and dashboard point
+to the intended saved commit. The workflow passes backend validation and its repository-event
+action succeeds. Both releases say `automatic_deployment=true` and each successful DeploymentRun
+points to the expected commit.
 
 ## Checkpoint 10 — see the same Project in development and production
 
@@ -761,14 +831,24 @@ The `development` version of the workflow contains only this release intent:
   kind: resource_release
   spec:
     release_kind: fastapi
+    cors_allowed_origins:
+    - https://*.site-dev.main-sequence.app
+    - https://*.site.main-sequence.app
     automatic_redeployment:
       enabled: true
 ```
 
-The complete declaration records the development resource and verified development image used for
-the initial release. The backend validator rejects cross-branch inputs. When this valid file is
-pushed, repository processing creates or updates the development FastAPI release and preserves its
-branch-aware automatic-redeployment policy.
+The two origin patterns let browser JavaScript from any deployed Main Sequence static site in the
+development or production site domain call this FastAPI release. They do not make the API public:
+the browser still needs the short-lived delegated credential supplied by the platform. The backend
+turns this release policy into runtime CORS configuration on deployment, so do not add custom CORS
+middleware or put `FASTAPI_CORS_ALLOW_ORIGINS` in workflow `env_vars`.
+
+The complete declaration records the development API resource. Because automatic deployment is
+enabled, the backend resolves or builds the verified development image for each eligible pushed
+commit. The backend validator rejects cross-branch inputs. Repository processing creates or
+updates the development FastAPI release and preserves its branch-aware automatic-redeployment
+policy.
 
 Do not add a development dashboard declaration. The one stable dashboard from `main` can point to
 either API URL. Keeping the screen unchanged makes the API and data differences easier to see.

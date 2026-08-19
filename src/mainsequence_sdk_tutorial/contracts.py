@@ -37,6 +37,9 @@ JOB_NAME = "MainSequence SDK Tutorial - Market Pipeline Update"
 JOB_ENTRYPOINT = "scripts/market_pipeline_launcher.py"
 FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"
 DASHBOARD_ENTRYPOINT = "dashboards/tutorial_price_dashboard/app.py"
+MARKET_STALE_AFTER = datetime.timedelta(days=1)
+MARKET_REFRESH_SUCCESS_COOLDOWN = datetime.timedelta(days=1)
+MARKET_REFRESH_FAILURE_COOLDOWN = datetime.timedelta(minutes=10)
 
 MARKET_DATA_PROVIDER = "Yahoo Finance via yfinance"
 DEFAULT_MARKET_SYMBOLS = ("SPY", "QQQ", "IWM")

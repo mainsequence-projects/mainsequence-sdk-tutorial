@@ -10,6 +10,7 @@ Main Sequence DailyMarketBar DataNode and published MetaTable
 DailyMarketMetric DataNode: returns and realized volatility
         ↓
 FastAPI implementing pinned Command Center SDK contracts
+        ↕ API-triggered refresh through the existing branch Job and JobRun
         ↓
 Command Center and Streamlit consumers
         ↓

@@ -58,6 +58,15 @@ Keep these distinctions:
 - `ProjectBranch` is one durable branch-specific configuration and execution
   context under a Project. Another provider branch gets a different
   ProjectBranch UID while retaining the same logical Project UID.
+- A Project Coding `Agent` derives its ProjectBranch and Organization
+  Environment from the typed Project Executor policy. Agent list/search always
+  selects one Organization Environment and returns only Project Coding Agents
+  in that boundary. Human and local callers resolve the visible environments
+  with `organization_environment.list` and ask the user to select one before
+  discovery; deployed Project Executors use the backend-injected environment
+  and never ask. Same-environment delegation additionally requires persisted
+  parent-session provenance; environment membership is not blanket session or
+  task authorization.
 - `project.create` establishes the logical Project and its initial `main`
   ProjectBranch and never accepts a branch name. After bootstrap, a signed
   provider push links an existing branch automatically only when the

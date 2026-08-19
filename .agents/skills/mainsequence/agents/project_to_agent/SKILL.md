@@ -48,6 +48,14 @@ source card, branch text, request payload, human JWT, and other coding-agent
 service types cannot select or widen it. Use the `organization-environments`
 skill for the complete resource and promotion lifecycle.
 
+The same derived environment scopes Project Coding Agent interaction. Agent
+list/search exposes only Project Coding Agents whose ProjectBranches belong to
+that environment, including compatible branches from other Projects. Astro Tau
+injects the backend-provided environment into MCP discovery and hides the
+selector from the model. Delegation remains provenance-bound: a target session
+must be created under a parent session owned by the calling Project Executor,
+and subagent bindings cannot cross environments or target an unscoped Agent.
+
 The Project Executor image inherits the exact verified source provenance of
 its digest-pinned ProjectBranch project image and adds the executor bundle and
 recipe identity. It must not clone the repository or independently select a

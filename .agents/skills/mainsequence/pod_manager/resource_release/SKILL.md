@@ -139,8 +139,8 @@ determine the image requirement:
 
 | Operation path and target | Effective automatic deployment | Image requirement |
 | --- | --- | --- |
-| Direct `resource_release.create` for a runtime release | Either | `related_image_uid` is required for the initial deployment. This includes a direct request with `automatic_deployment: true`. |
-| Workflow declaration for a runtime release | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it before UUID parsing or image lookup. |
+| Direct `resource_release.create` for a runtime release | Either | `related_image_uid` is required for the initial deployment and must identify a ready verified image. Initial deployment uses `source=create`, `operation=deploy`. This includes a direct request with `automatic_deployment: true`. |
+| Workflow declaration for a runtime release | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it before UUID parsing or image lookup. Initial application owns one `source=create`, `operation=build_and_deploy` run and may wait for image verification. |
 | Workflow declaration for a runtime release | Disabled | `related_image_uid` is required and selects the explicit verified project image. |
 | Static-site release | Either | No caller-supplied runtime image UID is needed. The backend owns the static-site build. |
 

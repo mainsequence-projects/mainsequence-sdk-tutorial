@@ -215,14 +215,16 @@ For a runtime `resource_release` with effective automatic deployment enabled,
   UUID parsing or image lookup, so even a stale or invalid value has no effect;
 - workflow application creates or reuses the exact event image identity and
   never materializes an image-less executable backing Job; and
-- the repository-event policy is evaluated before the backend builds or reuses
-  an exact-commit image. An ineligible event performs no image work.
+- initial application creates one canonical `source=create`,
+  `operation=build_and_deploy` run and waits for that image when necessary.
 
-The workflow handler does not dispatch a runtime deployment for that automatic
-target. The later generic ResourceRelease repository handler owns the policy
-decision, image build or reuse, and deployment. An exact pending image identity
-is desired state, not proof of deployment; only an attached verified
-digest-pinned image establishes the deployed commit.
+The later generic ResourceRelease repository handler evaluates policy and
+deploys only for later immutable repository events.
+An ineligible event performs no image work.
+The exact image already attached during initial creation makes the same event
+commit idempotent rather than creating a second run. An exact pending image
+identity is desired state, not proof of deployment;
+only an attached verified digest-pinned image establishes the deployed commit.
 
 When automatic deployment is disabled, use the existing explicit image-backed
 runtime contract and provide `related_image_uid`.

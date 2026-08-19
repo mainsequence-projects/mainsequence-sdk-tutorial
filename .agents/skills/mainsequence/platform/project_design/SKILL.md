@@ -113,9 +113,11 @@ Keep these distinctions:
   declaration without one. On first application the backend resolves the exact
   repository-event image identity before materializing the backing Job; the
   target remains non-runnable until that image is verified and digest-pinned.
-  The later repository-event handler owns policy evaluation and runtime
-  deployment. Direct ResourceRelease creation remains a separate image-backed
-  contract.
+  Initial application owns one `source=create`, `operation=build_and_deploy`
+  run and waits for that image when necessary. Later repository events own
+  policy evaluation and use `source=repository_event` runs. Direct
+  ResourceRelease creation remains a separate ready-image-backed
+  `source=create`, `operation=deploy` contract.
 - Workflow API `2.0.0` can carry non-secret target-owned `env_vars` for Jobs,
   runtime ResourceReleases, and Project Coding Agents. Static sites use
   `build_environment`. These literals configure only the declared target or

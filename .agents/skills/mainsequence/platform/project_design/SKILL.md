@@ -116,7 +116,9 @@ Keep these distinctions:
   `ProjectJobImage` descendants of `OrganizationImage`. There is no generic
   persisted `Image`, generic UID resolver, or cross-root discovery path.
 - Every image-dependent `DeploymentRun` binds its exact image roles through
-  protected `DeploymentRunImageDependency` rows. One complete
+  typed `DeploymentRunImageDependency` rows. Active runs retain the live
+  relation; terminal history may retain a typed tombstone after canonical
+  image deletion. One complete
   `ProjectImageBuildRun` owns immutable build identity, provider request and
   operation state, a protected exact build-context artifact, reconciliation
   deadlines, and failure. Preparation commits before provider submission;

@@ -47,12 +47,16 @@ documented read-only response projections.
 
 Workflow authors never create build attempts, choose provider operations,
 select transient tags, or retry ambiguous submissions. For every image-backed
-target, the backend attaches a protected `DeploymentRunImageDependency` to the
+target, the backend attaches a typed `DeploymentRunImageDependency` to the
 parent run and prepares one complete `ProjectImageBuildRun` before contacting
 the provider. The database row is the durable queue; Celery only wakes
 submission or reconciliation. Concurrent Jobs, ResourceReleases, and Project
 Coding Agent stages requesting the same exact build converge on one canonical
 attempt while retaining independent parent dependencies.
+
+Active build, deployment, and JobRun relations block image deletion. Terminal
+history retains immutable typed image snapshots and may detach its live
+relation, so historical evidence never forces an image row to exist forever.
 
 An image UID, URI, digest, provider handle, or readiness value in generic run
 JSON is never authoritative. A build uses an attempt-specific transient tag,

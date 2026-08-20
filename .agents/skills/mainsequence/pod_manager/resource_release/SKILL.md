@@ -428,8 +428,11 @@ target-specific cleanup, and errors.
 
 Call `project_image.delete` with only `project_image_uid` when an exact image is
 no longer required. It dispatches the canonical ProjectImage destroy action,
-including existing dependency protection and registry-artifact cleanup, and
-returns `{}` after the canonical HTTP 204 success.
+including live-resource protection, typed detachment of terminal build,
+deployment, and JobRun history, and registry-artifact cleanup. Active runs or
+live Jobs return the canonical structured conflict; terminal records retain
+their immutable typed image snapshots without retaining the image row. Success
+returns `{}` after the canonical HTTP 204 response.
 
 Delete dependent ResourceReleases before deleting an image they use. Neither
 delete tool is a bulk operation or a generic API proxy. Do not automatically

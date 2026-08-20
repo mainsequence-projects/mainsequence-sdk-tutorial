@@ -76,8 +76,9 @@ exact-commit project-image and Project Executor image builds, so
 separately owns later automatic-redeployment eligibility.
 
 Both image stages use the shared durable orchestration contract. The
-ProjectExecutorRun attaches protected project-image and runtime-image
-dependencies; each provider attempt is a complete `ProjectImageBuildRun`
+ProjectExecutorRun attaches typed project-image and runtime-image dependencies;
+active relations block deletion, while terminal history may retain typed
+tombstones without retaining the image row. Each provider attempt is a complete `ProjectImageBuildRun`
 prepared before submission. Reserved image build arguments are derived from
 those relations at submission and are never persisted as image UIDs or URIs in
 generic build-argument JSON. Multiple deployment entry points converge on the

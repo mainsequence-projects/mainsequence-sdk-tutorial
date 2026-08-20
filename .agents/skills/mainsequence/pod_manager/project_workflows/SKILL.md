@@ -1,6 +1,6 @@
 ---
 name: project-workflows
-description: Create and validate backend-managed deployment declarations under .mainsequence/workflows. Use when a project should deploy or schedule Jobs, ResourceReleases, or its Project Coding Agent from versioned repository files.
+description: Create and validate backend-managed deployment declarations under .mainsequence/workflows. Use when a project should deploy or schedule Jobs, runtime/static/widget-extension ResourceReleases, or its Project Coding Agent from versioned repository files.
 ---
 
 # Main Sequence Project Workflows
@@ -36,14 +36,39 @@ the backend—not the workflow author—resolves that image after policy eligibi
 Always retrieve a fresh template when the backend's current or supported
 versions differ from the document version.
 
+## Backend-Owned Image Orchestration
+
+The persisted image model is ownership-typed. Platform bases, build tools, and
+executor bundles are `PublicCatalogImage` inputs. Project build outputs are
+Organization-owned `ProjectJobImage` rows. There is no generic persisted
+`Image` resource, manager, UID resolver, or cross-root search. Jobs and
+JobRuns use exclusive public/Organization relations while preserving their
+documented read-only response projections.
+
+Workflow authors never create build attempts, choose provider operations,
+select transient tags, or retry ambiguous submissions. For every image-backed
+target, the backend attaches a protected `DeploymentRunImageDependency` to the
+parent run and prepares one complete `ProjectImageBuildRun` before contacting
+the provider. The database row is the durable queue; Celery only wakes
+submission or reconciliation. Concurrent Jobs, ResourceReleases, and Project
+Coding Agent stages requesting the same exact build converge on one canonical
+attempt while retaining independent parent dependencies.
+
+An image UID, URI, digest, provider handle, or readiness value in generic run
+JSON is never authoritative. A build uses an attempt-specific transient tag,
+not `latest`, and becomes executable only after its relational dependency is
+verified with a digest-pinned output. If submission is ambiguous, inspect the
+same DeploymentRun; do not call image creation again.
+
 ## File Contract
 
 - Every file is independent and requires `api_version`, `name`, and
   `resources`.
 - Version `2.0.0` is the only supported workflow contract. It supports `job`,
-  `resource_release`, and `project_coding_agent`, including target-owned
-  `env_vars`. Pre-cutover workflow versions are rejected rather than parsed by
-  a permanent compatibility layer.
+  `resource_release`, including `widget_extension`, and
+  `project_coding_agent`. Runtime targets may use target-owned `env_vars`.
+  Pre-cutover workflow versions are rejected rather than parsed by a permanent
+  compatibility layer.
 - Each resource has a stable `key`, a supported `kind`, and a typed `spec`.
 - `spec` fields follow the canonical backend create/update endpoint contract.
 - The validation endpoint is read-only and uses the same validator as
@@ -71,7 +96,8 @@ env_vars:
 `project_coding_agent`. Omission preserves an existing target mapping, an
 empty list clears it, and a present non-empty list replaces it. Static sites
 reject this field because `build_environment` is their separate build-time
-contract.
+contract. Widget extensions reject both fields because their SDK build profile
+is fixed.
 
 These are non-secret literals committed to Git. Never place passwords, API
 keys, access tokens, private keys, provider credentials, or signing material
@@ -93,6 +119,7 @@ whether the declaration needs an image:
 | --- | --- | --- |
 | Job | Either | The workflow never accepts an image or commit selector. The backend creates or reuses the exact image identity for the immutable repository-event commit and keeps the Job non-runnable until it is verified and digest-pinned. |
 | Static site | Either | No runtime image UID is needed. The backend owns the static-site build. |
+| Widget extension | Always enabled | No runtime image or ProjectResource UID is accepted. The backend invokes the fixed SDK widget build through the existing ResourceReleaseRun pipeline. |
 | Project Coding Agent | Either | No project-image or Project Executor image UID is needed. The backend builds the verified image chain. |
 | Runtime ResourceRelease (`fastapi`, `streamlit_dashboard`, or runtime `agent`) | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it. |
 | Runtime ResourceRelease (`fastapi`, `streamlit_dashboard`, or runtime `agent`) | Disabled | `related_image_uid` is required and selects the explicit verified project image. |
@@ -178,6 +205,33 @@ project-image UID, a Project Executor image UID, or a prebuilt image. The
 deployment service builds the verified project-image and executor-image chain,
 so `project_image.create` is not a prerequisite.
 
+## Widget Extensions
+
+Declare every Command Center widget implementation, including first-party
+widgets, through the ordinary `resource_release` workflow kind:
+
+```yaml
+- key: command-center-widgets
+  kind: resource_release
+  spec:
+    release_kind: widget_extension
+    name: command-center-widgets
+    root_directory: command-center
+```
+
+This spec accepts exactly `release_kind`, `name`, and optional
+`root_directory`. Do not add `extension_id`, `resource_uid`,
+`related_image_uid`, build commands, output paths, environment, secrets,
+`automatic_deployment`, or `automatic_redeployment`. Automatic deployment is
+forced on and first application queues the canonical exact-commit
+`ResourceReleaseRun`; later repository events reuse the same resource-release
+policy, idempotency, queue, and run history.
+
+The manifest `id` and SemVer are validated outputs of the fixed SDK workload
+build and are retained in immutable publications. They are not workflow or
+release fields. A run with no installed fixed workload adapter blocks
+explicitly; it never falls through to a Knative runtime deployment.
+
 ## Application Semantics
 
 A valid file creates or updates only the resources it declares. Removing a
@@ -191,6 +245,13 @@ document version; repository-event action results record processing status.
 A successful workflow parse or source commit is not build or deployment
 success. Inspect the project-image provenance/build state and resulting
 DeploymentRun independently.
+
+Workflow files never declare build-context storage or provider source
+locations. For every backend-derived project or executor image, the platform
+freezes the exact compressed context as a checksum-verified relational artifact
+before it commits the build attempt. GCP and Azure derive their request source
+from that artifact; a retry never re-reads branch HEAD or asks the workflow
+author for a bucket, URI, credential, or image selector.
 
 ## ResourceRelease Automatic Redeployment
 

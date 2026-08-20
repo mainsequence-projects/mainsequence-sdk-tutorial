@@ -1,6 +1,6 @@
 ---
 name: resource-release
-description: Create, configure, deploy, inspect, and delete Main Sequence ResourceReleases through the canonical MCP operations. Use for runtime or static release discovery, source and image selection, automatic redeployment configuration, explicit deployment, DeploymentRun observation, and explicit release cleanup.
+description: Create, configure, deploy, inspect, and delete Main Sequence ResourceReleases through the canonical MCP operations. Use for runtime, static-site, or fixed-profile widget-extension release discovery, creation, deployment, DeploymentRun observation, and explicit cleanup.
 ---
 
 # Main Sequence Resource Release
@@ -10,7 +10,8 @@ projects the canonical DRF operations; it does not implement another release,
 deployment, permission, or retry system.
 
 Read `mainsequence://platform/ontology` before operating on ProjectBranch,
-ResourceRelease, Image, or DeploymentRun identities. Read the separate
+ResourceRelease, ProjectJobImage, PublicCatalogImage, or DeploymentRun
+identities. Read the separate
 `mainsequence://platform/skills/static-site` skill when the target release kind
 is `static_site`.
 
@@ -25,12 +26,30 @@ Pod Manager owns release persistence, validation, authorization, image and
 source resolution, automatic promotion, deployment orchestration, and run
 state. MCP owns only protocol adaptation and this operation guidance.
 
+For image-backed deployment, the parent `DeploymentRun` owns role-specific
+`DeploymentRunImageDependency` relations and `ProjectImageBuildRun` owns the
+complete provider attempt. Provider request/operation state and image
+UID/URI/digest/readiness are never owned by generic run JSON or duplicated on
+`ProjectJobImage`. Preparation commits before provider submission; database
+due-action state recovers lost Celery wake-ups. An ambiguous submission is
+reconciled on the same attempt and must not be retried through another create
+call. Runtime admission requires the verified dependency's digest-pinned
+output and never selects `latest`.
+
+The persisted image model is ownership-typed. Public catalog inputs use
+`PublicCatalogImage`; deployable project outputs use the Organization-owned
+`ProjectJobImage` descendant. There is no generic persisted `Image`, union
+lookup, or ownership inference. The release operation accepts only the
+canonical project-image UID where documented; backend catalog selection never
+asks the caller for a public-image UID.
+
 The public release kinds are:
 
 - `streamlit_dashboard`;
 - `agent`, meaning a runtime ResourceRelease and not a Project Coding Agent;
 - `fastapi`; and
-- `static_site`.
+- `static_site`; and
+- `widget_extension`.
 
 Every ResourceRelease belongs to one exact ProjectBranch. Use the public
 ProjectBranch UID for branch-scoped discovery and never substitute a logical
@@ -51,8 +70,8 @@ search. The response is the canonical paginated collection with `count`,
 
 Use `resource_release.get` with `resource_release_uid` before configuration or
 deployment. Detail is discriminated by `release_kind`; do not assume runtime
-fields exist on a static site or static configuration exists on a runtime
-release.
+fields exist on a static site or widget extension, or that static configuration
+exists on a runtime release.
 
 Collection `actions` describe authenticated DRF collection actions for user
 interfaces. They do not create unregistered MCP tools. Never invoke an action's
@@ -83,7 +102,8 @@ missing or unverified, infer provenance from its tag, or treat a matching
 commit alone as sufficient when the image belongs to another ProjectBranch.
 
 Do not use numeric resource or image identifiers. Do not retry an ambiguous
-image creation or release creation automatically.
+image creation or release creation automatically; inspect the returned image
+and canonical DeploymentRun until that same durable attempt is terminal.
 
 ## Prepare Static-Site Inputs
 
@@ -92,6 +112,19 @@ For `static_site`, read the separate static-site skill and call
 creation or static configuration changes. That live DRF response owns supported
 fields, defaults, choices, conditions, and constraints. The installed Command
 Center SDK skills own frontend implementation.
+
+## Prepare Widget-Extension Inputs
+
+For `widget_extension`, supply only `project_branch_uid`, `name`, and optional
+repository-relative `root_directory`. Do not supply `extension_id`, a
+ProjectResource or image UID, build/runtime settings, environment, secrets,
+publication version, or an automatic-deployment policy. Automatic deployment
+is forced on.
+
+The release UID identifies the backend release. Manifest `id` and SemVer are
+validated immutable build outputs, not release fields. Every build attempt uses
+the existing `ResourceReleaseRun`; successful publications are historical
+versions, not deployment attempts or a second deployment model.
 
 ## Configure Automatic Redeployment
 
@@ -124,9 +157,11 @@ change it.
 
 Call `resource_release.create` once with the exact discriminated request:
 
-- runtime kinds use `resource_uid` and `related_image_uid`; or
+- runtime kinds use `resource_uid` and `related_image_uid`;
 - `static_site` uses `project_branch_uid`, `name`, and only currently
-  advertised static configuration.
+  advertised static configuration; or
+- `widget_extension` uses `project_branch_uid`, `name`, and optional
+  `root_directory`.
 
 Creation uses the canonical authorization, credit, validation, persistence,
 and asynchronous initial-deployment behavior. A successful create response
@@ -143,6 +178,7 @@ determine the image requirement:
 | Workflow declaration for a runtime release | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it before UUID parsing or image lookup. Initial application owns one `source=create`, `operation=build_and_deploy` run and may wait for image verification. |
 | Workflow declaration for a runtime release | Disabled | `related_image_uid` is required and selects the explicit verified project image. |
 | Static-site release | Either | No caller-supplied runtime image UID is needed. The backend owns the static-site build. |
+| Widget-extension release | Forced enabled | No caller-supplied runtime image or ProjectResource UID is accepted. The fixed SDK workload adapter owns the build output. |
 
 Runtime releases are `fastapi`, `streamlit_dashboard`, and runtime `agent`
 ResourceReleases. For the workflow path, effective automatic deployment is
@@ -157,6 +193,7 @@ a present list replaces the mapping. This workflow-only adapter does not add a
 direct `resource_release.create` or `resource_release.update` field.
 
 Static sites reject `env_vars` and continue to use `build_environment`.
+Widget extensions reject both `env_vars` and `build_environment`.
 Workflow environment values never create, resolve, or mutate platform Secrets,
 Constants, ProjectSecrets, or Organization Environments, and never enter the
 project-image build. Deployment context contains only names, count, and a keyed
@@ -298,6 +335,10 @@ Static sites additionally accept the canonical static configuration fields
 advertised by `resource_release.static_site_capabilities`, including the
 complete write-only `build_environment` map.
 
+Widget-extension configuration is immutable through ordinary update. Rename,
+root-directory mutation, automatic-deployment switches, and manifest identity
+updates are rejected.
+
 An update replaces the submitted configuration values and returns the canonical
 release detail. It does not deploy the release. Re-read the release after an
 ambiguous result before deciding whether another update is necessary.
@@ -317,6 +358,11 @@ or MCP idempotency key.
 The operation requires canonical edit access, may perform build or provider
 work, is non-idempotent, and returns the unified DeploymentRun projection. Do
 not automatically retry an ambiguous response.
+
+For `widget_extension`, this action queues the same fixed SDK build/publication
+pipeline used by automatic repository events. If the deployment does not have
+that adapter installed, the canonical run becomes blocked; it is never routed
+to the runtime/Knative deployer.
 
 A runtime ResourceRelease receives a backend-derived public ProjectBranch
 context during runtime-credential exchange. The deployed SDK uses that

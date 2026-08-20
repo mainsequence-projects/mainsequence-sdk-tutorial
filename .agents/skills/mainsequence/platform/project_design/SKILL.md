@@ -97,7 +97,8 @@ Keep these distinctions:
   `TimeIndexMetaTable` data; its database identities are derived from its
   input and output MetaTables.
 - `Job` is a project-bound execution definition with a repository execution
-  path or app target, runtime resources, exactly one image identity, an exact
+  path or app target, runtime resources, exactly one ownership-typed image
+  identity through the exclusive public/Organization relation pair, an exact
   full commit for project code, optional future exact-event image promotion,
   and an optional schedule. `JobRun` is one execution and freezes that image,
   digest, and commit before launch. A branch-owned Job,
@@ -105,8 +106,27 @@ Keep these distinctions:
   digest-pinned project image whose verified source provenance matches the
   exact ProjectBranch and commit. The backend admits source only after proving
   the full commit is reachable from that branch's exact remote ref and then
-  supplies every image provider one normalized checksummed archive; provider
-  recipes do not clone or choose Git state.
+  stages one normalized checksummed compressed context in the output tenancy.
+  Every image-build run protects that immutable relational artifact; GCP and
+  Azure derive request locations from it, and retries never reclone Git,
+  reinterpret provider strings, or choose branch state. Project authors and
+  MCP callers never provide a bucket, object key, source URI, or signed token.
+- Image ownership is explicit: public bases, tools, and bundles are
+  `PublicCatalogImage`; Organization build outputs are
+  `ProjectJobImage` descendants of `OrganizationImage`. There is no generic
+  persisted `Image`, generic UID resolver, or cross-root discovery path.
+- Every image-dependent `DeploymentRun` binds its exact image roles through
+  protected `DeploymentRunImageDependency` rows. One complete
+  `ProjectImageBuildRun` owns immutable build identity, provider request and
+  operation state, a protected exact build-context artifact, reconciliation
+  deadlines, and failure. Preparation commits before provider submission;
+  database state is the durable queue and Celery is only a wake-up. Generic
+  JSON never owns image UIDs, build-context artifact identities, source URIs,
+  digests, provider handles, or readiness.
+- Concurrent target services requesting the same exact image build converge on
+  one canonical attempt and attach independent parent dependencies. Ambiguous
+  submission remains on that attempt and is never blindly retried. Execution
+  accepts only verified digest-pinned dependencies and never a `latest` tag.
 - When a runtime ResourceRelease is declared in `.mainsequence/workflows` with
   automatic deployment enabled, project design does not select or require an
   image. The workflow ignores any image UID and validation accepts the
@@ -118,9 +138,15 @@ Keep these distinctions:
   policy evaluation and use `source=repository_event` runs. Direct
   ResourceRelease creation remains a separate ready-image-backed
   `source=create`, `operation=deploy` contract.
+- A widget extension is a `resource_release` deployment specialization, not a
+  new Blueprint design domain. Handoff uses `release_kind: widget_extension`
+  with only `name` and optional `root_directory`; automatic deployment and the
+  fixed SDK workload build are backend-owned. Never design an `extension_id`,
+  image selector, build command, environment, active deployment, or a second
+  publication-attempt system.
 - Workflow API `2.0.0` can carry non-secret target-owned `env_vars` for Jobs,
   runtime ResourceReleases, and Project Coding Agents. Static sites use
-  `build_environment`. These literals configure only the declared target or
+  `build_environment`; widget extensions accept neither. These literals configure only the declared target or
   its backing Job: they do not create or resolve platform Secrets/Constants,
   select an Organization Environment, write branch-wide configuration, or
   enter project-image builds.
@@ -456,9 +482,16 @@ Do not rebuild producer logic in an API. Reference the DataNode or MetaTable
 that owns the data.
 
 When implementation produces a deployable FastAPI, Streamlit, agent-runtime,
-or static-site target, hand the accepted release intent to the
+static-site, or widget-extension target, hand the accepted release intent to the
 `resource-release` execution skill. Do not copy the live ResourceRelease
 serializer into the Blueprint.
+
+For a widget-extension deliverable, record only why the project needs the
+extension and the repository-relative source ownership needed for
+implementation handoff. Do not add a `widgets` top-level Blueprint domain or
+copy SDK manifest/instance contracts into project design. The installed
+Command Center SDK skill bundle owns the manifest and executable module; the
+`project-workflows` and `resource-release` skills own deployment.
 
 For a browser-called FastAPI, record the intended exact or wildcard browser
 origins as API deployment intent. The execution handoff uses the FastAPI

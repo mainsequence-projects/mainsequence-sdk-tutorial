@@ -558,7 +558,7 @@ wheels = [
 
 [[package]]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.27"
+version = "0.1.28"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },

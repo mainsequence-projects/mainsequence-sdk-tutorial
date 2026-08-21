@@ -1057,13 +1057,18 @@ helper beside the other branch-owned application surfaces in
 - key: tutorial-project-agent
   kind: project_coding_agent
   spec:
-    llm_provider: openai
-    llm_model: gpt-5.4
+    llm_provider: openai-codex
+    llm_model: gpt-5.3-codex-spark
     llm_thinking: medium
     automatic_deployment: true
     automatic_redeployment_policy:
       tag_regex: null
 ```
+
+`openai-codex` selects the platform-managed Codex sign-in credential for the user who owns the
+agent session. The runtime receives that credential through the platform's delegated credential
+exchange; you do not place an API key in this repository or in workflow environment variables.
+The model name is the matching Project Executor default supported by that credential.
 
 `kind: project_coding_agent` tells repository processing to build and deploy the agent surface for
 this ProjectBranch. Both `main` and `development` declare this resource in their own branch version

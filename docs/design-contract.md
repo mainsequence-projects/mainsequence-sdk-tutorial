@@ -593,7 +593,12 @@ portion required for the product and links advanced detail outside the required 
   run reaches a successful terminal state for the expected commit;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
-- representative learner questions are answered from the relevant retrieved checkpoint;
+- one fresh branch-owned AgentSession is the shared conversation context for the branch's
+  representative learner questions;
+- each question uses direct A2A session communication and returns a direct, non-empty answer from
+  the relevant retrieved checkpoint; caller-managed asynchronous task handles, task polling, and
+  task completion alone are not accepted as answer evidence, even if the runtime keeps internal
+  durable execution records;
 - the helper clearly distinguishes documented behavior from separately verified live state.
 
 ## Blockers and issue candidates

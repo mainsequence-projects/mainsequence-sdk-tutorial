@@ -16,6 +16,9 @@ from mainsequence_sdk_tutorial.market_refresh import (
 )
 
 BRANCH_UID = "1e7252f5-1d55-4a63-8be6-9cc5b42ffe7e"
+PROJECT_UID = "00000000-0000-4000-8000-000000000701"
+PROJECT_NAME = "mainsequence-sdk-tutorial"
+BRANCH_NAME = "development"
 JOB_UID = "a9a050cd-355a-4ca7-b386-d3d91f067c91"
 NOW = datetime.datetime(2026, 8, 18, 12, 0, tzinfo=datetime.UTC)
 
@@ -50,6 +53,10 @@ def _run(
         uid=uid,
         name=f"tutorial-run-{uid[-4:]}",
         unique_identifier=f"tutorial_run_{uid[-4:]}",
+        project_uid=PROJECT_UID,
+        project_name=PROJECT_NAME,
+        project_branch_uid=BRANCH_UID,
+        project_branch_name=BRANCH_NAME,
         job_uid=JOB_UID,
         job_name="MainSequence SDK Tutorial - Market Pipeline Update",
         status=status,

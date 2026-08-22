@@ -20,16 +20,19 @@ MainSequence Tutorial Helper backed by the same canonical documentation
 ```
 
 Checkpoint 10 shows the same Project in two safe working areas: production and development.
-Main Sequence selects the correct area from the Git branch; the learner never enters an
-environment identifier. After a tested code update, each FastAPI release can move to the new
-version automatically. The `main` Streamlit dashboard follows tested `main` updates as well, while
-still allowing the learner to point it at either branch-owned API and compare the two experiences.
+Main Sequence assigns each exact ProjectBranch to its compatible Organization-owned Environment;
+the learner never enters an Environment identifier. The API explains that ownership chain and
+shows how the same human can have separate Environment-scoped application preferences. After a
+tested code update, each FastAPI release can move to the new version automatically. The `main`
+Streamlit dashboard follows tested `main` updates as well, while still allowing the learner to
+point it at either branch-owned API and compare the two experiences.
 
 That release policy is versioned with the Project under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
 the exact ProjectBranch that was pushed: FastAPI and the `main` dashboard opt in to automatic
 redeployment, and the Tutorial Helper is declared as an automatically deployed Project Coding
-Agent. `development` declares no dashboard, so its workflow updates only its branch-owned API.
+Agent. `development` declares no dashboard, so its workflow maintains its own Job, API, and
+Tutorial Helper without creating a second dashboard.
 
 The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,

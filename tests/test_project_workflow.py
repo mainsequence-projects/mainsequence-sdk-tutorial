@@ -8,7 +8,7 @@ WORKFLOW_PATH = Path(".mainsequence/workflows/tutorial-releases.yaml")
 def test_release_workflow_keeps_all_releases_automatic() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 
-    assert document["api_version"] == "2.0.0"
+    assert document["api_version"] == "2.1.0"
     resources = document["resources"]
 
     pipeline_jobs = [resource for resource in resources if resource["kind"] == "job"]

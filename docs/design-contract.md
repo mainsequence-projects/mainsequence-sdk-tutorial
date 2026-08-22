@@ -5,12 +5,13 @@
 **Implemented in the canonical tutorial Project. Every maintenance run must re-verify the code,
 live platform flow, external data source, Command Center integration, and beginner experience.**
 
-The current implementation baseline was checked on 2026-08-17 against:
+The current implementation baseline was checked on 2026-08-23 against:
 
-- `mainsequence` SDK `6.0.29`;
-- `tdag-django` development commit `8a36c20c878d5cfb7f051bae48b9807ebf642176` for
-  ProjectBranch environment assignment, release automation, repository-event processing,
-  deployment-run evidence, and authenticated request-user forwarding;
+- `mainsequence` SDK `6.0.39` and its dual-source managed skill manifest
+  `21525a560f26f3daa3546dc4ba4383f848e1c52a67a2484e1ef0337b4eb5396d`;
+- the deployed platform ontology whose strict Organization Environment normalization supersedes
+  Organization-global operational-resource fallback and whose signed-push ProjectBranch creation
+  lifecycle is active;
 - `yfinance` `1.5.2` for the live educational source and recorded fixture;
 - Command Center SDK commit `14bddb3ed97bebecb4d25a832fa705f2b8e610ec` for the vendored wire
   contracts.
@@ -29,11 +30,12 @@ real ETF bars → published market-bar table → measured market metrics
               → trusted request user → application-owned preferences → personalized response
               → query-driven or explicit API refresh → existing branch Job → JobRun
               → versioned image, scheduled Job, JobRun, and branch-owned releases
+              → visible ProjectBranch and Organization Environment resolution
               → automatic FastAPI rotation across main and development
               → project-backed Tutorial Helper over the canonical documentation
 ```
 
-The tutorial has nine independent obligations:
+The tutorial has ten independent obligations:
 
 1. **Data truth:** source observations are real, attributable, and never random.
 2. **Analytical truth:** the transformation has an understandable real-world meaning and is
@@ -52,6 +54,9 @@ The tutorial has nine independent obligations:
    application owns only its own preference fields and can read or change only the caller's row.
 9. **Runtime refresh truth:** the API can recognize empty or stale market data, start the existing
    branch-owned Job, and expose its JobRun without moving producer logic into the request handler.
+10. **Environment truth:** the API can explain its backend-derived Project, ProjectBranch, and
+    Organization Environment, while the learner can observe that profiles and market data are
+    isolated by Environment without ever submitting an Environment selector.
 
 Passing one obligation never implies the others pass.
 
@@ -75,11 +80,12 @@ The Organization administrator creates the non-production environment before the
 The backend resolves the ProjectBranch assignment from the exact branch name; the learner never
 selects, patches, or copies an environment UID.
 
-At the backend baseline recorded above, signed-push provisioning of an unknown ProjectBranch is an
-accepted design but is not deployed: webhook synchronization still requires the ProjectBranch to
-exist. Until that cutover ships, the `development` ProjectBranch is an operator precondition. If
-the CLI reports that `development` is not registered, the tutorial stops and records a platform
-blocker instead of teaching a raw API or caller-selected environment workaround.
+Signed-push provisioning of an unknown ProjectBranch is deployed. The Organization administrator
+must first create an Environment whose immutable required repository branch is exact
+`development`. A later signed push can then create the missing sibling ProjectBranch and reconcile
+its repository workflow. If that Environment does not exist, the push is ignored with
+`organization_environment_not_configured`; it never falls back to production and never creates an
+Environment.
 
 The starting state is a verified local checkout of:
 
@@ -155,7 +161,7 @@ ProjectBranch or Organization Environment. The deployed Project Executor derives
 from its persisted ProjectBranch.
 
 The Project Coding Agent release is repository-managed. Each ProjectBranch's direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.0.0` and declares
+`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.1.0` and declares
 exactly one `kind: project_coding_agent`. The backend derives ownership from the branch whose
 repository event applies the file, so `main` and `development` deploy independent agents even
 though both agents use the same tutorial-helper source card and display name. The spec selects the
@@ -270,7 +276,7 @@ The provider exposes:
 | Operation ID | Route | Meaning |
 |---|---|---|
 | `health` | `GET /health` | Process liveness only; not a data-access claim |
-| `deploymentContext` | `GET /deployment-context` | Read-only branch presentation from complete backend-injected runtime context |
+| `deploymentContext` | `GET /deployment-context` | Read-only Project, ProjectBranch, and Organization Environment explanation from backend-injected runtime context |
 | `listMarketBars` | `GET /market/bars` | Published OHLCV rows |
 | `listMarketMetrics` | `GET /market/metrics` | Published derived measurements |
 | `latestMarketSnapshot` | `GET /market/latest` | Latest bar joined to latest measurements by symbol |
@@ -373,11 +379,20 @@ released service, the platform launcher authenticates every non-`OPTIONS` route.
 Uvicorn remains only a contract/data development check and is not evidence that deployed request
 identity works. This is an application-personalization lesson, not an authentication tutorial.
 
-`deploymentContext` is a tutorial diagnostic, not a Command Center query operation. It returns the
-repository branch, a presentation label, and whether complete backend-derived runtime context is
-installed. It never returns the Organization Environment UID, accepts no branch/environment
-selector, and grants no authority. The `development` label changes presentation only; governed
-data access still comes from the backend-authenticated ProjectBranch context.
+`deploymentContext` is a tutorial diagnostic, not a Command Center query operation. In a deployed
+runtime it returns the logical Project UID, exact ProjectBranch UID and repository branch, and the
+backend-derived Organization Environment UID, name, production role, exact required branch, and
+resolution status. The endpoint reads the current ProjectBranch through the SDK and verifies that
+the persisted record agrees with all four backend-injected runtime identities. Displaying these
+public UIDs teaches the ownership chain; it does not turn them into authorization or selection
+inputs. The route accepts no branch or Environment selector. A local process returns
+`local-unassigned`, and an unavailable or mismatched ProjectBranch detail lookup is visible rather
+than silently presented as resolved.
+
+The tutorial presents `/me/` and `/deployment-context` side by side because they answer different
+questions. `/me/` answers “Who is making this request?” while `/deployment-context` answers “Which
+operational partition is serving it?” Human identity never selects data scope. ProjectBranch and
+Environment identity never replace per-user authorization.
 
 Before a Command Center contract pin is changed, the maintenance run must:
 
@@ -408,7 +423,8 @@ contract without duplicating database access or analytics.
 The learner-facing promise must be explained before the implementation details:
 
 - this is one product with two safe working areas, not two unrelated Projects;
-- `main` is the production area and `development` is the preview area;
+- `main` participates in the production Environment and `development` participates in the preview
+  Environment;
 - Main Sequence chooses the area from the exact Git branch, so the learner never enters an
   Environment UID;
 - both areas may use the same table names while keeping their rows separate;
@@ -418,11 +434,13 @@ The learner-facing promise must be explained before the implementation details:
 - a DeploymentRun is the human-readable receipt proving what was deployed and whether it worked.
 
 Technical names may follow those explanations. `main` and `development` are ProjectBranches of the
-same Project. Each branch is assigned to its matching Organization Environment by the backend and
-owns its own images, Jobs, releases, and deployment history. Platform-managed MetaTables use the
-branch environment, so the same logical table identifiers may resolve to separate
-environment-scoped rows and data. Creating the branch does not copy tables, history, Jobs,
-releases, Secrets, Constants, or data from `main`.
+same Project. The backend assigns each branch to its exact compatible Organization Environment.
+The Environment is Organization-owned and may contain compatible same-named branches from other
+Projects; it is not owned by this tutorial branch. Jobs, images, releases, the Project Coding
+Agent, and deployment history remain branch-owned. MetaTables and other operational resources
+belong to exactly one Environment, so the same logical identifiers may resolve to separate rows
+and data. Creating a branch does not copy tables, history, Jobs, releases, Secrets, Constants, or
+data from `main`.
 
 The tutorial configures every declared application release for automatic deployment:
 
@@ -519,11 +537,11 @@ portion required for the product and links advanced detail outside the required 
 | 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
 | 4 | Source and transformation DataNode dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | APIDataNode rows plus temporary grant/add/remove evidence |
-| 6 | FastAPI, exact Command Center contracts, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; identity-derived profile read/update; schema validation |
+| 6 | FastAPI, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; identity-derived profile read/update; resolved context with no selector; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
 | 8 | Streamlit as an API consumer | Dashboard values agree with FastAPI and Command Center |
 | 9 | Revision, image, scheduled/on-demand JobRun, release policy | One commit across image, successful API-triggered run, resources, and releases; every declared release automatic |
-| 10 | Two ProjectBranches, derived environments, automatic API rotation, safe repeat | Main/development context proof, separate branch data/release ownership, repository-event DeploymentRun, visible experience change, and learner explanation |
+| 10 | Two ProjectBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same Project UID; different branch and Environment UIDs; separate profile and market rows; repository-event DeploymentRun; visible experience change; learner explanation |
 | 11 | Project-backed agent, source card, project skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
 
 ## Verification gates
@@ -554,6 +572,8 @@ portion required for the product and links advanced detail outside the required 
   infrastructure identifiers;
 - the personalization area resolves the platform request user, returns defaults without writing,
   persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
+- `/deployment-context` resolves the current ProjectBranch detail, agrees with the injected Project
+  and Environment identities, and exposes no selector;
 - Command Center direct-debug discovery and each operation execute in the real frontend;
 - Streamlit reads the API, not the database, and agrees on selected values.
 
@@ -572,8 +592,10 @@ portion required for the product and links advanced detail outside the required 
 - a later sync records successful DeploymentRuns with source `repository_event` and the expected
   exact commit for every release declared on that branch;
 - a development sync creates no dashboard DeploymentRun because that branch declares no dashboard;
-- the two API URLs display their own backend-derived branch experience without accepting an
-  environment selector.
+- the two API URLs display the same logical Project UID but distinct ProjectBranch and Organization
+  Environment identities without accepting an Environment selector;
+- the same authenticated human can save different application preferences in main and development,
+  and refreshing development market data does not modify production rows.
 
 ### Gate E — beginner evaluation
 
@@ -590,7 +612,7 @@ portion required for the product and links advanced detail outside the required 
 - checkpoint listing is contiguous from 0 through 11;
 - `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
-- the branch workflow passes live validation at API `2.0.0`, declares exactly one
+- the branch workflow passes live validation at API `2.1.0`, declares exactly one
   `project_coding_agent`, and enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;

@@ -374,9 +374,35 @@ exercise the real JobRun flow. The released route receives the signed-in human f
 you never submit a user UID, Job UID, branch UID, Environment UID, or credential.
 
 `/deployment-context` is different: it is a read-only teaching diagnostic. Locally it says
-`local-unassigned`. In a released runtime the backend injects a complete ProjectBranch context, so
-the route can display `main` as `PRODUCTION` or `development` as `DEVELOPMENT PREVIEW`. The route
-accepts no input, returns no Organization Environment UID, and does not select an environment.
+`local-unassigned`. In a released runtime the backend injects the logical Project, exact
+ProjectBranch, exact Git branch, and Organization Environment identities. The route reads that
+ProjectBranch through the SDK, confirms the persisted record agrees with the injected identities,
+and explains the result:
+
+```json
+{
+  "context_source": "backend-derived",
+  "repository_branch": "development",
+  "project": {"uid": "<LOGICAL_PROJECT_UID>"},
+  "project_branch": {
+    "uid": "<DEVELOPMENT_PROJECT_BRANCH_UID>",
+    "repository_branch": "development"
+  },
+  "organization_environment": {
+    "uid": "<DEVELOPMENT_ENVIRONMENT_UID>",
+    "name": "development",
+    "required_repository_branch": "development",
+    "is_production": false,
+    "assignment": "backend-derived",
+    "resolution_status": "resolved"
+  },
+  "experience": {"label": "DEVELOPMENT PREVIEW"}
+}
+```
+
+These are public diagnostic identities, not credentials. The route accepts no input and cannot
+select another branch or Environment. If the ProjectBranch detail cannot be read or does not agree,
+the response says `unavailable` or `mismatch` instead of pretending resolution succeeded.
 
 The local browser-facing contract declares no secret fields. The API process uses the Project SDK
 session from `.env`; those credentials are never sent to the browser.
@@ -399,8 +425,8 @@ There is no numeric `request.state.user_id`. The UID describes the human making 
 the release owner, ProjectBranch, runtime credential, or Organization Environment.
 
 The personalized area uses that UID to join trusted platform identity to a small application-owned
-profile. First read it through `GET /me/`. A new user receives documented defaults without a row
-being created:
+profile in the API's exact Organization Environment. First read it through `GET /me/`. A new user
+receives documented defaults without a row being created:
 
 ```json
 {
@@ -431,10 +457,12 @@ Then replace the application preferences through `PUT /me/profile` with this JSO
 }
 ```
 
-The body intentionally contains no `user_uid`. The route takes the UID from the authenticated
-request, so one user cannot choose another user's profile by changing JSON. It inserts the row the
-first time and updates the same row later. A following `GET /me/` shows `status: "saved"`, suggests
-`/market/latest?symbol=QQQ`, focuses on `return_20d`, and uses the requested explanation level.
+The body intentionally contains no `user_uid`, ProjectBranch UID, or Environment UID. The route
+takes the human UID from the authenticated request, while the runtime ProjectBranch determines the
+Environment where the MetaTable resolves. One user cannot choose another user's profile or another
+Environment by changing JSON. It inserts the row the first time and updates the same row later. A
+following `GET /me/` shows `status: "saved"`, suggests `/market/latest?symbol=QQQ`, focuses on
+`return_20d`, and uses the requested explanation level.
 
 The three allowed symbols match the real instruments already used by the tutorial. The allowed
 metrics match measurements this product actually publishes. This is a small but real example of
@@ -454,8 +482,10 @@ its own authentication middleware.
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
 `latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1` with refresh metadata,
 the generated OpenAPI exposes explicit refresh and status operations, the local deployment
-diagnostic makes no false claim about a deployed environment, and the personalized area derives
-the UID from request context, saves valid preferences, and rejects a caller-supplied UID.
+diagnostic makes no false claim about a deployed Environment, the released diagnostic resolves and
+cross-checks the exact ProjectBranch and Organization Environment, and the personalized area
+derives the UID from request context, saves valid preferences, and rejects caller-supplied identity
+or Environment selection.
 
 ## Checkpoint 7 — use the API in Command Center
 
@@ -580,6 +610,9 @@ therefore declares one recurring Job beside the releases:
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
     execution_path: scripts/market_pipeline_launcher.py
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
     task_schedule:
       schedule:
         type: crontab
@@ -647,6 +680,7 @@ The `main` branch version contains two release declarations. Read their small au
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -655,6 +689,7 @@ The `main` branch version contains two release declarations. Read their small au
   kind: resource_release
   spec:
     release_kind: streamlit_dashboard
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -728,17 +763,18 @@ points to the expected commit.
 
 ## Checkpoint 10 — see the same Project in development and production
 
-The goal is to compare two safe working areas of the same Project.
+The goal is to see one Project participate safely in two Organization-wide operational partitions.
 
-Think of the Project as one house with two rooms. The rooms share the Project's purpose and source
-repository, but each can have its own data, Jobs, releases, and deployment history.
+Think of the Project as one product with two branch-specific installations. The logical Project and
+source repository are shared. Each ProjectBranch belongs to exactly one Organization Environment,
+and every operational resource it reaches stays inside that partition.
 
 | Term | What it means here |
 |---|---|
 | Project | The complete market-data product |
 | Git branch | A named line of code changes, such as `main` or `development` |
 | ProjectBranch | Main Sequence's record for that exact Git branch and its runtime resources |
-| Organization Environment | The separate data and configuration area assigned to the branch |
+| Organization Environment | The Organization-owned partition for data, configuration, applications, and agents |
 
 The platform connects the rooms by exact branch name:
 
@@ -748,17 +784,18 @@ development branch → development Organization Environment
 ```
 
 This assignment is automatic from the branch. You never type, copy, or send an Environment UID.
-Application code also never chooses an environment.
+Application code also never chooses an Environment. The Environment is not owned by this Project:
+compatible `main` branches from other Projects can participate in production, and compatible
+`development` branches can participate in development.
 
 ### Before you switch branches
 
-An Organization administrator must prepare the development environment once and associate it with
-the exact branch name `development`. The Project must also show a registered `development`
-ProjectBranch.
-
-If `development` is not ready, ask the platform administrator to finish that setup. Stop here
-instead of pasting internal IDs or using production as a substitute. Nothing is wrong with your
-market-data code; the second working area simply does not exist yet.
+An Organization administrator must prepare the development Environment once with immutable
+required branch `development`. After that, a signed push of the repository's `development` branch
+creates the missing sibling ProjectBranch idempotently and reconciles its workflow. Git never
+creates the Environment. If it is missing, the push is ignored with
+`organization_environment_not_configured`; stop instead of pasting internal IDs or using
+production as a substitute.
 
 Switch to the prepared branch and verify that this same checkout resolves a different
 ProjectBranch:
@@ -794,8 +831,8 @@ uv run --env-file .env python scripts/market_pipeline_launcher.py
 uv run --env-file .env python scripts/inspect_market_data.py
 ```
 
-The table names stay the same because the product still means the same thing. The surrounding
-environment is different, so the rows are separate.
+The table names stay the same because the product still means the same thing. Each MetaTable belongs
+to one exact Environment, so the catalog records and rows are separate.
 
 For example, development can publish today's SPY row while production still contains yesterday's
 row. Updating development does not alter production. This is useful because a learner can test the
@@ -804,10 +841,10 @@ full pipeline without treating production data as a scratchpad.
 Creating a branch does not copy tables, history, Secrets, Constants, Jobs, releases, or data. Each
 working area starts with only the resources explicitly created there.
 
-### Declare only the development API release
+### Declare the development runtime targets
 
-Publish the tested development files, package them into an image, and list the API resource found
-in that saved version:
+Publish the tested development files and let the repository workflow build the exact image needed
+by each automatic target:
 
 ```bash
 mainsequence project sync --path . \
@@ -817,14 +854,14 @@ mainsequence project sync --path . \
 mainsequence project sync --path . \
   --message "Prepare the development tutorial API"
 
-mainsequence project images create --path .
 mainsequence project project_resource list --path .
 ```
 
-Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it is shorter
-because development deliberately owns no dashboard release.
+Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it declares
+the scheduled market Job, FastAPI release, and Tutorial Helper agent. It deliberately declares no
+dashboard release.
 
-The `development` version of the workflow contains only this release intent:
+The FastAPI part of the `development` workflow contains this release intent:
 
 ```yaml
 - key: tutorial-fastapi-release
@@ -834,6 +871,7 @@ The `development` version of the workflow contains only this release intent:
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
 ```
@@ -866,19 +904,42 @@ The first response should contain the important parts below:
 {
   "context_source": "backend-derived",
   "repository_branch": "development",
-  "experience": {
-    "label": "DEVELOPMENT PREVIEW"
-  }
+  "project": {"uid": "<SAME_LOGICAL_PROJECT_UID>"},
+  "project_branch": {
+    "uid": "<DEVELOPMENT_PROJECT_BRANCH_UID>",
+    "repository_branch": "development"
+  },
+  "organization_environment": {
+    "uid": "<DEVELOPMENT_ENVIRONMENT_UID>",
+    "required_repository_branch": "development",
+    "is_production": false,
+    "resolution_status": "resolved"
+  },
+  "experience": {"label": "DEVELOPMENT PREVIEW"}
 }
 ```
 
-This means the running API learned its branch from Main Sequence. The second request reads the
-development data. Neither request selects or names an Organization Environment.
+This means the running API learned its Project and branch from Main Sequence, resolved the exact
+Environment through the persisted ProjectBranch, and verified the identities agree. The second
+request reads development data. Neither request selects an Organization Environment.
 
-The same signed-in user may save a different tutorial preference in development without changing
-the main preference row. The public user UID is stable, while each ProjectBranch's backend-assigned
-environment keeps the application-profile MetaTable separate. This is useful for testing a
-personalized experience before promoting code to main.
+### Prove user state is Environment-scoped
+
+Use the same signed-in user in both released APIs:
+
+1. On `main`, save `SPY` with `realized_volatility_20d` through `PUT /me/profile`.
+2. On `development`, save `QQQ` with `daily_return`.
+3. Read `GET /me/` from both APIs again.
+
+The public user UID is the same because the human is the same. The saved preferences differ because
+the `mainsequence_sdk_tutorial__user_profile` MetaTable resolves independently in each exact
+Environment. Neither profile row stores an Environment UID; catalog scope already provides the
+partition.
+
+Next call `POST /market/refresh` only on development and wait for its JobRun to succeed. Compare
+`/market/refresh/status` and `/market/latest` on both APIs. Development may show a newer observation
+without changing production. The DataNode formulas remain identical in both branches—changing what
+`realized_volatility_20d` means by branch would make the API contract dishonest.
 
 ### Prove that automatic deployment really happened
 
@@ -947,7 +1008,8 @@ You should now be able to explain the whole product without code:
 4. FastAPI reads the two published tables and returns exact pinned Command Center contracts.
 5. The same API uses trusted request identity to load or change application-owned preferences.
 6. Command Center and one automatically deployed Streamlit dashboard consume that same API.
-7. Each Git branch resolves to its own backend-assigned environment and branch-owned resources.
+7. Each ProjectBranch participates in one backend-assigned Organization Environment; operational
+   resources resolve only inside that exact partition while Jobs and releases remain branch-owned.
 8. Repository events rotate every release declared automatic on that exact branch and record
    exact-commit DeploymentRuns.
 
@@ -967,10 +1029,12 @@ When this tutorial is maintained, the agent must refresh evidence at five indepe
 - **beginner truth:** a new learner can understand why each object exists, what changed, and how the
   result connects to the next checkpoint.
 
-Checkpoint proof: you can compare main and development in one dashboard, trace each response to its
-ProjectBranch, explain why the environment was derived rather than selected, identify which release
-followed Git automatically, and state why passing tests alone does not prove that the live source,
-platform, deployment, or beginner experience is current.
+Checkpoint proof: you can compare main and development, show the same logical Project UID with
+different ProjectBranch and Environment UIDs, preserve different preferences for the same human,
+refresh development without changing production data, explain why the Environment was derived
+rather than selected, identify which release followed Git automatically, and state why passing
+tests alone does not prove that the live source, platform, deployment, or beginner experience is
+current.
 
 ## Checkpoint 11 — turn the Project into your helper
 
@@ -1051,23 +1115,30 @@ helper beside the other branch-owned application surfaces in
 - key: tutorial-project-agent
   kind: project_coding_agent
   spec:
-    llm_provider: openai
-    llm_model: gpt-5.4
+    llm_provider: openai-codex
+    llm_model: gpt-5.3-codex-spark
     llm_thinking: medium
     automatic_deployment: true
     automatic_redeployment_policy:
       tag_regex: null
 ```
 
+`openai-codex` selects the platform-managed Codex sign-in credential for the user who owns the
+agent session. The runtime receives that credential through the platform's delegated credential
+exchange; you do not place an API key in this repository or in workflow environment variables.
+The model name is the matching Project Executor default supported by that credential.
+
 `kind: project_coding_agent` tells repository processing to build and deploy the agent surface for
-this ProjectBranch. `automatic_deployment: true` keeps that durable agent eligible to follow later
-repository versions. Here `tag_regex: null` intentionally accepts every synchronized commit, so a
-change to the tutorial, its tool, or its agent instructions can update the helper without a
-separate deploy action.
+this ProjectBranch. Both `main` and `development` declare this resource in their own branch version
+of the workflow. The backend therefore creates and maintains two independent branch-owned helpers,
+even though they share the same source card and display name. `automatic_deployment: true` keeps
+each durable agent eligible to follow later repository versions. Here `tag_regex: null`
+intentionally accepts every synchronized commit, so a change to the tutorial, its tool, or its
+agent instructions can update the helper without a separate deploy action.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
 example or invent its fields. Retrieve the current template for the exact ProjectBranch and use
-the backend's read-only validator before committing. This Project uses workflow API `1.2.0` for
+the backend's read-only validator before committing. This Project uses workflow API `2.1.0` for
 the Project Coding Agent and the FastAPI browser-origin policy.
 
 Run the offline gates and sync the repository using the same exact-revision discipline from

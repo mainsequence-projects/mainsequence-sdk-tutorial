@@ -1,6 +1,6 @@
 ---
 name: resource-release
-description: Create, configure, deploy, inspect, and delete Main Sequence ResourceReleases through the canonical MCP operations. Use for runtime or static release discovery, source and image selection, automatic redeployment configuration, explicit deployment, DeploymentRun observation, and explicit release cleanup.
+description: Create, configure, deploy, inspect, and delete Main Sequence ResourceReleases through the canonical MCP operations, including FastAPI browser-origin preflight and the platform static-site wildcard default. Use for runtime, static-site, or fixed-profile widget-extension release discovery, creation, deployment, DeploymentRun observation, and explicit cleanup.
 ---
 
 # Main Sequence Resource Release
@@ -10,7 +10,8 @@ projects the canonical DRF operations; it does not implement another release,
 deployment, permission, or retry system.
 
 Read `mainsequence://platform/ontology` before operating on ProjectBranch,
-ResourceRelease, Image, or DeploymentRun identities. Read the separate
+ResourceRelease, ProjectJobImage, PublicCatalogImage, or DeploymentRun
+identities. Read the separate
 `mainsequence://platform/skills/static-site` skill when the target release kind
 is `static_site`.
 
@@ -25,12 +26,30 @@ Pod Manager owns release persistence, validation, authorization, image and
 source resolution, automatic promotion, deployment orchestration, and run
 state. MCP owns only protocol adaptation and this operation guidance.
 
+For image-backed deployment, the parent `DeploymentRun` owns role-specific
+`DeploymentRunImageDependency` relations and `ProjectImageBuildRun` owns the
+complete provider attempt. Provider request/operation state and image
+UID/URI/digest/readiness are never owned by generic run JSON or duplicated on
+`ProjectJobImage`. Preparation commits before provider submission; database
+due-action state recovers lost Celery wake-ups. An ambiguous submission is
+reconciled on the same attempt and must not be retried through another create
+call. Runtime admission requires the verified dependency's digest-pinned
+output and never selects `latest`.
+
+The persisted image model is ownership-typed. Public catalog inputs use
+`PublicCatalogImage`; deployable project outputs use the Organization-owned
+`ProjectJobImage` descendant. There is no generic persisted `Image`, union
+lookup, or ownership inference. The release operation accepts only the
+canonical project-image UID where documented; backend catalog selection never
+asks the caller for a public-image UID.
+
 The public release kinds are:
 
 - `streamlit_dashboard`;
 - `agent`, meaning a runtime ResourceRelease and not a Project Coding Agent;
 - `fastapi`; and
-- `static_site`.
+- `static_site`; and
+- `widget_extension`.
 
 Every ResourceRelease belongs to one exact ProjectBranch. Use the public
 ProjectBranch UID for branch-scoped discovery and never substitute a logical
@@ -51,8 +70,8 @@ search. The response is the canonical paginated collection with `count`,
 
 Use `resource_release.get` with `resource_release_uid` before configuration or
 deployment. Detail is discriminated by `release_kind`; do not assume runtime
-fields exist on a static site or static configuration exists on a runtime
-release.
+fields exist on a static site or widget extension, or that static configuration
+exists on a runtime release.
 
 Collection `actions` describe authenticated DRF collection actions for user
 interfaces. They do not create unregistered MCP tools. Never invoke an action's
@@ -83,7 +102,8 @@ missing or unverified, infer provenance from its tag, or treat a matching
 commit alone as sufficient when the image belongs to another ProjectBranch.
 
 Do not use numeric resource or image identifiers. Do not retry an ambiguous
-image creation or release creation automatically.
+image creation or release creation automatically; inspect the returned image
+and canonical DeploymentRun until that same durable attempt is terminal.
 
 ## Prepare Static-Site Inputs
 
@@ -92,6 +112,19 @@ For `static_site`, read the separate static-site skill and call
 creation or static configuration changes. That live DRF response owns supported
 fields, defaults, choices, conditions, and constraints. The installed Command
 Center SDK skills own frontend implementation.
+
+## Prepare Widget-Extension Inputs
+
+For `widget_extension`, supply only `project_branch_uid`, `name`, and optional
+repository-relative `root_directory`. Do not supply `extension_id`, a
+ProjectResource or image UID, build/runtime settings, environment, secrets,
+publication version, or an automatic-deployment policy. Automatic deployment
+is forced on.
+
+The release UID identifies the backend release. Manifest `id` and SemVer are
+validated immutable build outputs, not release fields. Every build attempt uses
+the existing `ResourceReleaseRun`; successful publications are historical
+versions, not deployment attempts or a second deployment model.
 
 ## Configure Automatic Redeployment
 
@@ -124,9 +157,11 @@ change it.
 
 Call `resource_release.create` once with the exact discriminated request:
 
-- runtime kinds use `resource_uid` and `related_image_uid`; or
+- runtime kinds use `resource_uid` and `related_image_uid`;
 - `static_site` uses `project_branch_uid`, `name`, and only currently
-  advertised static configuration.
+  advertised static configuration; or
+- `widget_extension` uses `project_branch_uid`, `name`, and optional
+  `root_directory`.
 
 Creation uses the canonical authorization, credit, validation, persistence,
 and asynchronous initial-deployment behavior. A successful create response
@@ -139,10 +174,11 @@ determine the image requirement:
 
 | Operation path and target | Effective automatic deployment | Image requirement |
 | --- | --- | --- |
-| Direct `resource_release.create` for a runtime release | Either | `related_image_uid` is required for the initial deployment. This includes a direct request with `automatic_deployment: true`. |
-| Workflow declaration for a runtime release | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it before UUID parsing or image lookup. |
+| Direct `resource_release.create` for a runtime release | Either | `related_image_uid` is required for the initial deployment and must identify a ready verified image. Initial deployment uses `source=create`, `operation=deploy`. This includes a direct request with `automatic_deployment: true`. |
+| Workflow declaration for a runtime release | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it before UUID parsing or image lookup. Initial application owns one `source=create`, `operation=build_and_deploy` run and may wait for image verification. |
 | Workflow declaration for a runtime release | Disabled | `related_image_uid` is required and selects the explicit verified project image. |
 | Static-site release | Either | No caller-supplied runtime image UID is needed. The backend owns the static-site build. |
+| Widget-extension release | Forced enabled | No caller-supplied runtime image or ProjectResource UID is accepted. The fixed SDK workload adapter owns the build output. |
 
 Runtime releases are `fastapi`, `streamlit_dashboard`, and runtime `agent`
 ResourceReleases. For the workflow path, effective automatic deployment is
@@ -150,33 +186,46 @@ enabled by either `automatic_deployment: true` or
 `automatic_redeployment.enabled: true`. Policy eligibility is decided before
 the backend builds or reuses the exact-commit image.
 
-Workflow API `1.2.0` also accepts target-owned non-secret `env_vars` for these
+Workflow API `2.0.0` also accepts target-owned non-secret `env_vars` for these
 runtime releases. The backend persists the normalized mapping on the release's
 generated Job before deployment. Omission preserves, an empty list clears, and
 a present list replaces the mapping. This workflow-only adapter does not add a
 direct `resource_release.create` or `resource_release.update` field.
 
 Static sites reject `env_vars` and continue to use `build_environment`.
+Widget extensions reject both `env_vars` and `build_environment`.
 Workflow environment values never create, resolve, or mutate platform Secrets,
 Constants, ProjectSecrets, or Organization Environments, and never enter the
 project-image build. Deployment context contains only names, count, and a keyed
 HMAC digest; it never exposes values. Read the `project-workflows` skill and
-use the backend-provided API `1.2.0` template for the exact YAML shape.
+use the backend-provided API `2.0.0` template for the exact YAML shape.
 
 ## Configure FastAPI Browser Origins
 
-For one FastAPI release that should accept browser requests from every deployed
-static site in the development site domain, pass the canonical release field
-on create, partial update, or an API `1.2.0` project-workflow declaration:
+When FastAPI creation omits `cors_allowed_origins`, the backend persists the
+active platform static-site wildcard already selected by its deployment
+environment. Development resolves to:
 
 ```yaml
 cors_allowed_origins:
   - "https://*.site-dev.main-sequence.app"
 ```
 
+Production resolves to `https://*.site.main-sequence.app`. This platform
+deployment environment is not an Organization Environment, and callers must
+not derive the value from a ProjectBranch or
+`OrganizationProjectEnvironment`. Retrieve the backend workflow template when
+authoring a workflow; do not copy the development value into production.
+
+Pass the canonical field on create, partial update, or an API `2.0.0`
+project-workflow declaration only when an explicit override is intended.
+Creation omission uses the platform default. Update or workflow-reconciliation
+omission preserves the stored policy. An explicitly submitted `[]` denies all
+browser origins, while a non-empty list replaces the policy.
+
 The list accepts at most 32 exact HTTP(S) origins or a wildcard only as the
 complete leftmost hostname label. The backend normalizes and deduplicates the
-list, persists it on that FastAPI release, and supplies the platform-owned,
+effective list, persists it on that FastAPI release, and supplies the platform-owned,
 comma-separated `FASTAPI_CORS_ALLOW_ORIGINS` setting on the next deployment.
 Do not put that reserved setting in workflow `env_vars`.
 
@@ -213,6 +262,19 @@ release runtime and preserves its CORS headers. Normal requests remain
 Bearer-authenticated, and the gateway preserves the runtime's CORS response.
 
 ## Compose A Static Site With One FastAPI Release
+
+Before implementing the composition, call `resource_release.get` for the exact
+target FastAPI release and inspect its returned `cors_allowed_origins`. Compare
+that policy with the source release's backend-returned `public_url`; do not
+construct either hostname. An empty or non-matching target policy makes the
+delegated exchange return `403` with `code=origin_not_allowed`.
+
+If the accepted policy must change, call `resource_release.update`, retrieve
+the target again to verify the persisted value, and then call
+`resource_release.deploy_current_version`. The update changes Django's current
+delegation admission but does not update an already-running FastAPI launcher.
+Observe the DeploymentRun to terminal success before testing browser preflight
+or application requests.
 
 The existing authenticated ResourceRelease action supports a narrow delegated
 FastAPI exchange without adding another credential endpoint:
@@ -292,11 +354,16 @@ belong to that release kind.
 Runtime releases accept only:
 
 - `automatic_deployment`; and
-- `automatic_redeployment_policy`.
+- `automatic_redeployment_policy`; and
+- for FastAPI only, `cors_allowed_origins`.
 
 Static sites additionally accept the canonical static configuration fields
 advertised by `resource_release.static_site_capabilities`, including the
 complete write-only `build_environment` map.
+
+Widget-extension configuration is immutable through ordinary update. Rename,
+root-directory mutation, automatic-deployment switches, and manifest identity
+updates are rejected.
 
 An update replaces the submitted configuration values and returns the canonical
 release detail. It does not deploy the release. Re-read the release after an
@@ -318,12 +385,24 @@ The operation requires canonical edit access, may perform build or provider
 work, is non-idempotent, and returns the unified DeploymentRun projection. Do
 not automatically retry an ambiguous response.
 
+For `widget_extension`, this action queues the same fixed SDK build/publication
+pipeline used by automatic repository events. If the deployment does not have
+that adapter installed, the canonical run becomes blocked; it is never routed
+to the runtime/Knative deployer.
+
 A runtime ResourceRelease receives a backend-derived public ProjectBranch
 context during runtime-credential exchange. The deployed SDK uses that
 authenticated context for branch-owned operations without requiring a Git
 checkout. The container cannot select another ProjectBranch or Organization
 Environment through branch text, environment values, request data, or image
 metadata.
+
+The exchanged credential also authenticates its persisted responsible User.
+Runtime token scope neither grants nor removes API actions: canonical DRF,
+product-role, service-identity, object, and operation policy applies exactly as
+it would for another token belonging to that User. ProjectBranch and
+Organization Environment context still narrow resource discovery and routing;
+they are not a second action principal.
 
 ## Observe Deployment State
 
@@ -375,8 +454,11 @@ target-specific cleanup, and errors.
 
 Call `project_image.delete` with only `project_image_uid` when an exact image is
 no longer required. It dispatches the canonical ProjectImage destroy action,
-including existing dependency protection and registry-artifact cleanup, and
-returns `{}` after the canonical HTTP 204 success.
+including live-resource protection, typed detachment of terminal build,
+deployment, and JobRun history, and registry-artifact cleanup. Active runs or
+live Jobs return the canonical structured conflict; terminal records retain
+their immutable typed image snapshots without retaining the image row. Success
+returns `{}` after the canonical HTTP 204 response.
 
 Delete dependent ResourceReleases before deleting an image they use. Neither
 delete tool is a bulk operation or a generic API proxy. Do not automatically
@@ -392,6 +474,8 @@ Stop and ask for direction when:
   commit;
 - a static field is not advertised by the live capability response;
 - a requested update field is not valid for the target release kind;
+- a delegated static-site origin is not admitted by the target FastAPI policy
+  and the intended exact or wildcard override is not known;
 - a build environment value would expose secret material;
 - a create, update, or deployment response is ambiguous; or
 - the requested bulk action, log read, arbitrary-commit deployment, or other

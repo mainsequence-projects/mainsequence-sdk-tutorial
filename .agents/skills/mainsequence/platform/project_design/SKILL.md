@@ -55,9 +55,27 @@ Keep these distinctions:
 - `GitRepository` is the provider/source-control record. Repository detail
   exposes its owning logical Project UID and never selects an entry, main,
   oldest, or current ProjectBranch.
-- `ProjectBranch` is one durable branch-specific configuration and execution
-  context under a Project. Another provider branch gets a different
-  ProjectBranch UID while retaining the same logical Project UID.
+- `OrganizationProjectEnvironment` is the canonical operational partition of
+  the platform. For Project-owned code and resources, the exact Git branch is
+  the repository-side partition marker and `ProjectBranch` is the durable
+  platform context that binds one logical Project to exactly one Environment.
+  Another provider branch gets a different ProjectBranch UID while retaining
+  the same logical Project UID, allowing one Project to participate in several
+  Environment partitions without duplicating the Project.
+- Never model a branch-owned object against `Project` alone and then infer an
+  active, default, main, or current branch. Resolve the exact persisted
+  `ProjectBranch`; all of its Jobs, images, releases, runtimes, Project Coding
+  Agents, and repository-derived resources stay in that branch's Environment.
+  A commit SHA shared by several branches does not merge their partitions.
+- A Project Coding `Agent` derives its ProjectBranch and Organization
+  Environment from the typed Project Executor policy. Agent list/search always
+  selects one Organization Environment and returns only Project Coding Agents
+  in that boundary. Human and local callers resolve the visible environments
+  with `organization_environment.list` and ask the user to select one before
+  discovery; deployed Project Executors use the backend-injected environment
+  and never ask. Same-environment delegation additionally requires persisted
+  parent-session provenance; environment membership is not blanket session or
+  task authorization.
 - `project.create` establishes the logical Project and its initial `main`
   ProjectBranch and never accepts a branch name. After bootstrap, a signed
   provider push links an existing branch automatically only when the
@@ -67,9 +85,9 @@ Keep these distinctions:
   backend assigns each branch to the same-Organization environment whose
   immutable required branch exactly matches; the caller never supplies an
   environment UID.
-- `OrganizationProjectEnvironment` is the Organization-owned execution, data,
-  and configuration boundary shared by exact compatible ProjectBranches. Its
-  DataSource is routing configuration, not environment identity.
+- `OrganizationProjectEnvironment` is shared by exact compatible
+  ProjectBranches from one or several Projects. Its DataSource is routing
+  configuration, not environment identity.
 - `DataSource` is the sole canonical physical database identity. New
   MetaTable work routes through the ProjectBranch's backend-derived
   Organization Environment; there is no generic Project-to-DataSource
@@ -88,32 +106,79 @@ Keep these distinctions:
   `TimeIndexMetaTable` data; its database identities are derived from its
   input and output MetaTables.
 - `Job` is a project-bound execution definition with a repository execution
-  path or app target, runtime resources, optional image/commit pinning, and an
-  optional schedule. `JobRun` is one execution. A branch-owned Job,
+  path or app target, runtime resources, exactly one ownership-typed image
+  identity through the exclusive public/Organization relation pair, an exact
+  full commit for project code, optional future exact-event image promotion,
+  and an optional schedule. `JobRun` is one execution and freezes that image,
+  digest, and commit before launch. A branch-owned Job,
   Project Executor, or runtime ResourceRelease may execute only a
   digest-pinned project image whose verified source provenance matches the
   exact ProjectBranch and commit. The backend admits source only after proving
   the full commit is reachable from that branch's exact remote ref and then
-  supplies every image provider one normalized checksummed archive; provider
-  recipes do not clone or choose Git state.
+  stages one normalized checksummed compressed context in the output tenancy.
+  Every image-build run protects that immutable relational artifact; GCP and
+  Azure derive request locations from it, and retries never reclone Git,
+  reinterpret provider strings, or choose branch state. Project authors and
+  MCP callers never provide a bucket, object key, source URI, or signed token.
+- Image ownership is explicit: public bases, tools, and bundles are
+  `PublicCatalogImage`; Organization build outputs are
+  `ProjectJobImage` descendants of `OrganizationImage`. There is no generic
+  persisted `Image`, generic UID resolver, or cross-root discovery path.
+- Every image-dependent `DeploymentRun` binds its exact image roles through
+  typed `DeploymentRunImageDependency` rows. Active runs retain the live
+  relation; terminal history may retain a typed tombstone after canonical
+  image deletion. One complete
+  `ProjectImageBuildRun` owns immutable build identity, provider request and
+  operation state, a protected exact build-context artifact, reconciliation
+  deadlines, and failure. Preparation commits before provider submission;
+  database state is the durable queue and Celery is only a wake-up. Generic
+  JSON never owns image UIDs, build-context artifact identities, source URIs,
+  digests, provider handles, or readiness.
+- Concurrent target services requesting the same exact image build converge on
+  one canonical attempt and attach independent parent dependencies. Ambiguous
+  submission remains on that attempt and is never blindly retried. Execution
+  accepts only verified digest-pinned dependencies and never a `latest` tag.
 - When a runtime ResourceRelease is declared in `.mainsequence/workflows` with
   automatic deployment enabled, project design does not select or require an
-  image. The workflow ignores any image UID, the target may remain pending
-  without an attached image, and the backend evaluates the target policy before
-  building or reusing the eligible exact-commit image. Direct ResourceRelease
-  creation remains a separate image-backed contract.
-- Workflow API `1.2.0` can carry non-secret target-owned `env_vars` for Jobs,
+  image. The workflow ignores any image UID and validation accepts the
+  declaration without one. On first application the backend resolves the exact
+  repository-event image identity before materializing the backing Job; the
+  target remains non-runnable until that image is verified and digest-pinned.
+  Initial application owns one `source=create`, `operation=build_and_deploy`
+  run and waits for that image when necessary. Later repository events own
+  policy evaluation and use `source=repository_event` runs. Direct
+  ResourceRelease creation remains a separate ready-image-backed
+  `source=create`, `operation=deploy` contract.
+- A widget extension is a `resource_release` deployment specialization, not a
+  new Blueprint design domain. Handoff uses `release_kind: widget_extension`
+  with only `name` and optional `root_directory`; automatic deployment and the
+  fixed SDK workload build are backend-owned. Never design an `extension_id`,
+  image selector, build command, environment, active deployment, or a second
+  publication-attempt system.
+- Workflow API `2.0.0` can carry non-secret target-owned `env_vars` for Jobs,
   runtime ResourceReleases, and Project Coding Agents. Static sites use
-  `build_environment`. These literals configure only the declared target or
+  `build_environment`; widget extensions accept neither. These literals configure only the declared target or
   its backing Job: they do not create or resolve platform Secrets/Constants,
   select an Organization Environment, write branch-wide configuration, or
   enter project-image builds.
 - A deployed branch-owned runtime receives a backend-derived public context
   containing logical Project UID, exact ProjectBranch UID, descriptive branch
   name, and Organization Environment UID. That authenticated target chain is
-  the runtime authority. Git is used only by a genuine local checkout to
-  discover a persisted ProjectBranch; a deployed image never requires `.git`
-  and cannot select another branch or environment.
+  the resource-composition and routing authority, not the action principal.
+  Every runtime credential authenticates one persisted responsible User, and
+  normal DRF, role, service-identity, object, and operation authorization
+  applies to that User without a token-scope action allowlist. Git is used only
+  by a genuine local checkout to discover a persisted ProjectBranch; a
+  deployed image never requires `.git` and cannot select another branch or
+  environment.
+- For Agent execution, distinguish the runtime responsible User from the
+  AgentSession owner. The runtime responsible User authorizes and audits the
+  service action; `AgentSession.created_by_user` owns the invocation and its
+  model-provider credentials. An A2A child and handle inherit that User from
+  the exact immediate parent session, whose Agent proves the calling service.
+  Every target runtime hydrates independently after exact session
+  authorization; credentials never travel in A2A content and service ownership
+  is never a credential fallback.
 - SDK application code never supplies deployed runtime mode, ProjectBranch,
   repository branch, or Organization Environment. The SDK installs context
   only from an authenticated startup or credential-exchange response and omits
@@ -128,8 +193,10 @@ Keep these distinctions:
 - `project_to_agent` exposes verified project CLI workflows as truthful
   project-agent skills; it is not generic Agent administration.
 - `AutomaticRedeploymentPolicy` is target-owned and ProjectBranch-scoped. It
-  refines the automatic-deployment master switch for one ResourceRelease or
-  Project Coding Agent; it is never a shared ProjectBranch-wide rule.
+  refines the automatic-deployment master switch for one standalone Job,
+  ResourceRelease, or Project Coding Agent; it is never a shared
+  ProjectBranch-wide rule. A Job policy controls only future qualifying exact
+  repository-event promotions and never means a mutable latest image.
 
 Use the platform ontology for global platform nouns. Define the project's own
 business concepts inside the Blueprint.
@@ -305,7 +372,7 @@ consumer.
 When a component requires process configuration, record the required variable
 names, non-secret value intent, target ownership, and secret exclusions in its
 existing constraints, decisions, dependencies, and acceptance criteria. The
-implementation handoff uses the live `project-workflows` API `1.2.0` template.
+implementation handoff uses the live `project-workflows` API `2.0.0` template.
 Do not add a second Blueprint environment-variable domain or represent a
 workflow literal as a platform Secret/Constant resource.
 
@@ -381,7 +448,10 @@ Record:
   - repository-relative `execution_path` for a `.py`, `.ipynb`, or `.yaml`
     project file; or
   - `app_name` for the existing app target;
-- optional project commit and project-image pinning intent;
+- image ownership intent: a caller-selected exact ready image for manual
+  pinning, or backend-derived exact image for automatic deployment;
+- whether future qualifying repository events may promote the Job to another
+  exact image, plus the optional exact-tag regex policy;
 - `cpu_request` and `memory_request`;
 - optional `gpu_request` and `gpu_type`;
 - `spot`;
@@ -392,6 +462,14 @@ Record:
 The canonical creation flow infers the Job type from `execution_path` or
 `app_name`. Do not declare an independent type or command contract in the
 Blueprint.
+
+Direct manual Job creation selects one already-ready exact project image.
+Direct automatic Job creation does not accept an image selector: the backend
+derives one exact initial image from the ProjectBranch's persisted synchronized
+commit and owns its preparation. Workflow Job declarations likewise carry no
+image or commit selectors: workflow API `2.0.0` derives the exact image from
+the immutable repository event. Neither automatic path resolves branch HEAD at
+runtime or persists an image-less Job.
 
 Explain why the workload is a Job rather than a DataNode, API request, or local
 developer command.
@@ -423,14 +501,25 @@ Do not rebuild producer logic in an API. Reference the DataNode or MetaTable
 that owns the data.
 
 When implementation produces a deployable FastAPI, Streamlit, agent-runtime,
-or static-site target, hand the accepted release intent to the
+static-site, or widget-extension target, hand the accepted release intent to the
 `resource-release` execution skill. Do not copy the live ResourceRelease
 serializer into the Blueprint.
 
+For a widget-extension deliverable, record only why the project needs the
+extension and the repository-relative source ownership needed for
+implementation handoff. Do not add a `widgets` top-level Blueprint domain or
+copy SDK manifest/instance contracts into project design. The installed
+Command Center SDK skill bundle owns the manifest and executable module; the
+`project-workflows` and `resource-release` skills own deployment.
+
 For a browser-called FastAPI, record the intended exact or wildcard browser
-origins as API deployment intent. The execution handoff uses the FastAPI
-release's canonical `cors_allowed_origins`; project code and workflow
-`env_vars` do not install or configure platform CORS middleware.
+origins as API deployment intent when the platform default is not sufficient.
+Omitted FastAPI creation uses the current platform deployment's static-site
+wildcard (`site-dev` in development and `site` in production); this is not an
+Organization Environment mapping. The execution handoff uses the FastAPI
+release's canonical persisted `cors_allowed_origins`; project code and workflow
+`env_vars` do not install or configure platform CORS middleware. A changed
+policy requires runtime redeployment before browser CORS headers change.
 
 When an accepted static site calls an accepted FastAPI release through
 platform delegation, record the exact source StaticSiteRelease UID, exact
@@ -566,7 +655,6 @@ static_sites:
     decision_refs:
       - decisions.browser_frontend
     deployment:
-      root_directory: frontend
       routing_mode: spa
       automatic_deployment: true
       automatic_redeployment_policy:
@@ -594,7 +682,8 @@ Before handoff, verify:
 - every project-agent skill references at least one compatible CLI command;
 - every static-site dependency and consumer reference resolves;
 - every delegated static-site-to-FastAPI composition records exact deployed
-  source and target release identity resolution, target CORS intent, and
+  source and target release identity resolution, whether the platform CORS
+  default or a custom override is intended, and
   same-Organization ownership without inventing an environment co-location
   rule;
 - every organization-environment assumption uses an Organization-owned
@@ -640,30 +729,36 @@ requested.
 
 Do not send `repository_branch` to `project.create`; the server creates `main`.
 GitRepository branch discovery is not an MCP tool in the current catalog, and
-manual branch creation/import is retired by the accepted ADR-031 lifecycle.
+manual branch creation/import is retired by the ADR-031/ADR-0036 lifecycle.
 After bootstrap, only a signed provider push may create a missing ProjectBranch,
 and only when the Organization already owns the exact matching environment.
 Git does not create that environment or choose a DataSource. No MCP branch
 creation/import tool exists. Canonical DRF repository detail returns the owning
 logical Project UID; it never computes a branch UID.
 
-This Git-driven cutover is approved but not deployed yet. Current webhook
-processing synchronizes only existing ProjectBranches and the manual DRF
-`import-branch` action remains present. Treat that as a deployment gap: do not
-design new callers around the retiring action and do not claim automatic branch
-provisioning has shipped until runtime evidence confirms the cutover.
+This Git-driven lifecycle is deployed. A persisted signed push creates a
+missing ProjectBranch only when the Organization already owns the exact
+matching Environment. Otherwise the push is ignored and creates no branch. Do
+not design manual branch creation/import as an alternative lifecycle.
 
 Choose the public `project_type` deliberately when the design establishes the
-primary scaffold: `python` or `vite_react`. Omission means `python` for backward
-compatibility. Do not invent separate language, framework, profile, or scaffold
-version fields. The canonical response exposes the derived technology, the
+primary Project scaffold: `python` or `vite_react`. The immutable value belongs
+to the logical Project, and every ProjectBranch under it uses that one type;
+never design mixed branch types or a branch-level override. Omission during
+Project creation means `python`. Do not invent separate language, framework,
+profile, or scaffold version fields. The canonical Project response exposes the derived technology, the
 mandatory pinned framework image, and repository/commit-scoped SDK
-observations. A Vite ProjectBranch keeps browser build variables on its
+observations. A Vite Project keeps browser build variables on its
 StaticSiteRelease rather than ProjectBranch `env_vars`; its environment owns
 MetaTable DataSource routing like every other ProjectBranch. Project creation
-itself always requires
-`default_metatables_data_source_uid`, exposes the safe Project default
-projection, and assigns that DataSource to the initial main ProjectBranch.
+does not accept a DataSource selector. The backend resolves the Organization's
+canonical production environment and assigns the initial `main` ProjectBranch
+to it. The Project stores and exposes no default MetaTables DataSource; managed
+MetaTable routing resolves only through the exact ProjectBranch's persisted
+Organization Environment. The read-only ProjectBranch
+`metatables_data_source` and `metatables_data_source_uid` projections stay in
+the public branch contract and reflect the branch Environment's routing
+configuration.
 Do not infer framework-image paths, tags, or runtime versions: the physical
 infrastructure producer advertises those values, and Project creation resolves
 its advertised default when no image UID is supplied.

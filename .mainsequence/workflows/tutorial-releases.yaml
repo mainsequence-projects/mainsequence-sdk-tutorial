@@ -1,4 +1,4 @@
-api_version: 1.2.0
+api_version: 2.1.0
 name: mainsequence-sdk-tutorial-main
 resources:
 - key: tutorial-market-pipeline-job
@@ -10,6 +10,9 @@ resources:
     memory_request: '0.5'
     max_runtime_seconds: 1800
     spot: false
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
     task_schedule:
       schedule:
         type: crontab
@@ -25,6 +28,7 @@ resources:
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -36,6 +40,7 @@ resources:
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
       tag_regex: null

@@ -1,4 +1,4 @@
-api_version: 2.0.0
+api_version: 2.1.0
 name: mainsequence-sdk-tutorial-development
 resources:
 - key: tutorial-market-pipeline-job

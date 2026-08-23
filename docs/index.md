@@ -368,20 +368,23 @@ The status route reads the latest JobRun and never starts one. Together, these r
 the platform's open API architecture: FastAPI's generated documentation, `curl`, Command Center,
 or another authorized program can invoke the same project capability.
 
-In local Uvicorn, the API has no deployed ProjectBranch runtime identity, so it refuses to invent
-one and tells you to run `scripts/market_pipeline_launcher.py` locally. Use the released API to
-exercise the real JobRun flow. The released route receives the signed-in human from Main Sequence;
-you never submit a user UID, Job UID, branch UID, Environment UID, or credential.
+The API never accepts a ProjectBranch or Environment selector. When Uvicorn runs inside a
+registered project worktree, the SDK reads the Git remote, attached branch, and exact commit,
+resolves that source to its registered ProjectBranch, and derives the Environment from the branch.
+Outside a registered Git worktree it refuses to invent a branch and tells you to run
+`scripts/market_pipeline_launcher.py` from the project. Use the released API to exercise the real
+JobRun flow. The released route receives the signed-in human from Main Sequence; you never submit
+a user UID, Job UID, branch UID, Environment UID, or credential.
 
-`/deployment-context` is different: it is a read-only teaching diagnostic. Locally it says
-`local-unassigned`. In a released runtime the backend injects the logical Project, exact
-ProjectBranch, exact Git branch, and Organization Environment identities. The route reads that
-ProjectBranch through the SDK, confirms the persisted record agrees with the injected identities,
-and explains the result:
+`/deployment-context` is different: it is a read-only teaching diagnostic. The SDK treats Git as
+the source identity: repository, attached branch, and exact commit resolve one registered
+ProjectBranch, and that ProjectBranch owns one Organization Environment. A process outside a
+registered Git worktree says `local-unassigned`. The released runtime uses the same Git-native
+resolution and explains the result:
 
 ```json
 {
-  "context_source": "backend-derived",
+  "context_source": "git-native",
   "repository_branch": "development",
   "project": {"uid": "<LOGICAL_PROJECT_UID>"},
   "project_branch": {
@@ -393,7 +396,7 @@ and explains the result:
     "name": "development",
     "required_repository_branch": "development",
     "is_production": false,
-    "assignment": "backend-derived",
+    "assignment": "derived-from-project-branch",
     "resolution_status": "resolved"
   },
   "experience": {"label": "DEVELOPMENT PREVIEW"}
@@ -401,8 +404,9 @@ and explains the result:
 ```
 
 These are public diagnostic identities, not credentials. The route accepts no input and cannot
-select another branch or Environment. If the ProjectBranch detail cannot be read or does not agree,
-the response says `unavailable` or `mismatch` instead of pretending resolution succeeded.
+select another branch or Environment. If the Git source is not registered, the response says
+`git-unregistered`; if the branch has no Environment, it says `unavailable` instead of inventing
+one.
 
 The local browser-facing contract declares no secret fields. The API process uses the Project SDK
 session from `.env`; those credentials are never sent to the browser.
@@ -902,7 +906,7 @@ The first response should contain the important parts below:
 
 ```json
 {
-  "context_source": "backend-derived",
+  "context_source": "git-native",
   "repository_branch": "development",
   "project": {"uid": "<SAME_LOGICAL_PROJECT_UID>"},
   "project_branch": {
@@ -919,9 +923,9 @@ The first response should contain the important parts below:
 }
 ```
 
-This means the running API learned its Project and branch from Main Sequence, resolved the exact
-Environment through the persisted ProjectBranch, and verified the identities agree. The second
-request reads development data. Neither request selects an Organization Environment.
+This means the running API resolved its ProjectBranch from the immutable Git source in the image,
+then derived the exact Environment through that persisted ProjectBranch. The second request reads
+development data. Neither request selects an Organization Environment.
 
 ### Prove user state is Environment-scoped
 

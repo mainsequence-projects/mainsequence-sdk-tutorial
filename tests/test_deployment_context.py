@@ -2,33 +2,52 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from mainsequence_sdk_tutorial.deployment_context import deployment_context
+from mainsequence.project_context import ProjectRuntimeContextError
 
-RUNTIME_ENVIRONMENT = {
-    "MAIN_SEQUENCE_PROJECT_UID": "project-uid",
-    "MAIN_SEQUENCE_PROJECT_BRANCH_UID": "development-branch-uid",
-    "MAINSEQUENCE_REPOSITORY_BRANCH": "development",
-    "MAIN_SEQUENCE_ORGANIZATION_PROJECT_ENVIRONMENT_UID": "development-environment-uid",
-}
+from mainsequence_sdk_tutorial.deployment_context import (
+    deployment_context,
+    runtime_project_branch_uid,
+)
 
 
-def _development_project_branch(_uid: str) -> SimpleNamespace:
+def _context(
+    *,
+    branch: str = "development",
+    status: str = "resolved",
+    environment_uid: str | None = "development-environment-uid",
+) -> SimpleNamespace:
+    branch_uid = f"{branch}-branch-uid"
+    project_branch = (
+        SimpleNamespace(
+            uid=branch_uid,
+            project_uid="project-uid",
+            repository_branch=branch,
+            organization_project_environment_uid=environment_uid,
+            organization_project_environment_name=branch,
+        )
+        if status == "resolved"
+        else None
+    )
     return SimpleNamespace(
-        uid="development-branch-uid",
-        project_uid="project-uid",
-        repository_branch="development",
-        organization_project_environment_uid="development-environment-uid",
-        organization_project_environment_name="development",
+        status=status,
+        project_uid="project-uid" if status == "resolved" else None,
+        project_branch_uid=branch_uid if status == "resolved" else None,
+        organization_project_environment_uid=environment_uid,
+        project_branch=project_branch,
+        repository_branch=branch,
+        repository_ref=f"refs/heads/{branch}",
+        canonical_repository_identity=(
+            "github.com/mainsequence-projects/mainsequence-sdk-tutorial"
+        ),
+        commit_sha="a" * 40,
+        detail="No visible ProjectBranch matches this Git source.",
     )
 
 
-def test_development_runtime_has_a_visible_preview_experience() -> None:
-    context = deployment_context(
-        RUNTIME_ENVIRONMENT,
-        project_branch_resolver=_development_project_branch,
-    )
+def test_development_git_context_has_a_visible_preview_experience() -> None:
+    context = deployment_context(context_resolver=_context)
 
-    assert context["context_source"] == "backend-derived"
+    assert context["context_source"] == "git-native"
     assert context["repository_branch"] == "development"
     assert context["experience"]["key"] == "development-preview"
     assert context["project"] == {"uid": "project-uid"}
@@ -41,67 +60,63 @@ def test_development_runtime_has_a_visible_preview_experience() -> None:
         "name": "development",
         "required_repository_branch": "development",
         "is_production": False,
-        "assignment": "backend-derived",
+        "assignment": "derived-from-project-branch",
         "resolution_status": "resolved",
         "resolution_message": (
-            "The backend assigned this ProjectBranch to the exact compatible "
-            "Organization Environment."
+            "Git resolved the registered ProjectBranch, and that ProjectBranch owns "
+            "this Organization Environment."
         ),
     }
+    assert context["source"]["repository_ref"] == "refs/heads/development"
     assert "selector" not in context
 
 
-def test_local_process_does_not_claim_a_deployed_environment() -> None:
-    context = deployment_context({})
+def test_main_git_context_has_a_production_experience() -> None:
+    context = deployment_context(context_resolver=lambda: _context(branch="main"))
+
+    assert context["experience"]["key"] == "production"
+    assert context["organization_environment"]["is_production"] is True
+
+
+def test_process_without_git_context_does_not_claim_an_environment() -> None:
+    def unavailable():
+        raise ProjectRuntimeContextError("not a Git worktree")
+
+    context = deployment_context(context_resolver=unavailable)
 
     assert context["context_source"] == "local-unassigned"
     assert context["repository_branch"] == "local"
-    assert context["experience"]["key"] == "local"
     assert context["project"] is None
     assert context["project_branch"] is None
     assert context["organization_environment"] is None
+    assert "not a Git worktree" not in str(context)
 
 
-def test_runtime_context_reports_resolution_failure_without_accepting_a_selector() -> None:
-    def unavailable(_uid: str):
-        raise RuntimeError("backend detail lookup failed")
-
+def test_unregistered_git_branch_is_not_misrepresented_as_local() -> None:
     context = deployment_context(
-        RUNTIME_ENVIRONMENT,
-        project_branch_resolver=unavailable,
+        context_resolver=lambda: _context(status="project_branch_not_registered")
     )
 
-    assert context["context_source"] == "backend-derived"
-    assert context["organization_environment"]["uid"] == "development-environment-uid"
-    assert context["organization_environment"]["name"] is None
+    assert context["context_source"] == "git-unregistered"
+    assert context["repository_branch"] == "development"
+    assert context["project_branch"] is None
+    assert context["source"]["commit_sha"] == "a" * 40
+
+
+def test_resolved_branch_without_environment_is_visible() -> None:
+    context = deployment_context(
+        context_resolver=lambda: _context(environment_uid=None)
+    )
+
+    assert context["context_source"] == "git-native"
+    assert context["organization_environment"]["uid"] is None
     assert context["organization_environment"]["resolution_status"] == "unavailable"
-    assert "backend detail lookup failed" not in str(context)
 
 
-def test_runtime_context_detects_identity_mismatch() -> None:
-    def wrong_branch(_uid: str):
-        return SimpleNamespace(
-            uid="other-branch-uid",
-            project_uid="project-uid",
-            repository_branch="main",
-            organization_project_environment_uid="production-environment-uid",
-            organization_project_environment_name="production",
-        )
+def test_runtime_branch_uid_comes_only_from_git_context() -> None:
+    assert runtime_project_branch_uid(context_resolver=_context) == "development-branch-uid"
 
-    context = deployment_context(
-        RUNTIME_ENVIRONMENT,
-        project_branch_resolver=wrong_branch,
-    )
+    def unavailable():
+        raise ProjectRuntimeContextError("not registered")
 
-    assert context["organization_environment"]["name"] is None
-    assert context["organization_environment"]["resolution_status"] == "mismatch"
-
-
-def test_partial_runtime_context_is_not_misrepresented_as_local() -> None:
-    context = deployment_context(
-        {"MAIN_SEQUENCE_PROJECT_UID": "project-uid"},
-    )
-
-    assert context["context_source"] == "incomplete-runtime-context"
-    assert context["repository_branch"] == "unknown"
-    assert "project_branch_uid" in context["note"]
+    assert runtime_project_branch_uid(context_resolver=unavailable) is None

@@ -16,6 +16,7 @@ from mainsequence_sdk_tutorial.market_refresh import (
 )
 
 BRANCH_UID = "1e7252f5-1d55-4a63-8be6-9cc5b42ffe7e"
+ENVIRONMENT_UID = "00000000-0000-4000-8000-000000000702"
 PROJECT_UID = "00000000-0000-4000-8000-000000000701"
 PROJECT_NAME = "mainsequence-sdk-tutorial"
 BRANCH_NAME = "development"
@@ -57,6 +58,7 @@ def _run(
         project_name=PROJECT_NAME,
         project_branch_uid=BRANCH_UID,
         project_branch_name=BRANCH_NAME,
+        organization_project_environment_uid=ENVIRONMENT_UID,
         job_uid=JOB_UID,
         job_name="MainSequence SDK Tutorial - Market Pipeline Update",
         status=status,

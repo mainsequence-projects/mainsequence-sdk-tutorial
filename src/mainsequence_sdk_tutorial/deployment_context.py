@@ -1,21 +1,14 @@
-"""Read-only presentation of backend-injected ProjectBranch runtime context."""
+"""Beginner-facing explanation of the SDK's Git-native project context."""
 
 from __future__ import annotations
 
-import os
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from mainsequence.client.models_foundry import ProjectBranch
-
-RUNTIME_CONTEXT_ENVIRONMENT = {
-    "project_uid": "MAIN_SEQUENCE_PROJECT_UID",
-    "project_branch_uid": "MAIN_SEQUENCE_PROJECT_BRANCH_UID",
-    "repository_branch": "MAINSEQUENCE_REPOSITORY_BRANCH",
-    "organization_project_environment_uid": (
-        "MAIN_SEQUENCE_ORGANIZATION_PROJECT_ENVIRONMENT_UID"
-    ),
-}
+from mainsequence.project_context import (
+    ProjectRuntimeContextError,
+    get_project_runtime_context,
+)
 
 BRANCH_EXPERIENCES = {
     "main": {
@@ -32,10 +25,10 @@ BRANCH_EXPERIENCES = {
 LOCAL_EXPERIENCE = {
     "key": "local",
     "label": "LOCAL DEVELOPMENT",
-    "message": "No deployed ProjectBranch runtime context is installed in this process.",
+    "message": "No registered Git-native ProjectBranch context is available.",
 }
 
-ProjectBranchResolver = Callable[[str], Any]
+ProjectContextResolver = Callable[[], Any]
 
 
 def _value(source: Any, field: str) -> str:
@@ -46,161 +39,142 @@ def _value(source: Any, field: str) -> str:
     return str(value or "").strip()
 
 
-def _resolve_project_branch(project_branch_uid: str) -> ProjectBranch:
-    """Read the branch record selected by backend-injected runtime context."""
+def _source_details(context: Any) -> dict[str, str | None]:
+    return {
+        "repository_identity": _value(context, "canonical_repository_identity") or None,
+        "repository_ref": _value(context, "repository_ref") or None,
+        "commit_sha": _value(context, "commit_sha") or None,
+    }
 
-    return ProjectBranch.get_by_uid(project_branch_uid)
+
+def _unassigned_context() -> dict[str, Any]:
+    return {
+        "context_source": "local-unassigned",
+        "repository_branch": "local",
+        "source": None,
+        "project": None,
+        "project_branch": None,
+        "organization_environment": None,
+        "experience": dict(LOCAL_EXPERIENCE),
+        "learning": {
+            "who_is_calling": "/me/",
+            "where_is_running": "/deployment-context",
+            "data_scope": "No registered ProjectBranch is available to scope platform data.",
+            "selection": (
+                "The API accepts no ProjectBranch or Organization Environment selector."
+            ),
+        },
+        "note": (
+            "Run from a registered Main Sequence Git worktree to resolve its ProjectBranch "
+            "and the Organization Environment owned by that branch."
+        ),
+    }
 
 
 def runtime_project_branch_uid(
-    environ: Mapping[str, str] | None = None,
+    *,
+    context_resolver: ProjectContextResolver = get_project_runtime_context,
 ) -> str | None:
-    """Read the backend-written branch UID without treating it as caller input.
+    """Resolve the branch from Git; never accept a caller-supplied branch UID."""
 
-    The SDK session receives its actual branch authority from authenticated runtime
-    context. This value is used only to reject a Job returned for another branch.
-    """
-
-    source = os.environ if environ is None else environ
-    value = str(source.get(RUNTIME_CONTEXT_ENVIRONMENT["project_branch_uid"]) or "").strip()
-    return value or None
+    try:
+        context = context_resolver()
+    except ProjectRuntimeContextError:
+        return None
+    if _value(context, "status") != "resolved":
+        return None
+    return _value(context, "project_branch_uid") or None
 
 
 def deployment_context(
-    environ: Mapping[str, str] | None = None,
     *,
-    project_branch_resolver: ProjectBranchResolver = _resolve_project_branch,
+    context_resolver: ProjectContextResolver = get_project_runtime_context,
 ) -> dict[str, Any]:
-    """Return teaching context without selecting or authorizing an environment.
+    """Explain the Git-resolved ProjectBranch and its owned Environment.
 
-    The backend writes these reserved values into deployed Project runtimes. They
-    are used here only to show which ProjectBranch and Organization Environment are
-    answering. They are never accepted from an API request and are not used as
-    authorization.
+    Git repository identity, attached branch, and exact commit are the source
+    identity. The backend resolves that source to one registered ProjectBranch;
+    the ProjectBranch then determines the Organization Environment. Request
+    parameters and environment variables select neither object.
     """
 
-    source = os.environ if environ is None else environ
-    values = {
-        field: str(source.get(environment_name) or "").strip()
-        for field, environment_name in RUNTIME_CONTEXT_ENVIRONMENT.items()
-    }
-    if not any(values.values()):
-        return {
-            "context_source": "local-unassigned",
-            "repository_branch": "local",
-            "project": None,
-            "project_branch": None,
-            "organization_environment": None,
-            "experience": dict(LOCAL_EXPERIENCE),
-            "learning": {
-                "who_is_calling": "/me/",
-                "where_is_running": "/deployment-context",
-                "data_scope": (
-                    "No deployed Organization Environment is assigned to this local process."
-                ),
-                "selection": (
-                    "The API accepts no ProjectBranch or Organization Environment selector."
-                ),
-            },
-            "note": (
-                "Run the released API to see backend-derived ProjectBranch and "
-                "Organization Environment context."
-            ),
-        }
-
-    missing_fields = sorted(field for field, value in values.items() if not value)
-    if missing_fields:
-        return {
-            "context_source": "incomplete-runtime-context",
-            "repository_branch": "unknown",
-            "project": None,
-            "project_branch": None,
-            "organization_environment": None,
-            "experience": dict(LOCAL_EXPERIENCE),
-            "learning": {
-                "who_is_calling": "/me/",
-                "where_is_running": "/deployment-context",
-                "data_scope": "Runtime data scope cannot be explained from partial context.",
-                "selection": (
-                    "The API accepts no ProjectBranch or Organization Environment selector."
-                ),
-            },
-            "note": (
-                "The platform runtime context is incomplete; missing fields: "
-                + ", ".join(missing_fields)
-                + "."
-            ),
-        }
-
-    repository_branch = values["repository_branch"]
-    experience = BRANCH_EXPERIENCES.get(repository_branch, LOCAL_EXPERIENCE)
-    environment_name: str | None = None
-    resolution_status = "resolved"
-    resolution_message = (
-        "The backend assigned this ProjectBranch to the exact compatible "
-        "Organization Environment."
-    )
-
     try:
-        project_branch = project_branch_resolver(values["project_branch_uid"])
-        observed = {
-            "project_uid": _value(project_branch, "project_uid"),
-            "project_branch_uid": _value(project_branch, "uid"),
-            "repository_branch": _value(project_branch, "repository_branch"),
-            "organization_project_environment_uid": _value(
-                project_branch,
-                "organization_project_environment_uid",
-            ),
+        context = context_resolver()
+    except ProjectRuntimeContextError:
+        return _unassigned_context()
+
+    repository_branch = _value(context, "repository_branch") or "unknown"
+    experience = BRANCH_EXPERIENCES.get(repository_branch, LOCAL_EXPERIENCE)
+    if _value(context, "status") != "resolved" or not _value(
+        context, "project_branch_uid"
+    ):
+        return {
+            "context_source": "git-unregistered",
+            "repository_branch": repository_branch,
+            "source": _source_details(context),
+            "project": None,
+            "project_branch": None,
+            "organization_environment": None,
+            "experience": dict(experience),
+            "learning": {
+                "who_is_calling": "/me/",
+                "where_is_running": "/deployment-context",
+                "data_scope": "This Git branch is not registered as a visible ProjectBranch.",
+                "selection": (
+                    "The API accepts no ProjectBranch or Organization Environment selector."
+                ),
+            },
+            "note": _value(context, "detail")
+            or "No visible ProjectBranch matches this Git source.",
         }
-        if observed != values:
-            resolution_status = "mismatch"
-            resolution_message = (
-                "The injected runtime context does not match the current ProjectBranch record."
-            )
-        else:
-            environment_name = (
-                _value(project_branch, "organization_project_environment_name") or None
-            )
-    except Exception:
-        resolution_status = "unavailable"
-        resolution_message = (
-            "The injected context is complete, but ProjectBranch details are temporarily "
-            "unavailable."
-        )
+
+    project_branch = getattr(context, "project_branch", None)
+    environment_uid = _value(context, "organization_project_environment_uid")
+    environment_name = _value(
+        project_branch, "organization_project_environment_name"
+    )
+    environment_resolved = bool(environment_uid)
 
     return {
-        "context_source": "backend-derived",
+        "context_source": "git-native",
         "repository_branch": repository_branch,
+        "source": _source_details(context),
         "project": {
-            "uid": values["project_uid"],
+            "uid": _value(context, "project_uid"),
         },
         "project_branch": {
-            "uid": values["project_branch_uid"],
+            "uid": _value(context, "project_branch_uid"),
             "repository_branch": repository_branch,
         },
         "organization_environment": {
-            "uid": values["organization_project_environment_uid"],
-            "name": environment_name,
+            "uid": environment_uid or None,
+            "name": environment_name or None,
             "required_repository_branch": repository_branch,
             "is_production": repository_branch == "main",
-            "assignment": "backend-derived",
-            "resolution_status": resolution_status,
-            "resolution_message": resolution_message,
+            "assignment": "derived-from-project-branch",
+            "resolution_status": "resolved" if environment_resolved else "unavailable",
+            "resolution_message": (
+                "Git resolved the registered ProjectBranch, and that ProjectBranch owns "
+                "this Organization Environment."
+                if environment_resolved
+                else "The Git-resolved ProjectBranch has no Organization Environment."
+            ),
         },
         "experience": dict(experience),
         "learning": {
             "who_is_calling": "/me/",
             "where_is_running": "/deployment-context",
             "data_scope": (
-                "MetaTables and other operational resources resolve inside this exact "
-                "Organization Environment."
+                "MetaTables and operational resources resolve inside the Organization "
+                "Environment owned by this Git-resolved ProjectBranch."
             ),
             "selection": (
-                "The API accepts no ProjectBranch or Organization Environment selector."
+                "Git selects the ProjectBranch; the ProjectBranch owns the Environment. "
+                "The API accepts neither UID as input."
             ),
         },
         "note": (
-            "This is a read-only explanation of platform context. Displayed UIDs are "
-            "diagnostic identities, not authorization or selection inputs."
+            "Displayed UIDs and Git provenance are diagnostics, not authorization or "
+            "selection inputs."
         ),
     }

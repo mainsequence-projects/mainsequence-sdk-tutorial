@@ -276,7 +276,7 @@ The provider exposes:
 | Operation ID | Route | Meaning |
 |---|---|---|
 | `health` | `GET /health` | Process liveness only; not a data-access claim |
-| `deploymentContext` | `GET /deployment-context` | Read-only Project, ProjectBranch, and Organization Environment explanation from backend-injected runtime context |
+| `deploymentContext` | `GET /deployment-context` | Read-only Git-native ProjectBranch and branch-owned Organization Environment explanation |
 | `listMarketBars` | `GET /market/bars` | Published OHLCV rows |
 | `listMarketMetrics` | `GET /market/metrics` | Published derived measurements |
 | `latestMarketSnapshot` | `GET /market/latest` | Latest bar joined to latest measurements by symbol |
@@ -379,15 +379,15 @@ released service, the platform launcher authenticates every non-`OPTIONS` route.
 Uvicorn remains only a contract/data development check and is not evidence that deployed request
 identity works. This is an application-personalization lesson, not an authentication tutorial.
 
-`deploymentContext` is a tutorial diagnostic, not a Command Center query operation. In a deployed
-runtime it returns the logical Project UID, exact ProjectBranch UID and repository branch, and the
-backend-derived Organization Environment UID, name, production role, exact required branch, and
-resolution status. The endpoint reads the current ProjectBranch through the SDK and verifies that
-the persisted record agrees with all four backend-injected runtime identities. Displaying these
-public UIDs teaches the ownership chain; it does not turn them into authorization or selection
-inputs. The route accepts no branch or Environment selector. A local process returns
-`local-unassigned`, and an unavailable or mismatched ProjectBranch detail lookup is visible rather
-than silently presented as resolved.
+`deploymentContext` is a tutorial diagnostic, not a Command Center query operation. Git repository
+identity, attached branch, and exact commit resolve one registered ProjectBranch through the SDK;
+that ProjectBranch owns the Organization Environment. The route returns the logical Project UID,
+exact ProjectBranch UID and repository branch, Git provenance, and the derived Environment UID,
+name, production role, required branch, and resolution status. Displaying these public identities
+teaches the ownership chain; it does not turn them into authorization or selection inputs. The
+route accepts no branch or Environment selector. A process outside a registered Git worktree
+returns `local-unassigned`, an unregistered branch returns `git-unregistered`, and a branch without
+an Environment reports `unavailable` instead of silently inventing context.
 
 The tutorial presents `/me/` and `/deployment-context` side by side because they answer different
 questions. `/me/` answers “Who is making this request?” while `/deployment-context` answers “Which
@@ -572,8 +572,8 @@ portion required for the product and links advanced detail outside the required 
   infrastructure identifiers;
 - the personalization area resolves the platform request user, returns defaults without writing,
   persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
-- `/deployment-context` resolves the current ProjectBranch detail, agrees with the injected Project
-  and Environment identities, and exposes no selector;
+- `/deployment-context` resolves the current ProjectBranch from Git, derives the Environment from
+  that branch, and exposes no selector;
 - Command Center direct-debug discovery and each operation execute in the real frontend;
 - Streamlit reads the API, not the database, and agrees on selected values.
 

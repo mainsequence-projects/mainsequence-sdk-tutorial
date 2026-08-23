@@ -175,11 +175,13 @@ def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_fram
     )
     monkeypatch.setattr(main, "read_daily_market_bar_frame", lambda **_kwargs: market_bars_frame)
     monkeypatch.setattr(main, "read_daily_market_metric_frame", lambda **_kwargs: metrics)
+    monkeypatch.setattr(
+        main,
+        "deployment_context",
+        lambda: {"context_source": "git-native", "repository_branch": "development"},
+    )
     assert main.health()["status"] == "ok"
-    assert main.current_deployment_context()["context_source"] in {
-        "backend-derived",
-        "local-unassigned",
-    }
+    assert main.current_deployment_context()["context_source"] == "git-native"
     assert main.command_center_connection_contract()["contractVersion"] == 1
     bars_response = main.market_bars(
         symbol="SPY", start=None, end=None, max_rows=1

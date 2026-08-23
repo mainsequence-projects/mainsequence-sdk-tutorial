@@ -7,8 +7,8 @@ live platform flow, external data source, Command Center integration, and beginn
 
 The current implementation baseline was checked on 2026-08-23 against:
 
-- `mainsequence` SDK `6.0.39` and its dual-source managed skill manifest
-  `21525a560f26f3daa3546dc4ba4383f848e1c52a67a2484e1ef0337b4eb5396d`;
+- `mainsequence` SDK `6.0.46` and its dual-source managed skill manifest
+  `ef502900cd5576d2be1217f99f45467ae800355e33ab8503c191042e810a97ad`;
 - the deployed platform ontology whose strict Organization Environment normalization supersedes
   Organization-global operational-resource fallback and whose signed-push ProjectBranch creation
   lifecycle is active;

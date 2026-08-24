@@ -1,0 +1,180 @@
+"""Deterministic inventory-level acceptance checks for a rebuilt tutorial branch."""
+
+from __future__ import annotations
+
+import dataclasses
+from collections import Counter
+from typing import Any
+
+from mainsequence_sdk_tutorial.contracts import (
+    EXPECTED_PROJECT_UID,
+    EXPECTED_REPOSITORY,
+    PROJECT_NAME,
+)
+from mainsequence_sdk_tutorial.migrations import migration
+
+from .models import Component, Inventory, ResourceKind
+
+ALLOWED_FASTAPI_ORIGINS = {
+    "https://*.site-dev.main-sequence.app",
+    "https://*.site.main-sequence.app",
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class AcceptanceCheck:
+    id: str
+    passed: bool
+    detail: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return dataclasses.asdict(self)
+
+
+def _check(identifier: str, passed: bool, detail: str) -> AcceptanceCheck:
+    return AcceptanceCheck(id=identifier, passed=passed, detail=detail)
+
+
+def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, ...]:
+    """Check the exact durable inventory expected after one branch rebuild."""
+
+    resources = list(inventory.resources)
+    counts = Counter((resource.kind, resource.component) for resource in resources)
+    expected_dashboard = 1 if inventory.repository_branch == "main" else 0
+    checks = [
+        _check(
+            "canonical-project-context",
+            inventory.project_uid == EXPECTED_PROJECT_UID
+            and inventory.project_name == PROJECT_NAME
+            and inventory.repository == EXPECTED_REPOSITORY
+            and inventory.repository_branch in {"main", "development"}
+            and not inventory.git_dirty,
+            "Acceptance must use a clean canonical main or development Project worktree.",
+        ),
+        _check(
+            "no-active-runs",
+            not inventory.active_job_run_uids and not inventory.active_deployment_run_uids,
+            "No tutorial JobRun or DeploymentRun may remain active at acceptance time.",
+        ),
+        _check(
+            "exact-fastapi-release",
+            counts[(ResourceKind.RESOURCE_RELEASE, Component.API)] == 1,
+            "The branch must own exactly one tutorial FastAPI release.",
+        ),
+        _check(
+            "exact-dashboard-release",
+            counts[(ResourceKind.RESOURCE_RELEASE, Component.DASHBOARD)] == expected_dashboard,
+            f"The branch must own exactly {expected_dashboard} tutorial dashboard release(s).",
+        ),
+        _check(
+            "exact-pipeline-job",
+            counts[(ResourceKind.JOB, Component.PIPELINE)] == 1,
+            "The branch must own exactly one scheduled market-pipeline Job.",
+        ),
+        _check(
+            "exact-project-agent",
+            counts[(ResourceKind.AGENT, Component.AGENT)] == 1,
+            "The branch must own exactly one MainSequence Tutorial Helper.",
+        ),
+    ]
+
+    releases = [resource for resource in resources if resource.kind is ResourceKind.RESOURCE_RELEASE]
+    checks.append(
+        _check(
+            "all-releases-automatic",
+            bool(releases)
+            and all(
+                release.metadata.get("automatic_deployment") is True
+                and release.metadata.get("automatic_redeployment_tag_regex") is None
+                for release in releases
+            ),
+            "Every declared release must follow every eligible synchronized commit.",
+        )
+    )
+    api_releases = [release for release in releases if release.component is Component.API]
+    checks.append(
+        _check(
+            "fastapi-cors",
+            len(api_releases) == 1
+            and set(api_releases[0].metadata.get("cors_allowed_origins", []))
+            == ALLOWED_FASTAPI_ORIGINS,
+            "The FastAPI release must permit both Main Sequence static-site wildcard origins.",
+        )
+    )
+
+    pipeline_jobs = [
+        resource
+        for resource in resources
+        if resource.kind is ResourceKind.JOB and resource.component is Component.PIPELINE
+    ]
+    checks.append(
+        _check(
+            "pipeline-exact-commit",
+            len(pipeline_jobs) == 1
+            and pipeline_jobs[0].metadata.get("automatic_deployment") is True
+            and pipeline_jobs[0].metadata.get("automatic_redeployment_tag_regex") is None
+            and pipeline_jobs[0].metadata.get("commit") == inventory.git_commit,
+            "The scheduled Job must be automatic and point at the synchronized commit.",
+        )
+    )
+
+    agents = [resource for resource in resources if resource.kind is ResourceKind.AGENT]
+    checks.append(
+        _check(
+            "agent-automatic",
+            len(agents) == 1 and agents[0].metadata.get("automatic_deployment") is True,
+            "The Tutorial Helper must have automatic deployment enabled.",
+        )
+    )
+
+    expected_identifiers = {
+        str(model.__metatable_identifier__) for model in migration.metatable_models
+    }
+    expected_identifiers.add(str(migration.alembic_registry.__metatable_identifier__))
+    actual_identifiers = {
+        str(resource.metadata.get("identifier"))
+        for resource in resources
+        if resource.kind is ResourceKind.META_TABLE
+    }
+    provider_tables = [
+        resource for resource in resources if resource.kind is ResourceKind.META_TABLE
+    ]
+    checks.append(
+        _check(
+            "migration-provider-complete",
+            actual_identifiers == expected_identifiers
+            and all(
+                table.metadata.get("migration_provider_key")
+                == migration.migration_provider_key
+                for table in provider_tables
+            ),
+            "The complete migration provider, including legacy history and registry, must exist.",
+        )
+    )
+
+    images = [resource for resource in resources if resource.kind is ResourceKind.PROJECT_IMAGE]
+    checks.append(
+        _check(
+            "images-ready-at-exact-commit",
+            bool(images)
+            and all(
+                image.metadata.get("is_ready") is True
+                and image.metadata.get("commit") == inventory.git_commit
+                for image in images
+            ),
+            "Every surviving branch image must be ready and built from the synchronized commit.",
+        )
+    )
+    return tuple(checks)
+
+
+def acceptance_report(inventory: Inventory) -> dict[str, Any]:
+    checks = evaluate_rebuilt_inventory(inventory)
+    return {
+        "status": "passed" if all(check.passed for check in checks) else "failed",
+        "inventory_hash": inventory.inventory_hash,
+        "project_uid": inventory.project_uid,
+        "branch": inventory.repository_branch,
+        "git_commit": inventory.git_commit,
+        "checks": [check.to_dict() for check in checks],
+    }

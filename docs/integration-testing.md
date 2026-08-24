@@ -1,0 +1,221 @@
+# Tutorial integration testing and clean rebuilds
+
+This page is for maintainers and coding agents. It is not part of the beginner's required path.
+It defines how to inspect, partially reset, or completely rebuild the tutorial's live state without
+reconstructing destructive operations from memory.
+
+The repository owns this procedure because it owns the workflow declarations, migration provider,
+canonical resource identities, integration runner, and acceptance expectations. An external
+maintenance task may invoke the runner and retain its evidence, but it must not implement another
+teardown algorithm.
+
+## Verification levels
+
+| Level | Purpose | Destructive | When to run |
+|---|---|---:|---|
+| Offline | Tests, fixtures, contracts, workflow structure, docs | No | Every commit |
+| Live inventory | Current branch identity and durable state | No | Start of every maintenance run |
+| Partial teardown | Rebuild only a failed component | Yes | While diagnosing or accepting a focused fix |
+| Full branch teardown | Remove every tutorial-owned operational object in one branch | Yes | Before that branch's cold rebuild |
+| Two-branch cold rebuild | Full teardown and acceptance for `development`, then `main` | Yes | Final maintenance completion gate |
+
+Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
+one cold rebuild of both canonical branches.
+
+## What the runner owns
+
+`mainsequence-tutorial-test` provides five current commands:
+
+| Command | Side effect | Result |
+|---|---:|---|
+| `inventory` | None | Exact branch inventory and stable hash |
+| `plan` | None | Deterministic exact-UID teardown plan |
+| `teardown` | Deletes only confirmed plan targets | Resumable journal and post-teardown inventory |
+| `verify-inventory` | None | Durable rebuilt-inventory acceptance report |
+| `status` | None | Last persisted run result |
+
+The runner operates on the ProjectBranch resolved from the containing Git worktree. It does not
+accept a ProjectBranch or Organization Environment selector. To test both branches, use a clean
+checkout or worktree for each branch and run the same procedure independently.
+
+The maintenance task still owns checks that require its external integrations: live MCP parity,
+GitHub issue coordination, direct A2A messages, browser execution, and editorial beginner review.
+The generated JSON makes those checks smaller; it does not falsely replace them.
+
+## Profiles
+
+| Profile | Selected branch-owned state | Preserved state |
+|---|---|---|
+| `api` | Tutorial FastAPI release and its generated backing Job | Dashboard, pipeline, agent, images, data |
+| `dashboard` | Main tutorial dashboard release and generated backing Job | API, pipeline, agent, images, data |
+| `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
+| `agent` | MainSequence Tutorial Helper | Applications, pipeline, images, data |
+| `deployments` | Releases, generated Jobs, pipeline Job, helper, project images | Migration provider and published data |
+| `data` | Every table owned by the tutorial migration provider | Deployments and Project foundations |
+| `branch` | All tutorial-owned operational state in the current branch | Project, branches, Environments, repository, immutable history |
+| `full` | Alias of the complete current-branch operational reset | Same foundations as `branch` |
+
+`data` derives its targets from `migration.metatable_models` plus the provider's Alembic registry.
+This includes the immutable revision-0001 legacy table even though the learner no longer publishes
+to it. Hard-coding only the four current learner tables would not prove migration from zero.
+
+## Preserved foundations
+
+Even a full teardown does not delete:
+
+- the logical Project;
+- either ProjectBranch;
+- Organization Environments;
+- repository association, branches, commits, or tags;
+- public catalog images or provider credentials;
+- immutable DeploymentRun or JobRun evidence;
+- another Project's resources.
+
+Deleting the Project itself is not a routine integration test. It requires separate explicit
+authority and a separate recovery design.
+
+## Safety gates
+
+Inventory is read-only and may run from a dirty worktree. Teardown refuses unless all of these
+conditions hold:
+
+1. Git resolves the exact Project UID `6ef49578-7630-45a9-b968-5f00fb8f1ff9`.
+2. The canonical repository is `github.com/mainsequence-projects/mainsequence-sdk-tutorial`.
+3. The current branch is exact `main` or `development`.
+4. Every target belongs to that resolved ProjectBranch and its backend-derived Environment.
+5. The worktree is clean.
+6. No tutorial JobRun or DeploymentRun is active.
+7. The operator confirms the exact backend origin, Project UID, and generated plan hash.
+8. Live inventory still matches the plan. A new UID invalidates the plan.
+
+The runner never sends an Environment selector through project code, never uses raw database or
+Kubernetes deletion, never disables table deletion protection, and never retries an ambiguous
+destructive call blindly.
+
+## Create a read-only inventory
+
+Use a dedicated ignored run directory. When a maintenance catalog owns the run, it may provide its
+artifact directory instead.
+
+```bash
+RUN_DIR=.tutorial-runs/$(date -u +%Y%m%dT%H%M%SZ)-development
+
+uv run --env-file .env mainsequence-tutorial-test inventory \
+  --project-root . \
+  --output-dir "$RUN_DIR"
+```
+
+Inspect `inventory-before.json`. It contains only public resource identities and sanitized
+configuration facts. It must never contain tokens, headers, runtime-access credentials, provider
+credentials, or `.env` contents.
+
+## Generate a dry-run plan
+
+```bash
+uv run mainsequence-tutorial-test plan \
+  --inventory "$RUN_DIR/inventory-before.json" \
+  --profile agent \
+  --output-dir "$RUN_DIR"
+```
+
+The command prints every target in deletion order and the exact `plan_hash`. Review the plan before
+authorizing deletion. A partial profile must not contain a resource from another component.
+
+The planner deletes consumers before dependencies:
+
+```text
+ResourceRelease → generated Job → project image
+Project Coding Agent → executor image → selected project image
+dependent provider table → parent table → Alembic registry
+```
+
+Deletion of a ResourceRelease may remove its generated Job. The later Job action then records
+`already_absent`; it does not treat the documented cascade as a failure.
+
+## Apply or resume the exact plan
+
+Copy values from the inventory and plan rather than retyping remembered UIDs:
+
+```bash
+uv run --env-file .env mainsequence-tutorial-test teardown \
+  --project-root . \
+  --plan "$RUN_DIR/teardown-plan.json" \
+  --output-dir "$RUN_DIR" \
+  --confirm-project-uid 6ef49578-7630-45a9-b968-5f00fb8f1ff9 \
+  --confirm-backend-origin https://AUTHORIZED-NON-PRODUCTION-BACKEND \
+  --confirm-plan-hash PLAN_HASH_FROM_THE_DRY_RUN \
+  --apply
+```
+
+The runner records each completed deletion in `actions.jsonl` before continuing. If an action
+fails, `run.json` becomes `blocked`. Diagnose the exact operation; do not generate another plan or
+repeat earlier deletes merely to bypass it.
+
+After the owner fix is available, run the same command with the same plan and run directory. The
+runner verifies that completed targets remain absent and resumes from the first unfinished action.
+A second execution after success is a safe no-op.
+
+## Rebuild through the canonical platform workflow
+
+The integration runner does not reimplement project synchronization or backend workflow parsing.
+After a verified empty state:
+
+1. validate the current branch workflow against its live backend template;
+2. use canonical `mainsequence project sync` once for the reviewed branch;
+3. let the signed repository event apply the workflow;
+4. observe the original durable DeploymentRuns to terminal state;
+5. apply migrations from zero;
+6. seed instruments twice and prove the second seed is stable;
+7. run the market pipeline and prove repeat execution adds no duplicate grain;
+8. create a new read-only inventory for the exact synchronized commit.
+
+Do not create a replacement DeploymentRun when the original durable run has an authorized
+lease-aware recovery path. Do not claim deployment success from Git push alone.
+
+## Verify rebuilt durable inventory
+
+```bash
+uv run --env-file .env mainsequence-tutorial-test inventory \
+  --project-root . \
+  --output-dir "$RUN_DIR/rebuilt"
+
+uv run mainsequence-tutorial-test verify-inventory \
+  --inventory "$RUN_DIR/rebuilt/inventory-before.json" \
+  --output "$RUN_DIR/acceptance.json"
+```
+
+The inventory gate checks:
+
+- exactly one FastAPI release in each branch;
+- exactly one main dashboard and no development dashboard;
+- exactly one scheduled pipeline Job;
+- exactly one Tutorial Helper;
+- automatic deployment policies and FastAPI browser origins;
+- the pipeline Job and surviving project images use the synchronized commit;
+- the complete migration-provider table set exists;
+- no JobRun or DeploymentRun remains active.
+
+This is only the durable-inventory portion of acceptance. The complete maintenance run must still
+verify API behavior, real data and transformation values, identity/preferences, CORS, one
+API-triggered JobRun, CLI/MCP semantic parity, and the four direct A2A questions on both branches.
+
+## Two-branch completion sequence
+
+Use clean independent worktrees when practical:
+
+1. Inventory and fully tear down `development`.
+2. Rebuild and accept `development` at one exact commit.
+3. Inventory and fully tear down `main`.
+4. Rebuild and accept `main` at one exact commit.
+5. Run the cross-branch isolation checks.
+6. Run the direct A2A suite independently in one fresh session per branch.
+7. Record Gates A through F and the cold-rebuild evidence.
+
+Evidence from one branch never satisfies the other.
+
+## CI policy
+
+Ordinary pull-request and push CI runs only offline checks. It must never receive live platform
+credentials or call destructive profiles. A future hosted live workflow must use an isolated,
+explicitly authorized backend, require manual dispatch, retain its evidence artifact, and enforce
+the same three confirmations. Do not schedule destructive tests against a shared environment.

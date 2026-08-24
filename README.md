@@ -47,7 +47,9 @@ than through a separate manual build-and-deploy recipe.
 
 Start with the [single tutorial](docs/index.md). The
 [maintainer design contract](docs/design-contract.md) defines what the same tutorial must continue
-to teach; it is not a second tutorial.
+to teach; it is not a second tutorial. Maintainers use the separate
+[integration-testing and clean-rebuild procedure](docs/integration-testing.md) to produce
+resumable live evidence without placing destructive operations in the beginner path.
 
 Run the offline quality gates from the Project root:
 

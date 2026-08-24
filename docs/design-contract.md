@@ -99,6 +99,52 @@ Branch: main
 Unknown ownership, ambiguous Project identity, unauthorized environment, or unexplained dirty Git
 state blocks shared-state execution.
 
+## Maintenance integration-test contract
+
+The repository owns its live integration inventory, partial-teardown, full-teardown, resume, and
+rebuilt-inventory acceptance procedure. The canonical operator documentation is
+`docs/integration-testing.md`, and the executable interface is `mainsequence-tutorial-test`.
+External maintenance automation may invoke that interface and retain its evidence; it must not
+maintain another resource-selection or deletion algorithm.
+
+The integration system has four layers with different cost and authority:
+
+1. offline tests validate code, fixtures, contracts, workflow structure, teardown planning, safety,
+   idempotence, and interrupted-run resume without calling the platform;
+2. live inventory reads and normalizes the exact current Git-resolved ProjectBranch state without
+   mutation;
+3. partial teardown selects one component while preserving every unselected tutorial component;
+4. a full cold rebuild removes and recreates all tutorial-owned operational state in one branch.
+
+During blocker investigation, use the narrowest partial profile that reproduces the failed
+contract. Before the complete maintenance run can pass, perform one full cold rebuild of
+`development` and one of `main`, then re-run the cross-branch, consumer, JobRun, and agent gates.
+Repeated full rebuilds are not a substitute for resuming the exact interrupted durable operation.
+
+Every destructive run is plan-based. A read-only inventory records public UIDs, ProjectBranch and
+Environment ownership, dependencies, active-run state, Git revision, and a stable hash. Applying
+the plan requires the exact backend origin, canonical Project UID, and plan hash; it also requires
+a clean worktree, no active tutorial JobRun or DeploymentRun, and unchanged inventory. The journal
+persists each result before the next action so a later process resumes rather than repeating
+successful deletes.
+
+Partial profiles cover API, dashboard, scheduled pipeline, Project Coding Agent, deployments, and
+data. Full branch teardown composes those same tested selectors. It removes releases before their
+generated Jobs, agents before executor images, child images before selected base images, and
+provider tables before the Alembic registry. The data target set comes from
+`migration.metatable_models` plus the provider registry, so immutable migration history such as
+the legacy daily-price table is included even though it is no longer a learner product table.
+
+No profile deletes the logical Project, ProjectBranches, Organization Environments, Git state,
+public catalog images, provider credentials, immutable run evidence, or another Project's state.
+The runner uses supported SDK operations with normal protection checks. It never uses raw database
+or Kubernetes deletion, accepts an Environment selector, or enables a protection override.
+
+The rebuilt-inventory gate proves exact durable target counts, automatic deployment policy, CORS,
+complete migration-provider state, and exact-commit images and Jobs. It does not replace live API,
+real-data, Command Center, CLI/MCP parity, or direct A2A evidence. Ordinary CI remains offline and
+non-destructive; live destructive execution requires a separately authorized backend.
+
 ## Agent-enriched Project contract
 
 A supported Project checkout includes project-specific instructions plus versioned Main Sequence
@@ -552,6 +598,8 @@ portion required for the product and links advanced detail outside the required 
 - `uv run ruff check .`
 - `uv run --group docs mkdocs build --strict`
 - `git diff --check`
+- teardown planning, scope preservation, dependency ordering, hash confirmation, interruption
+  resume, and repeat-run idempotence pass entirely offline;
 
 ### Gate B — live source and platform data
 
@@ -596,6 +644,8 @@ portion required for the product and links advanced detail outside the required 
   Environment identities without accepting an Environment selector;
 - the same authenticated human can save different application preferences in main and development,
   and refreshing development market data does not modify production rows.
+- the final maintenance acceptance includes one journaled full teardown and cold rebuild for each
+  canonical branch; partial rebuild evidence alone does not satisfy this final proof.
 
 ### Gate E — beginner evaluation
 
@@ -640,11 +690,15 @@ URL. A blocked run resumes from its recorded checkpoint after the issue is resol
 
 ## Scope boundaries
 
-The required tutorial does not teach trading advice, production feed licensing, intraday data,
+The required learner path does not teach trading advice, production feed licensing, intraday data,
 portfolio construction, forecasting, authentication tokens in browsers, raw backend payloads,
 manual environment selection, advanced Alembic theory, destructive table cleanup, or alternative
 frontend architectures. The Tutorial Helper does not add a generic platform-support surface,
 autonomous mutations, or an environment-selection mechanism.
+
+Destructive cleanup exists only in the maintainer-facing integration procedure. It is not a
+learner checkpoint or a capability the Tutorial Helper may perform without separate explicit
+maintenance authority.
 
 Those subjects may be referenced after checkpoint 11. They must not become optional branches or
 additional tutorials inside this one required learning path.

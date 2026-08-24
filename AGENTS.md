@@ -26,6 +26,10 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Pro
   runs may call the documented no-key Yahoo Finance source; automated tests must stay offline.
 - Declare durable Project, table, Job, API, and Command Center contract identities once in
   `src/mainsequence_sdk_tutorial/contracts.py`.
+- For live maintenance, read `docs/integration-testing.md` and route tutorial-owned partial or full
+  branch teardown through `mainsequence-tutorial-test`. Never reconstruct the deletion order in an
+  external task or hand-delete around its exact-identity, clean-worktree, active-run, dry-run, and
+  confirmation gates.
 - Treat `0001_initial_tutorial_product.py` as immutable migration history. Evolve the schema with a
   new revision.
 - Pin external Command Center wire contracts under `contracts/command-center-sdk/` and validate API

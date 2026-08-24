@@ -10,6 +10,8 @@ from mainsequence.meta_tables import schema_table_name
 
 PROJECT_NAME = "mainsequence-sdk-tutorial"
 EXPECTED_PROJECT_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"
+EXPECTED_REPOSITORY = "github.com/mainsequence-projects/mainsequence-sdk-tutorial"
+PROJECT_AGENT_NAME = "MainSequence Tutorial Helper"
 PROJECT_TABLE_APP = "mainsequence_sdk_tutorial"
 METATABLE_NAMESPACE = "mainsequence-sdk-tutorial"
 

@@ -1,0 +1,382 @@
+"""Current-SDK adapter for one Git-resolved tutorial ProjectBranch."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import yaml
+from mainsequence.client.agent_runtime_models import Agent
+from mainsequence.client.exceptions import NotFoundError
+from mainsequence.client.metatables.core import MetaTable
+from mainsequence.client.models_foundry import Project, ProjectImage
+from mainsequence.client.models_helpers import DeploymentRun, Job, JobRun, ResourceRelease
+from mainsequence.client.utils import API_ENDPOINT
+from mainsequence.project_context import get_project_runtime_context
+
+from mainsequence_sdk_tutorial.contracts import (
+    EXPECTED_PROJECT_UID,
+    EXPECTED_REPOSITORY,
+    JOB_ENTRYPOINT,
+    JOB_NAME,
+    PROJECT_AGENT_NAME,
+    PROJECT_NAME,
+)
+from mainsequence_sdk_tutorial.migrations import migration
+
+from .models import Component, Inventory, InventoryResource, ResourceKind
+from .runner import normalized_origin
+
+ACTIVE_JOB_RUN_STATUSES = frozenset({"PENDING", "RUNNING"})
+ACTIVE_DEPLOYMENT_STATES = frozenset({"queued", "running"})
+WORKFLOW_PATH = Path(".mainsequence/workflows/tutorial-releases.yaml")
+
+
+def _required_uid(value: Any, label: str) -> str:
+    uid = str(getattr(value, "uid", "") or "").strip()
+    if not uid:
+        raise RuntimeError(f"{label} has no public UID.")
+    return uid
+
+
+def _optional_uid(value: Any) -> str | None:
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        raw = value.get("uid")
+    else:
+        raw = getattr(value, "uid", None)
+    uid = str(raw or "").strip()
+    return uid or None
+
+
+def _string_value(value: Any) -> str:
+    """Serialize SDK string enums by their wire value, never their Python label."""
+
+    return str(getattr(value, "value", value) or "")
+
+
+def _api_origin(endpoint: str) -> str:
+    parsed = urlsplit(endpoint)
+    return normalized_origin(f"{parsed.scheme}://{parsed.netloc}")
+
+
+def _workflow_release_sources(project_root: Path) -> dict[tuple[str, str], str]:
+    document = yaml.safe_load((project_root / WORKFLOW_PATH).read_text(encoding="utf-8"))
+    sources: dict[tuple[str, str], str] = {}
+    for resource in document.get("resources", []):
+        if resource.get("kind") != "resource_release":
+            continue
+        spec = resource.get("spec") or {}
+        release_kind = str(spec.get("release_kind") or "")
+        resource_uid = str(spec.get("resource_uid") or "")
+        key = str(resource.get("key") or "")
+        if not release_kind or not resource_uid or not key:
+            raise RuntimeError("Every tutorial ResourceRelease workflow entry needs key and UID.")
+        if (release_kind, resource_uid) in sources:
+            raise RuntimeError(
+                "The tutorial workflow declares the same ResourceRelease source more than once."
+            )
+        sources[(release_kind, resource_uid)] = key
+    return sources
+
+
+def _provider_table_contract() -> tuple[set[str], dict[str, set[str]], dict[str, int]]:
+    identifiers: set[str] = set()
+    dependencies: dict[str, set[str]] = {}
+    ranks: dict[str, int] = {}
+    identifier_by_table_name: dict[str, str] = {}
+    models = list(migration.metatable_models)
+    for index, model in enumerate(models):
+        identifier = str(model.__metatable_identifier__)
+        identifiers.add(identifier)
+        identifier_by_table_name[str(model.__table__.name)] = identifier
+        # Later provider entries are removed first. The registry remains last.
+        ranks[identifier] = len(models) - index
+
+    registry_identifier = str(migration.alembic_registry.__metatable_identifier__)
+    identifiers.add(registry_identifier)
+    ranks[registry_identifier] = 10_000
+    dependencies[registry_identifier] = set()
+
+    for model in models:
+        identifier = str(model.__metatable_identifier__)
+        model_dependencies = {registry_identifier}
+        for foreign_key in model.__table__.foreign_keys:
+            target_identifier = identifier_by_table_name.get(str(foreign_key.column.table.name))
+            if target_identifier:
+                model_dependencies.add(target_identifier)
+        dependencies[identifier] = model_dependencies
+    return identifiers, dependencies, ranks
+
+
+class SDKIntegrationAdapter:
+    """Inventory and delete tutorial-owned resources for the current Git branch."""
+
+    def __init__(self, project_root: Path) -> None:
+        self.project_root = project_root.resolve()
+
+    def _context(self):
+        context = get_project_runtime_context(project_dir=self.project_root)
+        if context.status != "resolved":
+            raise RuntimeError(f"Project context is not resolved: {context.detail}")
+        if context.project_uid != EXPECTED_PROJECT_UID:
+            raise RuntimeError(f"Unexpected Project UID {context.project_uid}.")
+        if context.canonical_repository_identity != EXPECTED_REPOSITORY:
+            raise RuntimeError(
+                f"Unexpected repository {context.canonical_repository_identity}."
+            )
+        if context.repository_branch not in {"main", "development"}:
+            raise RuntimeError(f"Unsupported tutorial branch {context.repository_branch}.")
+        if not context.project_branch_uid or not context.organization_project_environment_uid:
+            raise RuntimeError("ProjectBranch or Organization Environment context is missing.")
+        return context
+
+    def snapshot(self) -> Inventory:
+        context = self._context()
+        branch_uid = str(context.project_branch_uid)
+        environment_uid = str(context.organization_project_environment_uid)
+        project = Project.get(uid=EXPECTED_PROJECT_UID)
+        if project.project_name != PROJECT_NAME:
+            raise RuntimeError(f"Unexpected Project name {project.project_name}.")
+
+        workflow_sources = _workflow_release_sources(self.project_root)
+        releases = [
+            release
+            for release in ResourceRelease.filter(project_branch_uid=branch_uid)
+            if (_string_value(release.release_kind), str(release.resource_uid))
+            in workflow_sources
+        ]
+        release_job_components: dict[str, Component] = {}
+        resources: list[InventoryResource] = []
+        for release in releases:
+            release_uid = _required_uid(release, "ResourceRelease")
+            release_kind = _string_value(release.release_kind)
+            component = (
+                Component.API if release_kind == "fastapi" else Component.DASHBOARD
+            )
+            related_job_uid = str(release.related_job_uid or "").strip()
+            if related_job_uid:
+                release_job_components[related_job_uid] = component
+            resources.append(
+                InventoryResource(
+                    uid=release_uid,
+                    kind=ResourceKind.RESOURCE_RELEASE,
+                    component=component,
+                    name=str(release.name),
+                    project_branch_uid=branch_uid,
+                    organization_environment_uid=environment_uid,
+                    depends_on_uids=(related_job_uid,) if related_job_uid else (),
+                    metadata={
+                        "release_kind": release_kind,
+                        "resource_uid": str(release.resource_uid),
+                        "automatic_deployment": bool(release.automatic_deployment),
+                        "automatic_redeployment_tag_regex": (
+                            release.automatic_redeployment_policy.tag_regex
+                            if release.automatic_redeployment_policy
+                            else None
+                        ),
+                        "cors_allowed_origins": list(release.cors_allowed_origins or []),
+                        "workflow_key": workflow_sources[
+                            (release_kind, str(release.resource_uid))
+                        ],
+                    },
+                )
+            )
+
+        jobs = list(Job.filter(project_branch_uid=branch_uid))
+        tutorial_jobs: list[Job] = []
+        for job in jobs:
+            job_uid = _required_uid(job, "Job")
+            if job_uid in release_job_components:
+                component = release_job_components[job_uid]
+            elif job.name == JOB_NAME and job.execution_path == JOB_ENTRYPOINT:
+                component = Component.PIPELINE
+            else:
+                continue
+            tutorial_jobs.append(job)
+            resources.append(
+                InventoryResource(
+                    uid=job_uid,
+                    kind=ResourceKind.JOB,
+                    component=component,
+                    name=str(job.name),
+                    project_branch_uid=branch_uid,
+                    organization_environment_uid=environment_uid,
+                    depends_on_uids=(str(job.related_image_uid),)
+                    if job.related_image_uid
+                    else (),
+                    metadata={
+                        "execution_path": job.execution_path,
+                        "generated_for_release": job_uid in release_job_components,
+                        "automatic_deployment": bool(job.automatic_deployment),
+                        "automatic_redeployment_tag_regex": (
+                            job.automatic_redeployment_policy.tag_regex
+                            if job.automatic_redeployment_policy
+                            else None
+                        ),
+                        "commit": str(job.project_repo_hash or ""),
+                    },
+                )
+            )
+
+        visible_agents = Agent.filter(
+            organization_project_environment_uid=environment_uid,
+            agent_type="project-executor",
+        )
+        for agent in visible_agents:
+            if agent.project_branch_uid != branch_uid or agent.name != PROJECT_AGENT_NAME:
+                continue
+            resources.append(
+                InventoryResource(
+                    uid=_required_uid(agent, "Agent"),
+                    kind=ResourceKind.AGENT,
+                    component=Component.AGENT,
+                    name=str(agent.name),
+                    project_branch_uid=branch_uid,
+                    organization_environment_uid=environment_uid,
+                    metadata={
+                        "agent_type": str(agent.agent_type),
+                        "agent_service_uid": agent.agent_service_uid,
+                        "automatic_deployment": bool(
+                            agent.agent_service_automatic_deployment
+                        ),
+                        "llm_provider": str(agent.llm_provider),
+                        "llm_model": str(agent.llm_model),
+                    },
+                )
+            )
+
+        images = list(ProjectImage.filter(related_project_branch_uid=branch_uid))
+        for image in images:
+            base_image_uid = _optional_uid(image.base_image)
+            resources.append(
+                InventoryResource(
+                    uid=_required_uid(image, "ProjectImage"),
+                    kind=ResourceKind.PROJECT_IMAGE,
+                    component=Component.IMAGE,
+                    name=str(image.title or image.key),
+                    project_branch_uid=branch_uid,
+                    organization_environment_uid=environment_uid,
+                    depends_on_uids=(base_image_uid,) if base_image_uid else (),
+                    metadata={
+                        "commit": str(image.project_repo_hash or ""),
+                        "is_ready": bool(image.is_ready),
+                        "is_executor_image": base_image_uid is not None,
+                    },
+                )
+            )
+
+        identifiers, table_dependencies, table_ranks = _provider_table_contract()
+        meta_tables = list(MetaTable.filter(identifier__in=sorted(identifiers)))
+        metatable_uid_by_identifier = {
+            str(table.identifier): _required_uid(table, "MetaTable") for table in meta_tables
+        }
+        for table in meta_tables:
+            identifier = str(table.identifier)
+            provider_key = str(table.migration_provider_key or "")
+            if provider_key != migration.migration_provider_key:
+                raise RuntimeError(
+                    f"MetaTable {identifier} is not owned by the tutorial migration provider."
+                )
+            dependency_uids = tuple(
+                sorted(
+                    metatable_uid_by_identifier[dependency]
+                    for dependency in table_dependencies.get(identifier, set())
+                    if dependency in metatable_uid_by_identifier
+                )
+            )
+            resources.append(
+                InventoryResource(
+                    uid=_required_uid(table, "MetaTable"),
+                    kind=ResourceKind.META_TABLE,
+                    component=Component.DATA,
+                    name=identifier,
+                    project_branch_uid=branch_uid,
+                    organization_environment_uid=environment_uid,
+                    depends_on_uids=dependency_uids,
+                    metadata={
+                        "identifier": identifier,
+                        "migration_provider_key": provider_key,
+                        "physical_table_name": table.physical_table_name,
+                        "delete_rank": table_ranks[identifier],
+                    },
+                )
+            )
+
+        active_job_runs: list[str] = []
+        for job in tutorial_jobs:
+            for run in JobRun.filter(job__uid=_required_uid(job, "Job")):
+                if str(run.status or "").upper() in ACTIVE_JOB_RUN_STATUSES:
+                    active_job_runs.append(_required_uid(run, "JobRun"))
+
+        active_deployment_runs = [
+            _required_uid(run, "DeploymentRun")
+            for run in DeploymentRun.filter(project_branch_uid=branch_uid)
+            if str(run.state or "").lower() in ACTIVE_DEPLOYMENT_STATES
+        ]
+        git_status = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=self.project_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        return Inventory(
+            project_uid=EXPECTED_PROJECT_UID,
+            project_name=PROJECT_NAME,
+            repository=EXPECTED_REPOSITORY,
+            repository_branch=context.repository_branch,
+            project_branch_uid=branch_uid,
+            organization_environment_uid=environment_uid,
+            git_commit=context.commit_sha,
+            git_dirty=bool(git_status.strip()),
+            backend_origin=_api_origin(API_ENDPOINT),
+            resources=tuple(resources),
+            active_job_run_uids=tuple(sorted(active_job_runs)),
+            active_deployment_run_uids=tuple(sorted(active_deployment_runs)),
+        )
+
+    def _model_and_kwargs(self, resource: InventoryResource):
+        if resource.kind is ResourceKind.RESOURCE_RELEASE:
+            return ResourceRelease, {}
+        if resource.kind is ResourceKind.AGENT:
+            return Agent, {
+                "organization_project_environment_uid": resource.organization_environment_uid
+            }
+        if resource.kind is ResourceKind.JOB:
+            return Job, {}
+        if resource.kind is ResourceKind.PROJECT_IMAGE:
+            return ProjectImage, {}
+        if resource.kind is ResourceKind.META_TABLE:
+            return MetaTable, {}
+        raise ValueError(f"Unsupported resource kind {resource.kind}.")
+
+    def exists(self, resource: InventoryResource) -> bool:
+        model, kwargs = self._model_and_kwargs(resource)
+        try:
+            instance = model.get(pk=resource.uid, **kwargs)
+        except NotFoundError:
+            return False
+        project_branch_uid = _optional_uid(
+            getattr(instance, "project_branch_uid", None)
+            or getattr(instance, "related_project_branch_uid", None)
+        )
+        if project_branch_uid and project_branch_uid != resource.project_branch_uid:
+            raise RuntimeError(f"Resource {resource.uid} moved to another ProjectBranch.")
+        environment_uid = _optional_uid(
+            getattr(instance, "organization_project_environment_uid", None)
+        )
+        if environment_uid and environment_uid != resource.organization_environment_uid:
+            raise RuntimeError(
+                f"Resource {resource.uid} moved to another Organization Environment."
+            )
+        return True
+
+    def delete(self, resource: InventoryResource) -> None:
+        model, _ = self._model_and_kwargs(resource)
+        # Default MetaTable deletion deliberately keeps every protection check.
+        # Dependencies are removed explicitly by the generated plan.
+        model.destroy_by_uid(resource.uid)

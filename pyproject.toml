@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.41"
+version = "0.1.42"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -19,6 +19,7 @@ dependencies = [
 
 [project.scripts]
 mainsequence-tutorial-helper = "mainsequence_sdk_tutorial.tutorial_helper_cli:main"
+mainsequence-tutorial-test = "mainsequence_sdk_tutorial.integration_testing.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -35,6 +36,12 @@ docs = [
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
+markers = [
+  "live: requires an authenticated non-production Main Sequence backend",
+  "destructive: deletes explicitly confirmed tutorial-owned live resources",
+  "external: calls an external data or platform service",
+  "a2a: communicates with a deployed Project Coding Agent",
+]
 
 [tool.ruff]
 line-length = 100                 # Max line length for Ruff/Black.

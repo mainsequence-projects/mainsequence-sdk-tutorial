@@ -1195,3 +1195,8 @@ You can now describe the whole product, including its agent surface:
 Checkpoint proof: the CLI retrieves canonical checkpoint text, the repository source card and
 project-owned skill agree with that behavior, and the deployed helper answers the boundary
 questions truthfully through its runtime Agent surface.
+
+Maintainers who need to reset and re-verify the deployed product use the separate
+[integration-testing and clean-rebuild procedure](integration-testing.md). It is intentionally
+outside this beginner path because its exact-UID deletion safeguards and operational evidence are
+maintenance responsibilities, not learner prerequisites.

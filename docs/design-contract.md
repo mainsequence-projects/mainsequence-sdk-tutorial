@@ -141,7 +141,10 @@ the legacy daily-price table is included even though it is no longer a learner p
 No profile deletes the logical Project, ProjectBranches, Organization Environments, Git state,
 public catalog images, provider credentials, immutable run evidence, or another Project's state.
 The runner uses supported SDK operations with normal protection checks. It never uses raw database
-or Kubernetes deletion, accepts an Environment selector, or enables a protection override.
+or Kubernetes deletion and always accepts an Environment selector. For an exact planned
+Alembic-managed MetaTable UID, it uses the SDK's explicitly confirmed cascade-delete operation with
+the schema-management override enabled and both referencing-resource cascade options disabled.
+It never overrides ordinary deletion protection or expands the target set beyond the reviewed plan.
 
 The rebuilt-inventory gate proves exact durable target counts, automatic deployment policy, CORS,
 complete migration-provider state, and exact-commit images and Jobs. It does not replace live API,

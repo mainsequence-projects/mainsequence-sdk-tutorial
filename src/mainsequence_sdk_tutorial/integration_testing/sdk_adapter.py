@@ -12,7 +12,13 @@ from mainsequence.client.agent_runtime_models import Agent
 from mainsequence.client.exceptions import NotFoundError
 from mainsequence.client.metatables.core import MetaTable
 from mainsequence.client.models_foundry import Project, ProjectImage
-from mainsequence.client.models_helpers import DeploymentRun, Job, JobRun, ResourceRelease
+from mainsequence.client.models_helpers import (
+    DeploymentRun,
+    Job,
+    JobRun,
+    ProjectResource,
+    ResourceRelease,
+)
 from mainsequence.client.utils import API_ENDPOINT
 from mainsequence.project_context import get_project_runtime_context
 
@@ -142,16 +148,43 @@ class SDKIntegrationAdapter:
         if project.project_name != PROJECT_NAME:
             raise RuntimeError(f"Unexpected Project name {project.project_name}.")
 
-        workflow_sources = _workflow_release_sources(self.project_root)
-        releases = [
-            release
-            for release in ResourceRelease.filter(project_branch_uid=branch_uid)
-            if (_string_value(release.release_kind), str(release.resource_uid))
-            in workflow_sources
-        ]
+        declared_workflow_sources = _workflow_release_sources(self.project_root)
+        workflow_sources: dict[tuple[str, str], str] = {}
+        for (release_kind, source_uid), workflow_key in declared_workflow_sources.items():
+            source = ProjectResource.get(pk=source_uid)
+            if str(source.project_branch_uid) != branch_uid:
+                raise RuntimeError(
+                    f"Workflow source {source_uid} belongs to another ProjectBranch."
+                )
+            source_path = str(source.path or "").strip()
+            if not source_path:
+                raise RuntimeError(f"Workflow source {source_uid} has no repository path.")
+            source_key = (release_kind, source_path)
+            if source_key in workflow_sources:
+                raise RuntimeError(
+                    "The tutorial workflow declares the same release kind and path more "
+                    "than once."
+                )
+            workflow_sources[source_key] = workflow_key
+
+        releases: list[tuple[ResourceRelease, ResourceRelease, ProjectResource]] = []
+        for release_summary in ResourceRelease.filter(project_branch_uid=branch_uid):
+            release_uid = _required_uid(release_summary, "ResourceRelease")
+            release_detail = ResourceRelease.get(pk=release_uid)
+            current_source = ProjectResource.get(pk=str(release_detail.resource_uid))
+            if str(current_source.project_branch_uid) != branch_uid:
+                raise RuntimeError(
+                    f"ResourceRelease {release_uid} points to another ProjectBranch."
+                )
+            release_source = (
+                _string_value(release_detail.release_kind),
+                str(current_source.path or ""),
+            )
+            if release_source in workflow_sources:
+                releases.append((release_summary, release_detail, current_source))
         release_job_components: dict[str, Component] = {}
         resources: list[InventoryResource] = []
-        for release in releases:
+        for release_summary, release, current_source in releases:
             release_uid = _required_uid(release, "ResourceRelease")
             release_kind = _string_value(release.release_kind)
             component = (
@@ -165,13 +198,14 @@ class SDKIntegrationAdapter:
                     uid=release_uid,
                     kind=ResourceKind.RESOURCE_RELEASE,
                     component=component,
-                    name=str(release.name),
+                    name=str(release_summary.name or release.name or release_uid),
                     project_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
                     depends_on_uids=(related_job_uid,) if related_job_uid else (),
                     metadata={
                         "release_kind": release_kind,
                         "resource_uid": str(release.resource_uid),
+                        "resource_path": str(current_source.path or ""),
                         "automatic_deployment": bool(release.automatic_deployment),
                         "automatic_redeployment_tag_regex": (
                             release.automatic_redeployment_policy.tag_regex
@@ -180,7 +214,7 @@ class SDKIntegrationAdapter:
                         ),
                         "cors_allowed_origins": list(release.cors_allowed_origins or []),
                         "workflow_key": workflow_sources[
-                            (release_kind, str(release.resource_uid))
+                            (release_kind, str(current_source.path or ""))
                         ],
                     },
                 )

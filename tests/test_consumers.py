@@ -232,7 +232,7 @@ def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
     assert payload["requested_by"] == {"uid": USER_UID, "username": "jose"}
     assert "job_uid" not in payload
     assert "project_branch_uid" not in payload
-    assert "organization_project_environment_uid" not in payload
+    assert "organization_environment_uid" not in payload
 
 
 def test_openapi_exposes_refresh_action_and_status() -> None:

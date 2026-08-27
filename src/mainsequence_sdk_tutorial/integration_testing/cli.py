@@ -112,11 +112,14 @@ def _status(args: argparse.Namespace) -> int:
     return 0
 
 
-def _verify_inventory(args: argparse.Namespace) -> int:
-    inventory = Inventory.from_dict(read_json(Path(args.inventory)))
+def _verify(args: argparse.Namespace) -> int:
+    """Evaluate a fresh live backend snapshot; saved JSON is never an input."""
+
+    inventory = _adapter(args.project_root).snapshot()
     report = acceptance_report(inventory)
-    if args.output:
-        write_json(Path(args.output), report)
+    output_dir = Path(args.output_dir)
+    write_json(output_dir / "inventory-live.json", inventory.to_dict())
+    write_json(output_dir / "acceptance-live.json", report)
     _print(report)
     return 0 if report["status"] == "passed" else 1
 
@@ -157,12 +160,12 @@ def build_parser() -> argparse.ArgumentParser:
     status.set_defaults(handler=_status)
 
     verify = subcommands.add_parser(
-        "verify-inventory",
-        help="Evaluate one rebuilt branch's durable integration inventory.",
+        "verify",
+        help="Contact the backend and evaluate one fresh live branch inventory.",
     )
-    verify.add_argument("--inventory", required=True)
-    verify.add_argument("--output")
-    verify.set_defaults(handler=_verify_inventory)
+    verify.add_argument("--project-root", default=".")
+    verify.add_argument("--output-dir", required=True)
+    verify.set_defaults(handler=_verify)
     return parser
 
 

@@ -51,7 +51,8 @@ to teach; it is not a second tutorial. Maintainers use the separate
 [integration-testing and clean-rebuild procedure](docs/integration-testing.md) to produce
 resumable live evidence without placing destructive operations in the beginner path.
 
-Run the offline quality gates from the Project root:
+Run the local code-quality checks from the Project root. These checks do not evaluate the live
+Main Sequence tutorial and never count as platform evidence:
 
 ```bash
 uv sync
@@ -60,7 +61,8 @@ uv run ruff check .
 uv run --group docs mkdocs build --strict
 ```
 
-Tests use a recorded real-data fixture and never call Yahoo. A live DataNode run uses `yfinance`
+Tests use a recorded real-data fixture and never call Yahoo. The tutorial evaluation itself is
+always live and contacts the configured backend. A live DataNode run uses `yfinance`
 and therefore needs network access, is intended for education, and remains subject to Yahoo's
 availability and terms of use.
 

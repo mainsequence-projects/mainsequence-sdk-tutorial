@@ -22,8 +22,8 @@ def _context(
             uid=branch_uid,
             project_uid="project-uid",
             repository_branch=branch,
-            organization_project_environment_uid=environment_uid,
-            organization_project_environment_name=branch,
+            organization_environment_uid=environment_uid,
+            organization_environment_name=branch,
         )
         if status == "resolved"
         else None
@@ -32,7 +32,7 @@ def _context(
         status=status,
         project_uid="project-uid" if status == "resolved" else None,
         project_branch_uid=branch_uid if status == "resolved" else None,
-        organization_project_environment_uid=environment_uid,
+        organization_environment_uid=environment_uid,
         project_branch=project_branch,
         repository_branch=branch,
         repository_ref=f"refs/heads/{branch}",

@@ -68,7 +68,7 @@ consumer contracts. Required learner files must not be copied from another repos
 tutorial.
 
 The ProjectBranch implies its backend-assigned Organization Environment. Learner code and API
-payloads never supply `organization_project_environment_uid`. The complete tutorial uses two
+payloads never supply `organization_environment_uid`. The complete tutorial uses two
 branches of this one logical Project:
 
 | Repository branch | Backend assignment | Tutorial experience |
@@ -107,14 +107,17 @@ rebuilt-inventory acceptance procedure. The canonical operator documentation is
 External maintenance automation may invoke that interface and retain its evidence; it must not
 maintain another resource-selection or deletion algorithm.
 
-The integration system has four layers with different cost and authority:
+The evaluation system has three live layers with different cost and authority:
 
-1. offline tests validate code, fixtures, contracts, workflow structure, teardown planning, safety,
-   idempotence, and interrupted-run resume without calling the platform;
-2. live inventory reads and normalizes the exact current Git-resolved ProjectBranch state without
+1. live inventory reads and normalizes the exact current Git-resolved ProjectBranch state without
    mutation;
-3. partial teardown selects one component while preserving every unselected tutorial component;
-4. a full cold rebuild removes and recreates all tutorial-owned operational state in one branch.
+2. partial teardown selects and rebuilds one component while preserving every unselected tutorial
+   component;
+3. a full cold rebuild removes and recreates all tutorial-owned operational state in one branch.
+
+An evaluation that does not contact the configured backend is not a tutorial evaluation. Local
+code checks may catch repository defects before live execution, but they satisfy no platform
+checkpoint and contribute no passing live evidence.
 
 During blocker investigation, use the narrowest partial profile that reproduces the failed
 contract. Before the complete maintenance run can pass, perform one full cold rebuild of
@@ -142,8 +145,8 @@ or Kubernetes deletion, accepts an Environment selector, or enables a protection
 
 The rebuilt-inventory gate proves exact durable target counts, automatic deployment policy, CORS,
 complete migration-provider state, and exact-commit images and Jobs. It does not replace live API,
-real-data, Command Center, CLI/MCP parity, or direct A2A evidence. Ordinary CI remains offline and
-non-destructive; live destructive execution requires a separately authorized backend.
+real-data, Command Center, CLI/MCP parity, or direct A2A evidence. Ordinary CI does not run or pass
+the tutorial evaluation; live destructive execution requires a separately authorized backend.
 
 ## Agent-enriched Project contract
 
@@ -579,7 +582,7 @@ portion required for the product and links advanced detail outside the required 
 |---|---|---|
 | 0 | Project-local agent skills and ownership boundaries | SDK version equals sentinel pin; learner can explain what skills do and do not do |
 | 1 | Canonical Project, ProjectBranch, environment derivation, authentication, Git state | Exact Project UID/branch and known working-tree state |
-| 2 | One connected architecture and offline reproducibility | Tests and lint pass; all referenced files and fixture provenance exist |
+| 2 | One connected architecture and deterministic repository checks | Local code checks pass; all referenced files and fixture provenance exist, but this is not live evaluation evidence |
 | 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
 | 4 | Source and transformation DataNode dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | APIDataNode rows plus temporary grant/add/remove evidence |
@@ -592,14 +595,15 @@ portion required for the product and links advanced detail outside the required 
 
 ## Verification gates
 
-### Gate A — offline implementation
+### Gate A — repository preflight, not platform evidence
 
 - `uv run pytest`
 - `uv run ruff check .`
 - `uv run --group docs mkdocs build --strict`
 - `git diff --check`
-- teardown planning, scope preservation, dependency ordering, hash confirmation, interruption
-  resume, and repeat-run idempotence pass entirely offline;
+
+Gate A prevents broken source from entering the live run. It cannot pass the tutorial evaluation
+without Gates B through F, all of which require the configured backend or deployed surfaces.
 
 ### Gate B — live source and platform data
 

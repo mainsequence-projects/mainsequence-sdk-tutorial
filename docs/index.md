@@ -15,8 +15,8 @@ and permission to create its data and runtime resources. Run every command from 
 
 The live source is Yahoo Finance through `yfinance`. It requires no API key and is appropriate for
 this educational exercise, but it is not a promised production feed. Provider availability and
-data usage remain subject to Yahoo's terms. Offline tests use the recorded fixture in
-`tests/fixtures/` and never call the network.
+data usage remain subject to Yahoo's terms. Ordinary code tests use the recorded fixture in
+`tests/fixtures/` and never substitute for the live tutorial run.
 
 Never display, paste, or commit `.env`. The file binds this checkout to its Project and may contain
 authentication material.
@@ -92,7 +92,7 @@ Branch: main
 ```
 
 The branch implies its backend-assigned Organization Environment. Application code must not ask a
-learner to provide an `organization_project_environment_uid`.
+learner to provide an `organization_environment_uid`.
 
 If authentication has expired, use the supported login flow and then refresh this checkout's
 token without printing it:
@@ -106,7 +106,8 @@ working tree already contains changes that belong to someone else.
 
 ## Checkpoint 2 — inspect one connected product
 
-Install the declared dependencies and run the offline gates:
+Install the declared dependencies and run the local code checks. These checks catch source errors;
+they do not prove that the live platform works:
 
 ```bash
 uv sync
@@ -145,14 +146,15 @@ The important files are:
 | `contracts/command-center-sdk/` | Wire schemas pinned to one Command Center SDK Git commit |
 | `api/tutorial_api/main.py` | Thin HTTP routes over the published data |
 | `dashboards/tutorial_price_dashboard/app.py` | A consumer of those HTTP routes, not another database reader |
-| `tests/fixtures/` | Recorded real observations that keep tests offline and reproducible |
+| `tests/fixtures/` | Recorded real observations that keep ordinary code checks deterministic |
 
 The three instruments are SPY, QQQ, and IWM. They track different parts of the US equity market,
 so their prices and measurements have a real interpretation. Nothing in the pipeline generates a
 random price.
 
-Checkpoint proof: all offline gates pass, and you can point from the external source through both
-DataNodes to the two API consumers.
+Checkpoint proof: the local code checks pass, and you can point from the external source through
+both DataNodes to the two API consumers. The maintenance evaluation still requires live backend
+evidence for the corresponding platform behavior.
 
 ## Checkpoint 3 — migrate and seed the data contracts
 
@@ -1145,7 +1147,7 @@ example or invent its fields. Retrieve the current template for the exact Projec
 the backend's read-only validator before committing. This Project uses workflow API `2.1.0` for
 the Project Coding Agent and the FastAPI browser-origin policy.
 
-Run the offline gates and sync the repository using the same exact-revision discipline from
+Run the local code checks and sync the repository using the same exact-revision discipline from
 checkpoint 9. The pushed workflow tells the backend to build the Project Executor image and deploy
 the agent. That executor image adds the coding-agent runtime to the verified Project source. It
 inherits the pushed ProjectBranch and source provenance; it does not clone or choose another

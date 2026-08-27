@@ -172,6 +172,9 @@ def acceptance_report(inventory: Inventory) -> dict[str, Any]:
     checks = evaluate_rebuilt_inventory(inventory)
     return {
         "status": "passed" if all(check.passed for check in checks) else "failed",
+        "evidence_source": "live_backend_snapshot",
+        "backend_origin": inventory.backend_origin,
+        "inventory_created_at": inventory.created_at,
         "inventory_hash": inventory.inventory_hash,
         "project_uid": inventory.project_uid,
         "branch": inventory.repository_branch,

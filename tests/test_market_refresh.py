@@ -58,7 +58,7 @@ def _run(
         project_name=PROJECT_NAME,
         project_branch_uid=BRANCH_UID,
         project_branch_name=BRANCH_NAME,
-        organization_project_environment_uid=ENVIRONMENT_UID,
+        organization_environment_uid=ENVIRONMENT_UID,
         job_uid=JOB_UID,
         job_name="MainSequence SDK Tutorial - Market Pipeline Update",
         status=status,

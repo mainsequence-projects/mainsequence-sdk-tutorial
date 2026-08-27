@@ -129,9 +129,9 @@ def deployment_context(
         }
 
     project_branch = getattr(context, "project_branch", None)
-    environment_uid = _value(context, "organization_project_environment_uid")
+    environment_uid = _value(context, "organization_environment_uid")
     environment_name = _value(
-        project_branch, "organization_project_environment_name"
+        project_branch, "organization_environment_name"
     )
     environment_resolved = bool(environment_uid)
 

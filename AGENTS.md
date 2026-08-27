@@ -23,7 +23,8 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Pro
 - The taught product is one connected market-data flow: real public ETF bars -> measured returns
   and volatility -> a contract-bearing FastAPI API -> Command Center and Streamlit consumers.
 - Never replace the recorded market fixture with invented or random observations. Live producer
-  runs may call the documented no-key Yahoo Finance source; automated tests must stay offline.
+  runs may call the documented no-key Yahoo Finance source; ordinary code tests use the recorded
+  fixture and are never accepted as evidence that the live tutorial works.
 - Declare durable Project, table, Job, API, and Command Center contract identities once in
   `src/mainsequence_sdk_tutorial/contracts.py`.
 - For live maintenance, read `docs/integration-testing.md` and route tutorial-owned partial or full

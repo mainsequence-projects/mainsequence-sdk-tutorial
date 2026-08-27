@@ -130,14 +130,14 @@ class SDKIntegrationAdapter:
             )
         if context.repository_branch not in {"main", "development"}:
             raise RuntimeError(f"Unsupported tutorial branch {context.repository_branch}.")
-        if not context.project_branch_uid or not context.organization_project_environment_uid:
+        if not context.project_branch_uid or not context.organization_environment_uid:
             raise RuntimeError("ProjectBranch or Organization Environment context is missing.")
         return context
 
     def snapshot(self) -> Inventory:
         context = self._context()
         branch_uid = str(context.project_branch_uid)
-        environment_uid = str(context.organization_project_environment_uid)
+        environment_uid = str(context.organization_environment_uid)
         project = Project.get(uid=EXPECTED_PROJECT_UID)
         if project.project_name != PROJECT_NAME:
             raise RuntimeError(f"Unexpected Project name {project.project_name}.")
@@ -223,7 +223,7 @@ class SDKIntegrationAdapter:
             )
 
         visible_agents = Agent.filter(
-            organization_project_environment_uid=environment_uid,
+            organization_environment_uid=environment_uid,
             agent_type="project-executor",
         )
         for agent in visible_agents:
@@ -344,7 +344,7 @@ class SDKIntegrationAdapter:
             return ResourceRelease, {}
         if resource.kind is ResourceKind.AGENT:
             return Agent, {
-                "organization_project_environment_uid": resource.organization_environment_uid
+                "organization_environment_uid": resource.organization_environment_uid
             }
         if resource.kind is ResourceKind.JOB:
             return Job, {}
@@ -367,7 +367,7 @@ class SDKIntegrationAdapter:
         if project_branch_uid and project_branch_uid != resource.project_branch_uid:
             raise RuntimeError(f"Resource {resource.uid} moved to another ProjectBranch.")
         environment_uid = _optional_uid(
-            getattr(instance, "organization_project_environment_uid", None)
+            getattr(instance, "organization_environment_uid", None)
         )
         if environment_uid and environment_uid != resource.organization_environment_uid:
             raise RuntimeError(

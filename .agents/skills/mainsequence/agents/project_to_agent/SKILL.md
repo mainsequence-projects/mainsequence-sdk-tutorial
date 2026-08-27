@@ -152,6 +152,20 @@ Each project skill must correspond to a real, verified project capability.
 Give it a narrow trigger, explicit inputs and outputs, concrete validation, and
 clear stop conditions.
 
+Project Executor images already contain the prepared project environment.
+Runtime command examples in project-owned skills must invoke the installed
+project console scripts directly from `PATH`. They must not use `uv run`,
+`uv sync`, `uv venv`, `uv pip install`, `pip install`, or another command that
+creates or mutates a Python virtual environment while handling a request. If an
+expected console script is absent, stop and report an executor-image build
+defect; do not install dependencies or construct a replacement environment
+inside the running pod.
+
+Write executable examples in shell-fenced Markdown blocks so deployment can
+validate them deterministically. Project Coding Agent deployment rejects a
+referenced project-owned skill whose shell commands bootstrap or mutate a
+Python environment. This validation is static and does not execute the command.
+
 Do not create a skill merely to make the agent appear more capable. If the
 underlying behavior is missing, report the gap and implement it only when the
 user authorizes that project work.
@@ -166,6 +180,7 @@ The source card owns stable repository-authored information:
 - a meaningful human-facing agent name;
 - a truthful description;
 - the project agent definition version; and
+- the stable Main Sequence A2A response-kind profile; and
 - project-owned skill descriptions and their repository paths.
 
 Do not encode the ProjectBranch UID or branch name into the agent name. The
@@ -179,6 +194,19 @@ Use this source shape:
   "name": "Portfolio Risk Analyst",
   "description": "Reviews portfolio risk using the verified capabilities of this project.",
   "version": "1.0.0",
+  "capabilities": {
+    "extensions": [
+      {
+        "uri": "https://mainsequence.ai/a2a/extensions/response-kind/v1",
+        "description": "Select whether message:send returns a completed message or an asynchronous task.",
+        "required": false,
+        "params": {
+          "supportedResponseKinds": ["message", "task"],
+          "defaultResponseKind": "message"
+        }
+      }
+    ]
+  },
   "skills": [
     {
       "id": "portfolio-risk-review",
@@ -204,8 +232,10 @@ Source-card rules:
 - Do not reference `.agents/skills/mainsequence/`.
 - Do not include secrets, tokens, internal runtime locations, or local absolute
   paths.
-- Do not add `supportedInterfaces`, runtime security declarations, or runtime
-  capability flags.
+- Include only response kinds implemented by the selected runtime and backend.
+- Use `message` as the default and do not infer `task` support.
+- Do not add `supportedInterfaces`, runtime security declarations, push
+  notifications, or other runtime capability flags.
 
 ## Runtime A2A Card
 
@@ -218,6 +248,8 @@ The runtime:
 - supplies the security schemes and requirements enforced by that runtime;
 - declares only transport capabilities and media modes that the deployed
   runtime actually supports;
+- intersects the source response-kind declaration with the runtime and backend
+  implementation before advertising it;
 - projects source skills into standard A2A skill entries; and
 - keeps repository-only paths and runtime credentials out of the public card.
 
@@ -239,6 +271,8 @@ Before claiming the repository is prepared:
 - verify every skill ID is unique;
 - verify every referenced skill path exists inside the repository;
 - verify the card does not reference the managed Main Sequence skill tree;
+- verify runtime shell examples invoke installed console scripts directly and
+  do not bootstrap or mutate a Python environment;
 - compare every capability claim with actual project behavior and
   documentation;
 - verify `AGENTS.md` routes work consistently with the source card; and

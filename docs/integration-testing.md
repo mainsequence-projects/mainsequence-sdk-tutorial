@@ -13,11 +13,13 @@ teardown algorithm.
 
 | Level | Purpose | Destructive | When to run |
 |---|---|---:|---|
-| Offline | Tests, fixtures, contracts, workflow structure, docs | No | Every commit |
 | Live inventory | Current branch identity and durable state | No | Start of every maintenance run |
 | Partial teardown | Rebuild only a failed component | Yes | While diagnosing or accepting a focused fix |
 | Full branch teardown | Remove every tutorial-owned operational object in one branch | Yes | Before that branch's cold rebuild |
 | Two-branch cold rebuild | Full teardown and acceptance for `development`, then `main` | Yes | Final maintenance completion gate |
+
+Every evaluation starts by contacting the configured backend. Local code checks and ordinary CI
+are not tutorial evaluation evidence and satisfy no live checkpoint.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
@@ -31,7 +33,7 @@ one cold rebuild of both canonical branches.
 | `inventory` | None | Exact branch inventory and stable hash |
 | `plan` | None | Deterministic exact-UID teardown plan |
 | `teardown` | Deletes only confirmed plan targets | Resumable journal and post-teardown inventory |
-| `verify-inventory` | None | Durable rebuilt-inventory acceptance report |
+| `verify` | Reads the live backend | Fresh durable rebuilt-inventory acceptance report |
 | `status` | None | Last persisted run result |
 
 The runner operates on the ProjectBranch resolved from the containing Git worktree. It does not
@@ -175,16 +177,14 @@ lease-aware recovery path. Do not claim deployment success from Git push alone.
 ## Verify rebuilt durable inventory
 
 ```bash
-uv run --env-file .env mainsequence-tutorial-test inventory \
+uv run --env-file .env mainsequence-tutorial-test verify \
   --project-root . \
   --output-dir "$RUN_DIR/rebuilt"
-
-uv run mainsequence-tutorial-test verify-inventory \
-  --inventory "$RUN_DIR/rebuilt/inventory-before.json" \
-  --output "$RUN_DIR/acceptance.json"
 ```
 
-The inventory gate checks:
+`verify` always creates a new backend snapshot. It never accepts saved inventory JSON as input, so
+a stale artifact cannot pass this gate. It records `inventory-live.json` and
+`acceptance-live.json` together. The live inventory gate checks:
 
 - exactly one FastAPI release in each branch;
 - exactly one main dashboard and no development dashboard;
@@ -215,7 +215,8 @@ Evidence from one branch never satisfies the other.
 
 ## CI policy
 
-Ordinary pull-request and push CI runs only offline checks. It must never receive live platform
-credentials or call destructive profiles. A future hosted live workflow must use an isolated,
-explicitly authorized backend, require manual dispatch, retain its evidence artifact, and enforce
-the same three confirmations. Do not schedule destructive tests against a shared environment.
+Ordinary pull-request and push CI must never present itself as tutorial evaluation. It does not
+receive live platform credentials and cannot satisfy any live checkpoint. A hosted evaluation
+workflow must use an isolated, explicitly authorized backend, require manual dispatch, retain its
+evidence artifact, and enforce the same three confirmations. Do not schedule destructive tests
+against a shared environment.

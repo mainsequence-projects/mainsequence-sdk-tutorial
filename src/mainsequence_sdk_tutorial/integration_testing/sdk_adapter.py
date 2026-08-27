@@ -411,6 +411,19 @@ class SDKIntegrationAdapter:
 
     def delete(self, resource: InventoryResource) -> None:
         model, _ = self._model_and_kwargs(resource)
-        # Default MetaTable deletion deliberately keeps every protection check.
-        # Dependencies are removed explicitly by the generated plan.
+        if (
+            resource.kind is ResourceKind.META_TABLE
+            and resource.metadata.get("migration_provider_key")
+        ):
+            MetaTable.delete_with_cascade_by_uid(
+                resource.uid,
+                confirm_cascade_delete=True,
+                delete_referencing_meta_tables=False,
+                delete_referencing_dynamic_tables=False,
+                override_schema_management_protection=True,
+            )
+            return
+
+        # Default deletion deliberately keeps every protection check. The
+        # generated plan removes dependencies explicitly before their owners.
         model.destroy_by_uid(resource.uid)

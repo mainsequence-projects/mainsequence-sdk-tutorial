@@ -1,12 +1,12 @@
 schema=2
 library_name=mainsequence
 namespace=mainsequence
-pinned_version=6.0.50
+pinned_version=6.0.52
 skills_path=agent_scaffold/skills
-copied_at_utc=2026-08-27T14:28:53Z
-installed_at_utc=2026-08-27T14:28:53Z
+copied_at_utc=2026-08-27T16:17:22Z
+installed_at_utc=2026-08-27T16:17:22Z
 sdk_library_name=mainsequence
-sdk_version=6.0.50
+sdk_version=6.0.52
 sdk_skills_path=agent_scaffold/skills
 platform_resource.ontology.uri=mainsequence://platform/ontology
 platform_resource.ontology.path=ontology/platform.json

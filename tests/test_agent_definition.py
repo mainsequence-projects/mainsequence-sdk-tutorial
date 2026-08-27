@@ -47,3 +47,6 @@ def test_agent_instructions_skill_cli_and_tutorial_stay_connected() -> None:
     assert "kind: project_coding_agent" in tutorial
     assert "https://main-sequence.app" in tutorial
     assert "repository workflow remains the durable deployment instruction" in tutorial
+    assert "project_branch_uid" in skill
+    assert "Never choose the first same-named" in skill
+    assert "successful DeploymentRun" in skill

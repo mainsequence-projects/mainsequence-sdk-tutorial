@@ -5,10 +5,10 @@
 **Implemented in the canonical tutorial Project. Every maintenance run must re-verify the code,
 live platform flow, external data source, Command Center integration, and beginner experience.**
 
-The current implementation baseline was checked on 2026-08-23 against:
+The current implementation baseline was checked on 2026-08-27 against:
 
-- `mainsequence` SDK `6.0.46` and its dual-source managed skill manifest
-  `ef502900cd5576d2be1217f99f45467ae800355e33ab8503c191042e810a97ad`;
+- `mainsequence` SDK `6.0.53` and its dual-source managed skill manifest
+  `e99c235fb3d8e61539cff441da9d68b707e9c59e90af7adfd130e5a343263df7`;
 - the deployed platform ontology whose strict Organization Environment normalization supersedes
   Organization-global operational-resource fallback and whose signed-push ProjectBranch creation
   lifecycle is active;
@@ -681,7 +681,11 @@ without Gates B through F, all of which require the configured backend or deploy
   the relevant retrieved checkpoint; caller-managed asynchronous task handles, task polling, and
   task completion alone are not accepted as answer evidence, even if the runtime keeps internal
   durable execution records;
-- the helper clearly distinguishes documented behavior from separately verified live state.
+- the helper clearly distinguishes documented behavior, a completed DeploymentRun, and separately
+  verified current service availability;
+- every branch-owned live lookup first resolves the current ProjectBranch and uses its exact UID
+  as the filter; same-named resources from another branch, Organization-wide ordering, and the
+  first search result are never accepted as branch identity.
 
 ## Blockers and issue candidates
 

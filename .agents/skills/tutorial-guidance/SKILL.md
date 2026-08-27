@@ -33,6 +33,17 @@ or to identify documentation drift.
    documentation retrieval is not live evidence. Perform live checks only when
    separately authorized and routed through the applicable managed Main
    Sequence skill.
+8. Before a branch-owned live check, resolve the ProjectBranch for the current
+   checkout and retain its exact public UID. Pass that UID to every list or
+   search operation that accepts `project_branch_uid`. When a later operation
+   accepts only a target UID, first resolve that target through the
+   branch-filtered result and confirm its returned ProjectBranch UID still
+   matches. Never choose the first same-named Job, release, deployment, image,
+   or Agent from an Organization-wide result.
+9. Report deployment execution and service availability separately. A terminal
+   successful DeploymentRun proves that one deployment attempt finished; it
+   does not by itself prove that the released service answers now. State which
+   fact was checked and leave the other unknown unless its own live check ran.
 
 ## Output
 
@@ -51,6 +62,9 @@ Return a concise beginner-facing answer containing:
   releases, deployments, or platform state.
 - Do not request or accept an Organization Environment UID; ProjectBranch
   context is backend-derived.
+- Do not infer a branch-owned live target from its display name, creation
+  ordering, or the learner's wording. Stop when the current ProjectBranch
+  cannot be resolved or when a returned target belongs to another branch.
 - Do not expose credentials, `.env` contents, or backend-private payloads.
 - Do not present financial measurements as trading advice or forecasts.
 - Do not describe managed `.agents/skills/mainsequence/` guidance as a

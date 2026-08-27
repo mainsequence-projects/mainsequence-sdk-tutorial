@@ -153,16 +153,19 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
     )
 
     images = [resource for resource in resources if resource.kind is ResourceKind.PROJECT_IMAGE]
+    current_image_roles = {
+        str(image.metadata.get("image_role"))
+        for image in images
+        if image.metadata.get("commit") == inventory.git_commit
+        and image.metadata.get("is_ready") is True
+    }
     checks.append(
         _check(
-            "images-ready-at-exact-commit",
+            "current-images-ready-with-retained-history",
             bool(images)
-            and all(
-                image.metadata.get("is_ready") is True
-                and image.metadata.get("commit") == inventory.git_commit
-                for image in images
-            ),
-            "Every surviving branch image must be ready and built from the synchronized commit.",
+            and all(image.metadata.get("is_ready") is True for image in images)
+            and {"project_runtime", "project_executor"}.issubset(current_image_roles),
+            "Current runtime and Project Executor images must be ready at the synchronized commit; retained historical images must remain ready.",
         )
     )
     return tuple(checks)

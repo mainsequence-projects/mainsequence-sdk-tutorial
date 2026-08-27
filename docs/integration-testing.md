@@ -198,7 +198,8 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 - exactly one scheduled pipeline Job;
 - exactly one Tutorial Helper;
 - automatic deployment policies and FastAPI browser origins;
-- the pipeline Job and surviving project images use the synchronized commit;
+- the pipeline Job plus the active runtime and Project Executor images use the synchronized commit,
+  while any images retained for revision history remain ready;
 - the complete migration-provider table set exists;
 - no JobRun or DeploymentRun remains active.
 

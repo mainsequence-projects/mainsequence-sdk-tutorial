@@ -286,19 +286,29 @@ class SDKIntegrationAdapter:
         images = list(ProjectImage.filter(related_project_branch_uid=branch_uid))
         for image in images:
             base_image_uid = _optional_uid(image.base_image)
+            title = str(image.title or image.key)
+            base_image_catalog_role = str(
+                getattr(image.base_image, "catalog_role", "") or ""
+            )
+            if base_image_uid and not base_image_catalog_role:
+                image_role = "project_executor"
+            elif base_image_catalog_role == "project_base":
+                image_role = "project_runtime"
+            else:
+                image_role = "other"
             resources.append(
                 InventoryResource(
                     uid=_required_uid(image, "ProjectImage"),
                     kind=ResourceKind.PROJECT_IMAGE,
                     component=Component.IMAGE,
-                    name=str(image.title or image.key),
+                    name=title,
                     project_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
                     depends_on_uids=(base_image_uid,) if base_image_uid else (),
                     metadata={
                         "commit": str(image.project_repo_hash or ""),
                         "is_ready": bool(image.is_ready),
-                        "is_executor_image": base_image_uid is not None,
+                        "image_role": image_role,
                     },
                 )
             )

@@ -7,7 +7,7 @@ live platform flow, external data source, Command Center integration, and beginn
 
 The current implementation baseline was checked on 2026-08-28 against:
 
-- `mainsequence` SDK `7.0.0` and its dual-source managed skill manifest
+- `mainsequence` SDK `7.0.2` and its dual-source managed skill manifest
   `a7bd443f6b5fcab26c1eef4cd7ffac04aea2d16397f05809ee7a1cef648c699c`;
 - the deployed platform ontology whose strict Organization Environment normalization supersedes
   Organization-global operational-resource fallback and whose signed-push ProjectBranch creation
@@ -142,7 +142,7 @@ the legacy daily-price table is included even though it is no longer a learner p
 No profile deletes the logical Project, ProjectBranches, Organization Environments, Git state,
 public catalog images, provider credentials, immutable run evidence, or another Project's state.
 The runner uses supported SDK operations with normal protection checks. It never uses raw database
-or Kubernetes deletion and always accepts an Environment selector. For an exact planned
+or Kubernetes deletion and never accepts an Environment selector. For an exact planned
 Alembic-managed MetaTable UID, it uses the SDK's explicitly confirmed cascade-delete operation with
 the schema-management override enabled and both referencing-resource cascade options disabled.
 It never overrides ordinary deletion protection or expands the target set beyond the reviewed plan.

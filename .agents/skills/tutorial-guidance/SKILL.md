@@ -29,10 +29,12 @@ or to identify documentation drift.
    meaning of that result, and next checkpoint.
 6. Reuse commands from the retrieved documentation. Do not invent a shortcut,
    environment selector, private API, or destructive recovery step.
-7. If the learner asks whether something is currently working, explain that
-   documentation retrieval is not live evidence. Perform live checks only when
-   separately authorized and routed through the applicable managed Main
-   Sequence skill.
+7. If the learner asks whether a branch-owned deployment or service is
+   currently working, the question authorizes read-only inspection of that
+   ProjectBranch. Explain that documentation retrieval is not live evidence,
+   then route the check through the applicable managed Main Sequence skill.
+   Do not ask the learner to paste resource UIDs that the current branch can
+   resolve.
 8. Before a branch-owned live check, resolve the ProjectBranch for the current
    checkout and retain its exact public UID. Pass that UID to every list or
    search operation that accepts `project_branch_uid`. When a later operation
@@ -40,7 +42,15 @@ or to identify documentation drift.
    branch-filtered result and confirm its returned ProjectBranch UID still
    matches. Never choose the first same-named Job, release, deployment, image,
    or Agent from an Organization-wide result.
-9. Report deployment execution and service availability separately. A terminal
+9. For a current tutorial-API question, list FastAPI ResourceReleases with the
+   exact current `project_branch_uid`, require exactly one branch match, and
+   inspect DeploymentRuns with that release UID and
+   `target_type=resource_release`. Report the latest terminal attempt without
+   selecting by Organization-wide ordering. Check service availability only
+   through an opaque public or RPC URL returned by a supported operation. If no
+   such URL is returned, say availability is unknown; never construct a runtime
+   hostname or substitute a local `127.0.0.1` URL.
+10. Report deployment execution and service availability separately. A terminal
    successful DeploymentRun proves that one deployment attempt finished; it
    does not by itself prove that the released service answers now. State which
    fact was checked and leave the other unknown unless its own live check ran.
@@ -65,6 +75,8 @@ Return a concise beginner-facing answer containing:
 - Do not infer a branch-owned live target from its display name, creation
   ordering, or the learner's wording. Stop when the current ProjectBranch
   cannot be resolved or when a returned target belongs to another branch.
+- Do not ask for a Job, release, or DeploymentRun UID when the current branch
+  and supported list filters can resolve it.
 - Do not expose credentials, `.env` contents, or backend-private payloads.
 - Do not present financial measurements as trading advice or forecasts.
 - Do not describe managed `.agents/skills/mainsequence/` guidance as a

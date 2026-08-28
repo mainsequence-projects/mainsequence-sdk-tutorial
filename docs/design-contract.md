@@ -695,6 +695,10 @@ without Gates B through F, all of which require the configured backend or deploy
 - every branch-owned live lookup first resolves the current ProjectBranch and uses its exact UID
   as the filter; same-named resources from another branch, Organization-wide ordering, and the
   first search result are never accepted as branch identity.
+- a learner's request for current branch deployment state authorizes read-only branch inspection;
+  the helper resolves the release and DeploymentRun itself, never asks the learner to paste
+  discoverable UIDs, never constructs a runtime hostname, and never substitutes a local URL for
+  the deployed service.
 
 ## Blockers and issue candidates
 

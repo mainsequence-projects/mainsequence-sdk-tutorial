@@ -1187,8 +1187,11 @@ Try these questions with the deployed helper:
 
 A correct helper retrieves and cites the relevant checkpoint, then explains it for a beginner.
 For question 4, it explains that the learner never supplies an Environment UID. For question 5,
-it explains that documentation describes the expected workflow but cannot prove current runtime
-state; live verification is a separate authorized task.
+it explains that documentation alone cannot prove current state, resolves the current
+ProjectBranch without asking you for UIDs, and performs a read-only branch-scoped release and
+DeploymentRun check. It reports deployment completion separately from service availability and
+leaves availability unknown unless a supported operation returns the opaque runtime URL needed for
+a health check; it never invents a hostname or substitutes a local URL for the deployed service.
 
 You can now describe the whole product, including its agent surface:
 

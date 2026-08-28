@@ -1,5 +1,5 @@
 api_version: 2.1.0
-name: mainsequence-sdk-tutorial-development
+name: mainsequence-sdk-tutorial-main
 resources:
 - key: tutorial-market-pipeline-job
   kind: job
@@ -21,13 +21,25 @@ resources:
   kind: resource_release
   spec:
     release_kind: fastapi
-    resource_uid: 6a891a61-02d3-4ffb-8a57-820f34e1b582
+    resource_uid: af669e94-7e49-4f6e-9e41-55d6ba413644
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    automatic_deployment: true
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
+- key: tutorial-dashboard-release
+  kind: resource_release
+  spec:
+    release_kind: streamlit_dashboard
+    resource_uid: 1d3e413f-1ff0-4c66-902d-de68724c0239
+    cpu_request: '0.25'
+    memory_request: '0.5'
+    spot: false
     automatic_deployment: true
     automatic_redeployment:
       enabled: true

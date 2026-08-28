@@ -99,13 +99,31 @@ class DailyPriceStorage(PlatformTimeIndexMetaTable, Base):
     __time_index_name__ = "time_index"
     __index_names__ = ["time_index", "asset_identifier"]
 
-    time_index: Mapped[datetime.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    time_index: Mapped[datetime.datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        info={
+            "label": "Trading Day",
+            "description": "UTC day of the legacy close-price observation.",
+        },
+    )
     asset_identifier: Mapped[str] = mapped_column(
         String(64),
         ForeignKey(f"{ASSET_TABLE_NAME}.asset_identifier", ondelete="RESTRICT"),
         nullable=False,
+        info={
+            "label": "Symbol",
+            "description": "Ticker from the tutorial instrument master.",
+        },
     )
-    close: Mapped[float] = mapped_column(Float, nullable=False)
+    close: Mapped[float] = mapped_column(
+        Float,
+        nullable=False,
+        info={
+            "label": "Close",
+            "description": "Legacy unadjusted closing price in USD.",
+        },
+    )
 
 
 class DailyMarketBarStorage(PlatformTimeIndexMetaTable, Base):
@@ -135,24 +153,37 @@ class DailyMarketBarStorage(PlatformTimeIndexMetaTable, Base):
         info={"label": "Symbol", "description": "Ticker from the instrument master."},
     )
     open: Mapped[float] = mapped_column(
-        Float, nullable=False, info={"description": "Unadjusted opening price in USD."}
+        Float,
+        nullable=False,
+        info={"label": "Open", "description": "Unadjusted opening price in USD."},
     )
     high: Mapped[float] = mapped_column(
-        Float, nullable=False, info={"description": "Unadjusted high price in USD."}
+        Float,
+        nullable=False,
+        info={"label": "High", "description": "Unadjusted high price in USD."},
     )
     low: Mapped[float] = mapped_column(
-        Float, nullable=False, info={"description": "Unadjusted low price in USD."}
+        Float,
+        nullable=False,
+        info={"label": "Low", "description": "Unadjusted low price in USD."},
     )
     close: Mapped[float] = mapped_column(
-        Float, nullable=False, info={"description": "Unadjusted closing price in USD."}
+        Float,
+        nullable=False,
+        info={"label": "Close", "description": "Unadjusted closing price in USD."},
     )
     adjusted_close: Mapped[float] = mapped_column(
         Float,
         nullable=False,
-        info={"description": "Closing price adjusted for distributions and splits."},
+        info={
+            "label": "Adjusted Close",
+            "description": "Closing price adjusted for distributions and splits.",
+        },
     )
     volume: Mapped[int] = mapped_column(
-        BigInteger, nullable=False, info={"description": "Units traded during the session."}
+        BigInteger,
+        nullable=False,
+        info={"label": "Volume", "description": "Units traded during the session."},
     )
 
 
@@ -173,7 +204,9 @@ class DailyMarketMetricStorage(PlatformTimeIndexMetaTable, Base):
     __cadence__ = "1d"
 
     time_index: Mapped[datetime.datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, info={"description": "Measurement day in UTC."}
+        DateTime(timezone=True),
+        nullable=False,
+        info={"label": "Measurement Day", "description": "Measurement day in UTC."},
     )
     asset_identifier: Mapped[str] = mapped_column(
         String(64),
@@ -184,17 +217,24 @@ class DailyMarketMetricStorage(PlatformTimeIndexMetaTable, Base):
     daily_return: Mapped[float] = mapped_column(
         Float,
         nullable=False,
-        info={"description": "One-session adjusted-close percentage change as a decimal."},
+        info={
+            "label": "Daily Return",
+            "description": "One-session adjusted-close percentage change as a decimal.",
+        },
     )
     return_20d: Mapped[float] = mapped_column(
         Float,
         nullable=False,
-        info={"description": "Adjusted-close return over the previous 20 trading sessions."},
+        info={
+            "label": "20-Day Return",
+            "description": "Adjusted-close return over the previous 20 trading sessions.",
+        },
     )
     realized_volatility_20d: Mapped[float] = mapped_column(
         Float,
         nullable=False,
         info={
+            "label": "20-Day Realized Volatility",
             "description": (
                 "Sample standard deviation of 20 daily returns, annualized with sqrt(252)."
             )

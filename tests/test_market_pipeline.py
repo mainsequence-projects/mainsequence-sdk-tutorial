@@ -57,7 +57,7 @@ def test_completed_data_end_excludes_the_current_utc_day() -> None:
     assert completed_market_data_end(now) == pd.Timestamp("2026-08-11", tz="UTC")
 
 
-def test_metric_node_measures_returns_and_realized_volatility(
+def test_metric_updater_measures_returns_and_realized_volatility(
     market_bars_frame: pd.DataFrame,
 ) -> None:
     metrics = build_market_metric_frame(market_bars_frame)

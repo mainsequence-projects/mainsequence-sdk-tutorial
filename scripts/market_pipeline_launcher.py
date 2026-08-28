@@ -1,4 +1,4 @@
-"""Canonical Job entrypoint for the connected bar-and-metrics DataNode tree."""
+"""Canonical Job entrypoint for the connected bar-and-metrics updater tree."""
 
 from __future__ import annotations
 

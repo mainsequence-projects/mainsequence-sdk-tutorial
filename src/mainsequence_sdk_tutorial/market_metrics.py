@@ -6,7 +6,11 @@ import datetime
 import math
 
 import pandas as pd
-from mainsequence.meta_tables import DataNode, DataNodeConfiguration, PlatformTimeIndexMetaTable
+from mainsequence.meta_tables import (
+    PlatformTimeIndexMetaTable,
+    TimeIndexTableUpdateConfig,
+    TimeIndexTableUpdater,
+)
 from pydantic import Field
 
 from .contracts import (
@@ -58,26 +62,30 @@ def build_market_metric_frame(
     return table.set_index(["time_index", "asset_identifier"])[list(METRIC_COLUMNS)]
 
 
-class DailyMarketMetricConfig(DataNodeConfiguration):
+class DailyMarketMetricConfig(TimeIndexTableUpdateConfig):
     """Transformation settings and the explicit dependency storage contract."""
 
     symbols: tuple[str, ...] = Field(
         default=DEFAULT_MARKET_SYMBOLS,
         description="Symbols measured by this derived dataset.",
+        examples=[["SPY", "QQQ", "IWM"]],
     )
     offset_start: datetime.datetime = Field(
         default=DEFAULT_MARKET_START,
         description="First bar date considered by the transformation.",
+        examples=["2026-06-15T00:00:00Z"],
     )
     window: int = Field(
         default=METRIC_WINDOW,
         ge=2,
         description="Trading sessions used for total return and realized volatility.",
+        examples=[20],
     )
     annualization_periods: int = Field(
         default=TRADING_DAYS_PER_YEAR,
         ge=2,
         description="Trading sessions per year used to annualize daily volatility.",
+        examples=[252],
     )
     market_bar_storage: type[PlatformTimeIndexMetaTable] = Field(
         default=DailyMarketBarStorage,
@@ -85,13 +93,13 @@ class DailyMarketMetricConfig(DataNodeConfiguration):
     )
 
 
-class DailyMarketMetric(DataNode):
+class DailyMarketMetric(TimeIndexTableUpdater):
     """Publish measurements from an explicit DailyMarketBar dependency."""
 
     def __init__(
         self,
         config: DailyMarketMetricConfig | None = None,
-        storage_table: type[PlatformTimeIndexMetaTable] = DailyMarketMetricStorage,
+        output_table: type[PlatformTimeIndexMetaTable] = DailyMarketMetricStorage,
         *,
         hash_namespace: str | None = None,
     ) -> None:
@@ -101,12 +109,12 @@ class DailyMarketMetric(DataNode):
                 symbols=resolved_config.symbols,
                 offset_start=resolved_config.offset_start,
             ),
-            storage_table=resolved_config.market_bar_storage,
+            output_table=resolved_config.market_bar_storage,
             hash_namespace=hash_namespace,
         )
         super().__init__(
             config=resolved_config,
-            storage_table=storage_table,
+            output_table=output_table,
             hash_namespace=hash_namespace,
         )
 

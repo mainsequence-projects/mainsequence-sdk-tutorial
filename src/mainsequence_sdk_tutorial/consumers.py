@@ -6,7 +6,7 @@ import datetime
 from typing import Any
 
 import pandas as pd
-from mainsequence.meta_tables import APIDataNode
+from mainsequence.meta_tables import TimeIndexTableRef
 
 from .contracts import (
     DAILY_MARKET_BAR_TABLE_IDENTIFIER,
@@ -23,7 +23,7 @@ def _read_published_frame(
     end_date: datetime.datetime | str | None = None,
     symbols: tuple[str, ...] | list[str] | None = None,
 ) -> pd.DataFrame:
-    data = APIDataNode.build_from_identifier(identifier)
+    data = TimeIndexTableRef.from_identifier(identifier)
     kwargs: dict[str, Any] = {}
     if start_date is not None:
         kwargs["start_date"] = start_date

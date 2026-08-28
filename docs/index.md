@@ -35,12 +35,13 @@ The local checkout is also enriched for coding agents:
 - `.agents/skills/mainsequence/PINNED_FROM.txt` records the installed SDK version and hashes of the
   platform resources that were retrieved.
 
-This matters because a general coding agent should not guess how a DataNode is registered, where a
+This matters because a general coding agent should not guess how a TimeIndexTableUpdater is
+configured, where a
 FastAPI release is discovered, which identity belongs to a ProjectBranch, or what Command Center
 expects on the wire. The Project-local skills route the agent to the current supported contract
 before it changes code or platform state. In this Project, for example:
 
-- `data_publishing/data_nodes` governs the producer and transformation;
+- `data_publishing/time_index_table_updates` governs the producer and transformation;
 - `data_publishing/meta_tables` and `meta_table_migrations` govern the table contracts;
 - `application_surfaces/api_surfaces` governs FastAPI discovery and release;
 - `command_center/` explains the platform connection lifecycle;
@@ -121,10 +122,10 @@ The flow is deliberately connected:
 Yahoo Finance
     │ real completed OHLCV bars for SPY, QQQ, IWM
     ▼
-DailyMarketBar DataNode ──writes──> daily_market_bar TimeIndexMetaTable
+DailyMarketBar updater ──writes──> daily_market_bar TimeIndexMetaTable
     │ explicit dependency
     ▼
-DailyMarketMetric DataNode ──writes──> daily_market_metric TimeIndexMetaTable
+DailyMarketMetric updater ──writes──> daily_market_metric TimeIndexMetaTable
     │ governed reads through stable table identifiers
     ▼
 FastAPI ──same tabular contract──> Command Center and Streamlit
@@ -139,8 +140,8 @@ The important files are:
 | `src/mainsequence_sdk_tutorial/contracts.py` | One source for Project, table, Job, release, and Command Center identities |
 | `src/mainsequence_sdk_tutorial/models.py` | The governed instrument, market-bar, measurement, and application-profile table contracts |
 | `src/mainsequence_sdk_tutorial/migrations/` | The ordered database changes; applied history is never rewritten |
-| `src/mainsequence_sdk_tutorial/market_data.py` | The source DataNode and the small Yahoo provider boundary |
-| `src/mainsequence_sdk_tutorial/market_metrics.py` | The transformation DataNode and understandable measurements |
+| `src/mainsequence_sdk_tutorial/market_data.py` | The source updater and the small Yahoo provider boundary |
+| `src/mainsequence_sdk_tutorial/market_metrics.py` | The transformation updater and understandable measurements |
 | `src/mainsequence_sdk_tutorial/command_center_api.py` | Exact Command Center discovery and tabular response construction |
 | `src/mainsequence_sdk_tutorial/user_profiles.py` | Scoped reads and updates for the calling user's application preferences |
 | `contracts/command-center-sdk/` | Wire schemas pinned to one Command Center SDK Git commit |
@@ -153,7 +154,7 @@ so their prices and measurements have a real interpretation. Nothing in the pipe
 random price.
 
 Checkpoint proof: the local code checks pass, and you can point from the external source through
-both DataNodes to the two API consumers. The maintenance evaluation still requires live backend
+both updaters to the two API consumers. The maintenance evaluation still requires live backend
 evidence for the corresponding platform behavior.
 
 ## Checkpoint 3 — migrate and seed the data contracts
@@ -231,6 +232,12 @@ performs two ordered updates:
    low, close, adjusted close, and volume.
 3. `DailyMarketMetric` reads that published dependency and calculates three measurements.
 
+Both classes are `TimeIndexTableUpdater`s in SDK 7. The name separates the update process from the
+table it writes: `DailyMarketBar` and `DailyMarketMetric` decide how to obtain or calculate new
+rows, while `DailyMarketBarStorage` and `DailyMarketMetricStorage` define the durable table shapes.
+Each updater receives its table through `output_table`. This is a Python model migration from the
+older pre-v7 updater vocabulary, not a database schema change, so the Alembic head remains `0003`.
+
 The measurements are intentionally simple and real:
 
 - **daily return** answers, “By what fraction did adjusted close change since the previous trading
@@ -264,7 +271,7 @@ Read both datasets through their logical identifiers:
 uv run --env-file .env python scripts/inspect_market_data.py
 ```
 
-This script is a consumer. It uses `APIDataNode.build_from_identifier(...)`; it does not know a
+This script is a consumer. It uses `TimeIndexTableRef.from_identifier(...)`; it does not know a
 physical database name and does not import the producer's calculation.
 
 For the permission exercise, select one authorized non-production test user. Grant view access to
@@ -332,7 +339,7 @@ it is missing or strictly more than one day old, the API asks Main Sequence to r
 `MainSequence SDK Tutorial - Market Pipeline Update` Job for this branch.
 
 This does **not** move the Yahoo request or calculation into FastAPI. The API only starts a
-JobRun—the platform record for one attempt—and the Job executes the same reusable DataNode
+JobRun—the platform record for one attempt—and the Job executes the same reusable updater
 pipeline already used by the daily schedule.
 
 Look at `meta.refresh` in any market response:
@@ -944,7 +951,7 @@ partition.
 
 Next call `POST /market/refresh` only on development and wait for its JobRun to succeed. Compare
 `/market/refresh/status` and `/market/latest` on both APIs. Development may show a newer observation
-without changing production. The DataNode formulas remain identical in both branches—changing what
+without changing production. The updater formulas remain identical in both branches—changing what
 `realized_volatility_20d` means by branch would make the API contract dishonest.
 
 ### Prove that automatic deployment really happened
@@ -1019,7 +1026,7 @@ You should now be able to explain the whole product without code:
 8. Repository events rotate every release declared automatic on that exact branch and record
    exact-commit DeploymentRuns.
 
-Safe repetition means rerunning migration, seed, and DataNodes without inventing duplicate
+Safe repetition means rerunning migration, seed, and updaters without inventing duplicate
 identities or rows. Safe cleanup means removing only temporary permission grants and disposable
 releases created for the exercise. Published historical data and migration history are retained by
 default; deleting them is a separate governed maintenance decision, not a casual tutorial reset.
@@ -1080,7 +1087,7 @@ uv run mainsequence-tutorial-helper show 4 --json
 ```
 
 The `section.markdown` value is the exact checkpoint the helper should read before explaining the
-two DataNodes. Search when you do not yet know the checkpoint:
+two updaters. Search when you do not yet know the checkpoint:
 
 ```bash
 uv run mainsequence-tutorial-helper search "automatic deployment" --json
@@ -1172,7 +1179,7 @@ platform navigation changes.
 
 Try these questions with the deployed helper:
 
-1. “I am at checkpoint 4. What do the two DataNodes do?”
+1. “I am at checkpoint 4. What do the two updaters do?”
 2. “Why are there not enough rows for volatility yet?”
 3. “Why does a main update deploy both FastAPI and the dashboard while development updates only its API?”
 4. “Which Environment UID should I use?”
@@ -1186,7 +1193,8 @@ state; live verification is a separate authorized task.
 You can now describe the whole product, including its agent surface:
 
 1. Real ETF observations become governed market-bar rows.
-2. A dependent DataNode turns those observations into returns and volatility measurements.
+2. A dependent TimeIndexTableUpdater turns those observations into returns and volatility
+   measurements.
 3. FastAPI exposes the published tables through pinned Command Center contracts.
 4. Command Center and Streamlit consume the same API.
 5. ProjectBranches keep production and development execution separate.

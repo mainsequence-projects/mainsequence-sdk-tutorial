@@ -5,9 +5,9 @@ This repository contains one self-contained beginner tutorial. It builds one con
 ```text
 Yahoo Finance daily ETF bars
         ↓
-Main Sequence DailyMarketBar DataNode and published MetaTable
+Main Sequence DailyMarketBar updater and published MetaTable
         ↓
-DailyMarketMetric DataNode: returns and realized volatility
+DailyMarketMetric updater: returns and realized volatility
         ↓
 FastAPI implementing pinned Command Center SDK contracts
         ↕ API-triggered refresh through the existing branch Job and JobRun
@@ -35,7 +35,7 @@ Agent. `development` declares no dashboard, so its workflow maintains its own Jo
 Tutorial Helper without creating a second dashboard.
 
 The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
-agent which current platform and SDK contracts govern MetaTables, DataNodes, FastAPI releases,
+agent which current platform and SDK contracts govern MetaTables, TimeIndexTableUpdaters, FastAPI releases,
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters
 before asking an agent to change the product.
 
@@ -62,7 +62,7 @@ uv run --group docs mkdocs build --strict
 ```
 
 Tests use a recorded real-data fixture and never call Yahoo. The tutorial evaluation itself is
-always live and contacts the configured backend. A live DataNode run uses `yfinance`
+always live and contacts the configured backend. A live updater run uses `yfinance`
 and therefore needs network access, is intended for education, and remains subject to Yahoo's
 availability and terms of use.
 

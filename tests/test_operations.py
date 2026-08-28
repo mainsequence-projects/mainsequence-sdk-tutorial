@@ -12,7 +12,7 @@ def test_market_pipeline_seeds_instruments_before_running_graph(monkeypatch) -> 
         lambda: calls.append("seed") or [{}, {}, {}],
     )
 
-    class FakeMetricNode:
+    class FakeMetricUpdater:
         update_hash = "tutorial-update-hash"
 
         def __init__(self) -> None:
@@ -24,7 +24,7 @@ def test_market_pipeline_seeds_instruments_before_running_graph(monkeypatch) -> 
             assert force_update is True
             return ["first metric", "second metric"]
 
-    monkeypatch.setattr(operations, "DailyMarketMetric", FakeMetricNode)
+    monkeypatch.setattr(operations, "DailyMarketMetric", FakeMetricUpdater)
 
     result = operations.run_market_pipeline()
 

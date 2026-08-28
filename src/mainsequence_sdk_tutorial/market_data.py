@@ -8,7 +8,11 @@ from typing import Protocol
 
 import pandas as pd
 import yfinance as yf
-from mainsequence.meta_tables import DataNode, DataNodeConfiguration, PlatformTimeIndexMetaTable
+from mainsequence.meta_tables import (
+    PlatformTimeIndexMetaTable,
+    TimeIndexTableUpdateConfig,
+    TimeIndexTableUpdater,
+)
 from pydantic import Field
 
 from .contracts import DEFAULT_MARKET_START, DEFAULT_MARKET_SYMBOLS
@@ -127,26 +131,28 @@ class YahooFinanceProvider:
         return normalize_yahoo_download(raw, symbols)
 
 
-class DailyMarketBarConfig(DataNodeConfiguration):
+class DailyMarketBarConfig(TimeIndexTableUpdateConfig):
     """Stable source scope and first-run boundary for the daily bar updater."""
 
     symbols: tuple[str, ...] = Field(
         default=DEFAULT_MARKET_SYMBOLS,
         description="Public ETF symbols downloaded together from Yahoo Finance.",
+        examples=[["SPY", "QQQ", "IWM"]],
     )
     offset_start: datetime.datetime = Field(
         default=DEFAULT_MARKET_START,
         description="First UTC date requested on a new table.",
+        examples=["2026-06-15T00:00:00Z"],
     )
 
 
-class DailyMarketBar(DataNode):
+class DailyMarketBar(TimeIndexTableUpdater):
     """Incrementally publish completed daily OHLCV bars for the tutorial symbols."""
 
     def __init__(
         self,
         config: DailyMarketBarConfig | None = None,
-        storage_table: type[PlatformTimeIndexMetaTable] = DailyMarketBarStorage,
+        output_table: type[PlatformTimeIndexMetaTable] = DailyMarketBarStorage,
         *,
         provider: MarketDataProvider | None = None,
         hash_namespace: str | None = None,
@@ -155,7 +161,7 @@ class DailyMarketBar(DataNode):
         self.provider = provider or YahooFinanceProvider()
         super().__init__(
             config=resolved_config,
-            storage_table=storage_table,
+            output_table=output_table,
             hash_namespace=hash_namespace,
         )
 

@@ -12,13 +12,13 @@ from .market_metrics import DailyMarketMetric
 
 def run_market_pipeline() -> dict[str, Any]:
     instruments = seed_instruments()
-    node = DailyMarketMetric()
-    result = node.run(debug_mode=True, force_update=True)
+    updater = DailyMarketMetric()
+    result = updater.run(debug_mode=True, force_update=True)
     return {
         "instruments_seeded": len(instruments),
         "dependency_identifier": DAILY_MARKET_BAR_TABLE_IDENTIFIER,
         "output_identifier": DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
-        "update_hash": node.update_hash,
+        "update_hash": updater.update_hash,
         "metric_rows_returned": len(result) if hasattr(result, "__len__") else None,
     }
 

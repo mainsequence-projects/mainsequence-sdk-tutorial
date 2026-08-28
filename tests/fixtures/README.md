@@ -5,4 +5,4 @@
 
 The source request was inclusive `start=2026-06-15` and exclusive `end=2026-07-18` for SPY, QQQ,
 and IWM. It is recorded so tests are deterministic and never depend on network availability. Live
-DataNode runs call the provider again and are subject to Yahoo's availability and terms of use.
+Updater runs call the provider again and are subject to Yahoo's availability and terms of use.

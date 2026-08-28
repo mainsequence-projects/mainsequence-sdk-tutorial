@@ -5,10 +5,10 @@
 **Implemented in the canonical tutorial Project. Every maintenance run must re-verify the code,
 live platform flow, external data source, Command Center integration, and beginner experience.**
 
-The current implementation baseline was checked on 2026-08-27 against:
+The current implementation baseline was checked on 2026-08-28 against:
 
-- `mainsequence` SDK `6.0.53` and its dual-source managed skill manifest
-  `e99c235fb3d8e61539cff441da9d68b707e9c59e90af7adfd130e5a343263df7`;
+- `mainsequence` SDK `7.0.0` and its dual-source managed skill manifest
+  `a7bd443f6b5fcab26c1eef4cd7ffac04aea2d16397f05809ee7a1cef648c699c`;
 - the deployed platform ontology whose strict Organization Environment normalization supersedes
   Organization-global operational-resource fallback and whose signed-push ProjectBranch creation
   lifecycle is active;
@@ -40,7 +40,8 @@ The tutorial has ten independent obligations:
 1. **Data truth:** source observations are real, attributable, and never random.
 2. **Analytical truth:** the transformation has an understandable real-world meaning and is
    calculated correctly.
-3. **Platform truth:** MetaTables, DataNodes, migrations, ProjectBranch context, Jobs, and releases
+3. **Platform truth:** MetaTables, TimeIndexTableUpdaters, migrations, ProjectBranch context, Jobs,
+   and releases
    use the current supported Main Sequence contracts.
 4. **Consumer truth:** FastAPI implements pinned Command Center wire contracts, and both consumer
    experiences use the same API.
@@ -160,7 +161,8 @@ Required local artifacts are:
 
 - `AGENTS.md`, with a preserved project-specific section and managed Main Sequence markers;
 - `.agents/skills/mainsequence/PINNED_FROM.txt`, recording SDK version and platform resource hashes;
-- SDK-owned execution skills for project setup, migrations, MetaTables, DataNodes, APIs,
+- SDK-owned execution skills for project setup, migrations, MetaTables, TimeIndexTableUpdaters,
+  APIs,
   orchestration, access control, and maintenance;
 - platform-owned skills for project design, Organization Environments, Command Center connections,
   project workflows, and resource releases.
@@ -243,8 +245,8 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Tutorial user-profile MetaTable | `mainsequence_sdk_tutorial__user_profile` |
 | Migration provider | `mainsequence_sdk_tutorial.migrations:migration` |
 | Symbols | `SPY`, `QQQ`, `IWM` |
-| Source DataNode | `DailyMarketBar` |
-| Transformation DataNode | `DailyMarketMetric` |
+| Source TimeIndexTableUpdater | `DailyMarketBar` |
+| Transformation TimeIndexTableUpdater | `DailyMarketMetric` |
 | Job | `MainSequence SDK Tutorial - Market Pipeline Update` |
 | Job entrypoint | `scripts/market_pipeline_launcher.py` |
 | Job schedule | Daily at `06:00 UTC` from the branch workflow |
@@ -254,8 +256,15 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 
 Revision `0001` and its close-only table are immutable migration history. Revision `0002` adds the
 real market tables, and revision `0003` adds the application-owned user-profile table. No current
-DataNode, API operation, dashboard, or checkpoint publishes to or teaches the legacy close-only
+TimeIndexTableUpdater, API operation, dashboard, or checkpoint publishes to or teaches the legacy close-only
 table as the product.
+
+SDK 7 is a hard cut in the Python update-process vocabulary. The tutorial uses
+`TimeIndexTableUpdater`, `TimeIndexTableUpdateConfig`, `output_table`, and
+`TimeIndexTableRef.from_identifier(...)` directly and must not add aliases for the retired
+pre-v7 names. This refactor does not change the current SQLAlchemy table shapes, so it does not
+invent an empty Alembic revision; migration head remains `0003` until an actual schema change is
+required.
 
 ## Real market-data contract
 
@@ -354,7 +363,7 @@ The daily 06:00 UTC schedule remains the baseline. Query-driven refresh is a rec
 Job; neither creates a new Job.
 
 The Job entrypoint must be self-contained in a newly provisioned branch environment. Before it
-runs the DataNode dependency tree, it reapplies the idempotent SPY, QQQ, and IWM instrument seed.
+runs the updater dependency tree, it reapplies the idempotent SPY, QQQ, and IWM instrument seed.
 This preserves the bar and metric foreign-key contract without requiring a human to repeat a
 one-time tutorial command before an automatic schedule or API-triggered run can succeed.
 
@@ -460,10 +469,10 @@ Before a Command Center contract pin is changed, the maintenance run must:
 FastAPI is the public consumer boundary over the published market tables and the application-owned
 profile MetaTable.
 
-- The terminal inspection script may read published tables through `APIDataNode`.
+- The terminal inspection script may read published tables through `TimeIndexTableRef`.
 - FastAPI reads published tables through the shared consumer module.
 - Command Center calls FastAPI through Adapter From API.
-- Streamlit calls the same FastAPI routes and must not import `APIDataNode`.
+- Streamlit calls the same FastAPI routes and must not import `TimeIndexTableRef`.
 - The personalization routes use the authenticated UID to read or upsert only one application
   profile; they do not expose the profile table as an arbitrary query surface.
 
@@ -587,8 +596,8 @@ portion required for the product and links advanced detail outside the required 
 | 1 | Canonical Project, ProjectBranch, environment derivation, authentication, Git state | Exact Project UID/branch and known working-tree state |
 | 2 | One connected architecture and deterministic repository checks | Local code checks pass; all referenced files and fixture provenance exist, but this is not live evaluation evidence |
 | 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
-| 4 | Source and transformation DataNode dependency graph | Live bars, complete-window metrics, safe second run |
-| 5 | Governed read and sharing | APIDataNode rows plus temporary grant/add/remove evidence |
+| 4 | Source and transformation TimeIndexTableUpdater dependency graph | Live bars, complete-window metrics, safe second run |
+| 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
 | 6 | FastAPI, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; identity-derived profile read/update; resolved context with no selector; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
 | 8 | Streamlit as an API consumer | Dashboard values agree with FastAPI and Command Center |
@@ -636,7 +645,7 @@ without Gates B through F, all of which require the configured backend or deploy
 
 - pushed commit, image source, Job, JobRun, project resources, and releases all match;
 - JobRun reaches a successful terminal state with inspected sanitized logs;
-- an API-triggered JobRun populates or refreshes the two DataNodes, and a following query creates
+- an API-triggered JobRun populates or refreshes the two updaters, and a following query creates
   no new run: it is either `fresh/not_needed` or, across a closed-market gap,
   `stale/recently_succeeded`;
 - released API discovery and responses still validate;

@@ -429,7 +429,7 @@ class SDKIntegrationAdapter:
                 resource.uid,
                 confirm_cascade_delete=True,
                 delete_referencing_meta_tables=False,
-                delete_referencing_dynamic_tables=False,
+                delete_referencing_time_index_meta_tables=False,
                 override_schema_management_protection=True,
             )
             return

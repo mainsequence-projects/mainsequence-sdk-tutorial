@@ -137,7 +137,7 @@ Deletion of a ResourceRelease may remove its generated Job. The later Job action
 Provider-owned MetaTables require the SDK's explicit confirmed cascade-delete operation because
 Alembic owns their schema lifecycle. The runner enables only the schema-management override for
 the exact UID already present in the reviewed plan. It disables deletion of referencing MetaTables
-and DataNodes, so the operation cannot expand beyond the plan; dependencies must already have been
+and TimeIndexMetaTables, so the operation cannot expand beyond the plan; dependencies must already have been
 removed in the order shown above. Normal deletion protection and organization-admin authorization
 remain enforced.
 

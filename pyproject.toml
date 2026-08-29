@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.62"
+version = "0.1.63"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -24,6 +24,21 @@ mainsequence-tutorial-test = "mainsequence_sdk_tutorial.integration_testing.cli:
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["mainsequence_sdk_tutorial*"]
+
+[tool.setuptools.data-files]
+"share/mainsequence-sdk-tutorial/contracts/command-center-sdk/contracts" = [
+  "contracts/command-center-sdk/contracts/README.md",
+  "contracts/command-center-sdk/contracts/manifest.json",
+]
+"share/mainsequence-sdk-tutorial/contracts/command-center-sdk/contracts/schemas" = [
+  "contracts/command-center-sdk/contracts/schemas/*.json",
+]
+"share/mainsequence-sdk-tutorial/contracts/command-center-sdk/contracts/fixtures/valid" = [
+  "contracts/command-center-sdk/contracts/fixtures/valid/*.json",
+]
+"share/mainsequence-sdk-tutorial/contracts/command-center-sdk/contracts/fixtures/invalid" = [
+  "contracts/command-center-sdk/contracts/fixtures/invalid/*.json",
+]
 
 [dependency-groups]
 dev = [

@@ -11,6 +11,7 @@ from mainsequence_sdk_tutorial.command_center_contracts import (
     CONTRACT_BUNDLE_ROOT,
     contract_manifest_entry,
     load_contract_manifest,
+    resolve_contract_bundle_root,
     validate_contract,
 )
 from mainsequence_sdk_tutorial.contracts import (
@@ -109,3 +110,12 @@ def test_command_center_bundle_pin_is_explicit() -> None:
     assert load_contract_manifest()["package"] == "@dev-mainsequence/command-center-sdk"
     pin = (CODE_REPOSITORY_ROOT / "contracts" / "command-center-sdk" / "PINNED_FROM.md").read_text()
     assert COMMAND_CENTER_SDK_COMMIT in pin
+
+
+def test_contract_bundle_resolves_from_installed_wheel_data(tmp_path: Path) -> None:
+    missing_source = tmp_path / "missing-source"
+    installed_bundle = tmp_path / "installed-contracts"
+    installed_bundle.mkdir()
+    (installed_bundle / "manifest.json").write_text("{}", encoding="utf-8")
+
+    assert resolve_contract_bundle_root(missing_source, installed_bundle) == installed_bundle

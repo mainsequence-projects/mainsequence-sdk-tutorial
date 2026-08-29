@@ -1,4 +1,4 @@
-"""Migration provider for every MetaTable owned by the tutorial Project."""
+"""Migration provider for every MetaTable owned by the tutorial CodeRepository."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from mainsequence_sdk_tutorial.contracts import (
 from mainsequence_sdk_tutorial.migrations.registry import metatable_provider_models
 from mainsequence_sdk_tutorial.models import Base
 
-ProjectAlembicVersion = build_alembic_version_metatable(
-    class_name="ProjectAlembicVersion",
+TutorialAlembicVersion = build_alembic_version_metatable(
+    class_name="TutorialAlembicVersion",
     namespace=METATABLE_NAMESPACE,
     identifier=ALEMBIC_VERSION_IDENTIFIER,
     schema="public",
@@ -29,8 +29,8 @@ migration = build_metatable_migration_provider(
     script_location="mainsequence_sdk_tutorial.migrations:",
     version_location_prefix="mainsequence_sdk_tutorial.migrations:versions",
     target_metadata=Base.metadata,
-    alembic_registry=ProjectAlembicVersion,
+    alembic_registry=TutorialAlembicVersion,
     metatable_models=metatable_provider_models(),
 )
 
-__all__ = ["ProjectAlembicVersion", "migration"]
+__all__ = ["TutorialAlembicVersion", "migration"]

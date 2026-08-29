@@ -19,7 +19,7 @@ from .contracts import (
     MARKET_REFRESH_SUCCESS_COOLDOWN,
     MARKET_STALE_AFTER,
 )
-from .deployment_context import runtime_project_branch_uid
+from .deployment_context import runtime_code_repository_branch_uid
 
 
 class MarketDataState(StrEnum):
@@ -177,7 +177,7 @@ class RefreshStatusResponse(BaseModel):
 
 
 class MarketRefreshGateway(Protocol):
-    def find_job(self, project_branch_uid: str) -> Job: ...
+    def find_job(self, code_repository_branch_uid: str) -> Job: ...
 
     def list_runs(self, job_uid: str) -> list[JobRun]: ...
 
@@ -286,18 +286,18 @@ def _public_job_run(run: JobRun | None) -> PublicJobRun | None:
 class SDKMarketRefreshGateway:
     """Use the deployed SDK session without accepting branch or Job selectors."""
 
-    def find_job(self, project_branch_uid: str) -> Job:
+    def find_job(self, code_repository_branch_uid: str) -> Job:
         jobs = Job.filter(name=JOB_NAME)
-        matches = [job for job in jobs if job.project_branch_uid == project_branch_uid]
+        matches = [job for job in jobs if job.code_repository_branch_uid == code_repository_branch_uid]
         if not matches:
             raise RefreshConfigurationError(
                 "job_not_configured",
-                "The tutorial market Job is not configured for this ProjectBranch.",
+                "The tutorial market Job is not configured for this CodeRepositoryBranch.",
             )
         if len(matches) > 1:
             raise RefreshConfigurationError(
                 "job_ambiguous",
-                "More than one tutorial market Job exists for this ProjectBranch.",
+                "More than one tutorial market Job exists for this CodeRepositoryBranch.",
             )
         if not matches[0].uid:
             raise RefreshConfigurationError(
@@ -347,14 +347,14 @@ class MarketRefreshCoordinator:
                 latest_observation_at=freshness.latest_observation_at,
             )
 
-        branch_uid = runtime_project_branch_uid()
+        branch_uid = runtime_code_repository_branch_uid()
         if branch_uid is None:
             return RefreshDecision(
                 data_state=freshness.data_state,
                 refresh_state=RefreshState.UNAVAILABLE,
                 trigger=trigger,
                 message=(
-                    "This local API has no deployed ProjectBranch, so it cannot start a platform "
+                    "This local API has no deployed CodeRepositoryBranch, so it cannot start a platform "
                     "JobRun. Run scripts/market_pipeline_launcher.py locally instead."
                 ),
                 latest_observation_at=freshness.latest_observation_at,
@@ -489,13 +489,13 @@ class MarketRefreshCoordinator:
         now: datetime.datetime | None = None,
     ) -> RefreshInspection:
         freshness = market_freshness(frames, now=now)
-        branch_uid = runtime_project_branch_uid()
+        branch_uid = runtime_code_repository_branch_uid()
         if branch_uid is None:
             return RefreshInspection(
                 freshness=freshness,
                 latest_run=None,
                 available=False,
-                message="JobRun status is available only from a deployed ProjectBranch API.",
+                message="JobRun status is available only from a deployed CodeRepositoryBranch API.",
                 error_code="deployed_branch_required",
             )
 

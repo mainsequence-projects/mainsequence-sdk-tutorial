@@ -17,8 +17,8 @@ from mainsequence_sdk_tutorial.market_refresh import (
 
 BRANCH_UID = "1e7252f5-1d55-4a63-8be6-9cc5b42ffe7e"
 ENVIRONMENT_UID = "00000000-0000-4000-8000-000000000702"
-PROJECT_UID = "00000000-0000-4000-8000-000000000701"
-PROJECT_NAME = "mainsequence-sdk-tutorial"
+CODE_REPOSITORY_UID = "00000000-0000-4000-8000-000000000701"
+CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
 BRANCH_NAME = "development"
 JOB_UID = "a9a050cd-355a-4ca7-b386-d3d91f067c91"
 NOW = datetime.datetime(2026, 8, 18, 12, 0, tzinfo=datetime.UTC)
@@ -54,10 +54,10 @@ def _run(
         uid=uid,
         name=f"tutorial-run-{uid[-4:]}",
         unique_identifier=f"tutorial_run_{uid[-4:]}",
-        project_uid=PROJECT_UID,
-        project_name=PROJECT_NAME,
-        project_branch_uid=BRANCH_UID,
-        project_branch_name=BRANCH_NAME,
+        code_repository_uid=CODE_REPOSITORY_UID,
+        code_repository_name=CODE_REPOSITORY_NAME,
+        code_repository_branch_uid=BRANCH_UID,
+        code_repository_branch_name=BRANCH_NAME,
         organization_environment_uid=ENVIRONMENT_UID,
         job_uid=JOB_UID,
         job_name="MainSequence SDK Tutorial - Market Pipeline Update",
@@ -76,11 +76,11 @@ class FakeGateway:
         self.runs = list(runs or [])
         self.find_calls = 0
         self.start_calls = 0
-        self.job = SimpleNamespace(uid=JOB_UID, project_branch_uid=BRANCH_UID)
+        self.job = SimpleNamespace(uid=JOB_UID, code_repository_branch_uid=BRANCH_UID)
 
-    def find_job(self, project_branch_uid: str):
+    def find_job(self, code_repository_branch_uid: str):
         self.find_calls += 1
-        assert project_branch_uid == BRANCH_UID
+        assert code_repository_branch_uid == BRANCH_UID
         return self.job
 
     def list_runs(self, job_uid: str) -> list[JobRun]:
@@ -95,7 +95,7 @@ class FakeGateway:
 
 def _coordinator(monkeypatch, gateway: FakeGateway) -> MarketRefreshCoordinator:
     monkeypatch.setattr(
-        "mainsequence_sdk_tutorial.market_refresh.runtime_project_branch_uid",
+        "mainsequence_sdk_tutorial.market_refresh.runtime_code_repository_branch_uid",
         lambda: BRANCH_UID,
     )
     return MarketRefreshCoordinator(gateway=gateway)
@@ -209,7 +209,7 @@ def test_explicit_api_action_runs_even_when_data_is_fresh(monkeypatch) -> None:
 def test_local_api_never_attempts_a_remote_run(monkeypatch) -> None:
     gateway = FakeGateway()
     monkeypatch.setattr(
-        "mainsequence_sdk_tutorial.market_refresh.runtime_project_branch_uid",
+        "mainsequence_sdk_tutorial.market_refresh.runtime_code_repository_branch_uid",
         lambda: None,
     )
     decision = MarketRefreshCoordinator(gateway=gateway).request_refresh(
@@ -226,10 +226,10 @@ def test_local_api_never_attempts_a_remote_run(monkeypatch) -> None:
 
 def test_missing_branch_job_is_a_configuration_error(monkeypatch) -> None:
     class MissingJobGateway(FakeGateway):
-        def find_job(self, project_branch_uid: str):
+        def find_job(self, code_repository_branch_uid: str):
             raise RefreshConfigurationError(
                 "job_not_configured",
-                "The tutorial market Job is not configured for this ProjectBranch.",
+                "The tutorial market Job is not configured for this CodeRepositoryBranch.",
             )
 
     gateway = MissingJobGateway()

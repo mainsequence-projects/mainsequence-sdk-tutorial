@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from functools import cache, lru_cache
 from pathlib import Path
 from typing import Any
@@ -11,8 +12,35 @@ from jsonschema import Draft202012Validator
 
 from .contracts import COMMAND_CENTER_DISCOVERY_CONTRACT
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CONTRACT_BUNDLE_ROOT = PROJECT_ROOT / "contracts" / "command-center-sdk" / "contracts"
+SOURCE_CONTRACT_BUNDLE_ROOT = (
+    Path(__file__).resolve().parents[2] / "contracts" / "command-center-sdk" / "contracts"
+)
+INSTALLED_CONTRACT_BUNDLE_ROOT = (
+    Path(sys.prefix)
+    / "share"
+    / "mainsequence-sdk-tutorial"
+    / "contracts"
+    / "command-center-sdk"
+    / "contracts"
+)
+
+
+def resolve_contract_bundle_root(
+    source_root: Path = SOURCE_CONTRACT_BUNDLE_ROOT,
+    installed_root: Path = INSTALLED_CONTRACT_BUNDLE_ROOT,
+) -> Path:
+    """Resolve vendored contracts from a checkout or an installed wheel."""
+
+    for candidate in (source_root, installed_root):
+        if (candidate / "manifest.json").is_file():
+            return candidate
+    raise FileNotFoundError(
+        "The vendored Command Center contract bundle is missing from both the "
+        f"source checkout ({source_root}) and installed wheel data ({installed_root})."
+    )
+
+
+CONTRACT_BUNDLE_ROOT = resolve_contract_bundle_root()
 MANIFEST_PATH = CONTRACT_BUNDLE_ROOT / "manifest.json"
 
 

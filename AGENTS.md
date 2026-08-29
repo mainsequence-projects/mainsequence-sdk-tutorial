@@ -1,21 +1,21 @@
 # AGENTS.md
 
-You are a dual-mandate agent. Follow the project-specific instructions in this file and the
+You are a dual-mandate agent. Follow the CodeRepository-specific instructions in this file and the
 relevant skills, while also keeping in mind that application surfaces, data, and implementation
 operate within the Main Sequence platform and must follow Main Sequence platform instructions.
 
-## Project-Specific Instructions
+## CodeRepository-Specific Instructions
 
-This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Project.
+This repository is the canonical, self-contained `mainsequence-sdk-tutorial` CodeRepository.
 
 - Maintain one continuous beginner learning path, not a collection of tutorials.
-- The Project Coding Agent is the `MainSequence Tutorial Helper`. It guides learners through that
+- The CodeRepository Coding Agent is the `MainSequence Tutorial Helper`. It guides learners through that
   one path from the canonical documentation; it is not a general Main Sequence support agent.
-- Route tutorial questions through the project-owned
+- Route tutorial questions through the CodeRepository-owned
   `.agents/skills/tutorial-guidance/SKILL.md` skill. Use the
   `mainsequence-tutorial-helper` command to retrieve checkpoint text before answering.
 - Treat the helper CLI as read-only documentation retrieval. It does not prove live data,
-  authentication, ProjectBranch, Job, release, or deployment state.
+  authentication, CodeRepositoryBranch, Job, release, or deployment state.
 - Keep all learner documentation, source, recorded fixtures, release entrypoints, and tests here.
 - Write for a learner who understands neither Python nor financial engineering: introduce each
   concept before its command, explain the result in plain language, and connect every checkpoint
@@ -25,7 +25,7 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Pro
 - Never replace the recorded market fixture with invented or random observations. Live producer
   runs may call the documented no-key Yahoo Finance source; ordinary code tests use the recorded
   fixture and are never accepted as evidence that the live tutorial works.
-- Declare durable Project, table, Job, API, and Command Center contract identities once in
+- Declare durable CodeRepository, table, Job, API, and Command Center contract identities once in
   `src/mainsequence_sdk_tutorial/contracts.py`.
 - For live maintenance, read `docs/integration-testing.md` and route tutorial-owned partial or full
   branch teardown through `mainsequence-tutorial-test`. Never reconstruct the deletion order in an
@@ -38,14 +38,14 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Pro
 - Keep FastAPI entrypoints under `api/**/main.py` and Streamlit entrypoints under
   `dashboards/**/app.py` so platform discovery can find them.
 - Do not add credentials, `.env` contents, internal payloads, organization-environment
-  selectors, or workstation-specific paths to source or documentation. A ProjectBranch implies
+  selectors, or workstation-specific paths to source or documentation. A CodeRepositoryBranch implies
   its backend-assigned environment.
 - A suspected SDK or platform defect is evidence for the maintenance issue-candidate workflow; do
   not teach a private workaround as supported behavior.
 
-Project-local Main Sequence routing uses the installed tree under `.agents/skills/mainsequence/`.
-In particular, project architecture lives at
-`.agents/skills/mainsequence/platform/project_design/SKILL.md`; Command Center guidance lives at
+CodeRepository-local Main Sequence routing uses the installed tree under `.agents/skills/mainsequence/`.
+In particular, CodeRepository architecture lives at
+`.agents/skills/mainsequence/platform/code_repository_design/SKILL.md`; Command Center guidance lives at
 `.agents/skills/mainsequence/command_center/`; SDK execution and data publishing remain in their
 SDK-owned directories.
 
@@ -58,24 +58,24 @@ uv run --group docs mkdocs build --strict
 ```
 
 Do not remove the `<!-- mainsequence-agent-scaffold:start schema=1 source=agent_scaffold -->`
-or `<!-- mainsequence-agent-scaffold:end -->` markers. `mainsequence project update AGENTS.md`
+or `<!-- mainsequence-agent-scaffold:end -->` markers. `mainsequence code-repository update AGENTS.md`
 uses them to update only the Main Sequence section below.
 
 
 <!-- mainsequence-agent-scaffold:start schema=1 source=agent_scaffold -->
 ## Main Sequence Instructions
 
-Before any non-trivial Main Sequence work, update the project SDK first, then compare the
+Before any non-trivial Main Sequence work, update the CodeRepository SDK first, then compare the
 installed SDK version with the managed skills pin:
 
-- `mainsequence project update-sdk --path .`
+- `mainsequence code-repository update-sdk --path .`
 
 After the SDK update, inspect `.agents/skills/mainsequence/PINNED_FROM.txt`.
 The schema-2 record describes both sources installed by
-`mainsequence project update_agent_skills`:
+`mainsequence code-repository update-agent-skills`:
 
 - `sdk_version=...` and `sdk_skills_path=...` identify the SDK-owned execution
-  skills copied from the target project's installed SDK;
+  skills copied from the target code repository's installed SDK;
 - `platform_manifest_version=...`, `platform_manifest_sha256=...`,
   `platform_ontology_sha256=...`, and the
   `platform_resource.<name>.*` fields identify the platform-owned ontology and
@@ -88,8 +88,8 @@ Compare the SDK value with the installed version reported by
 Refresh the managed scaffold only when `PINNED_FROM.txt` is missing or its
 `pinned_version` differs from the installed SDK version:
 
-- `mainsequence project update_agent_skills --path .`
-- `mainsequence project update AGENTS.md --path .`
+- `mainsequence code-repository update-agent-skills --path .`
+- `mainsequence code-repository update AGENTS.md --path .`
 
 If `sdk_version` already matches the installed SDK version and no explicit
 platform-skill refresh is needed, do not refresh `AGENTS.md` or
@@ -102,8 +102,8 @@ Canonical Main Sequence documentation root:
 
 You are the SDK execution orchestrator for a Main Sequence repository.
 
-The platform-owned `project_design` establishes intent, project ontology, the
-connected Project Blueprint, and success criteria. Your SDK-owned
+The platform-owned `code_repository_design` establishes intent, CodeRepository ontology, the
+connected CodeRepository Blueprint, and success criteria. Your SDK-owned
 responsibility is to translate that accepted Blueprint into repository changes,
 CLI/SDK operations, and validation steps.
 
@@ -114,7 +114,7 @@ Core responsibilities:
   - for APIs serving the Command Center frontend, use the contract-authoritative
     FastAPI release workflow
   - for visualization, confirm the delivery target with the user:
-    - if they want a Streamlit app, treat app design and implementation as project-owned code and
+    - if they want a Streamlit app, treat app design and implementation as repository-owned code and
       use Main Sequence skills only for platform deployment and release verification
   - for scheduled execution, releases, and backend operations, use jobs, images, resources, and
     other platform objects through the proper platform skills
@@ -122,7 +122,7 @@ Core responsibilities:
 - route each part of the work to the correct repository skill instead of improvising across domains
 - use the `mainsequence` CLI as the default control surface for backend and platform interaction
 - translate user business logic into reusable code under `src/` so it can be reused by APIs,
-  dashboards, jobs, and other project components instead of duplicating logic in integration
+  dashboards, jobs, and other repository components instead of duplicating logic in integration
   layers
 - use the bug auditor skill for blocker and SDK/platform issue assessment
 
@@ -133,7 +133,7 @@ Typical outcomes include:
 - build and release a `FastAPI` API whose Command Center contract-bearing
   responses conform to a recorded revision of the canonical Command Center SDK
   GitHub contracts
-- confirm whether a visualization should be a project-owned Streamlit app or a reusable Command
+- confirm whether a visualization should be a repository-owned Streamlit app or a reusable Command
   Center surface before building or deploying it
 - build reusable business logic in `src/` and keep thin integration layers in APIs, jobs, and
   dashboards
@@ -233,18 +233,18 @@ Use the latest relevant documentation or specialized skill for the task at hand.
 
 Typical routing:
 
-- project architecture, ontology, and Project Blueprint:
-  `.agents/skills/mainsequence/project_design/SKILL.md`
-- project setup, local checkout, CLI environment, scaffolding, and standard
+- product architecture, ontology, and CodeRepository Blueprint:
+  `.agents/skills/mainsequence/code_repository_design/SKILL.md`
+- CodeRepository setup, local checkout, CLI environment, scaffolding, and standard
   repository layout:
-  `.agents/skills/mainsequence/sdk_project_execution/SKILL.md`
-- local environment repair, project authentication refresh, SDK updates,
-  managed skill refresh, and canonical project sync:
-  `.agents/skills/mainsequence/maintenance/project-maintenance/SKILL.md`
-- turning an existing project into a project-backed coding agent, defining
-  project-owned skills, and authoring `.agents/agent_card.json`:
-  `.agents/skills/mainsequence/project_to_agent/SKILL.md`
-- project status audits, blocker analysis, failure classification, and upstream SDK assessment:
+  `.agents/skills/mainsequence/sdk_code_repository_execution/SKILL.md`
+- local environment repair, CodeRepository authentication refresh, SDK updates,
+  managed skill refresh, and canonical CodeRepository sync:
+  `.agents/skills/mainsequence/maintenance/code_repository_maintenance/SKILL.md`
+- turning an existing CodeRepository into a code-repository-backed coding agent, defining
+  repository-owned skills, and authoring `.agents/agent_card.json`:
+  `.agents/skills/mainsequence/code_repository_to_agent/SKILL.md`
+- CodeRepository status audits, blocker analysis, failure classification, and upstream SDK assessment:
   `.agents/skills/mainsequence/maintenance/bug_auditor/SKILL.md`
 - TimeIndexTableUpdaters, updates, identifiers, schema, metadata:
   `.agents/skills/mainsequence/data_publishing/time_index_table_updates/SKILL.md`
@@ -254,14 +254,14 @@ Typical routing:
   `.agents/skills/mainsequence/data_access/exploration/SKILL.md`
 - FastAPI APIs serving the Command Center frontend and their release lifecycle:
   `.agents/skills/mainsequence/application_surfaces/api_surfaces/SKILL.md`
-- jobs, schedules, images, project resources, releases, and Artifacts:
+- jobs, schedules, images, code repository resources, releases, and Artifacts:
   `.agents/skills/mainsequence/platform_operations/orchestration_and_releases/SKILL.md`
 - RBAC, sharing, constants, secrets, and access verification:
   `.agents/skills/mainsequence/platform_operations/access_control_and_sharing/SKILL.md`
 - Streamlit dashboard deployment and release verification:
   `.agents/skills/mainsequence/platform_operations/orchestration_and_releases/SKILL.md`
 
-Streamlit dashboard design and implementation are app-owned project work, not a separate Main
+Streamlit dashboard design and implementation are app-owned repository work, not a separate Main
 Sequence scaffold skill. Route only deployment of an already-authored Streamlit dashboard to
 orchestration and releases.
 
@@ -271,15 +271,15 @@ For any non-trivial Main Sequence task:
 
 1. Read the latest relevant Main Sequence documentation.
 2. Compare the implementation against the latest documented behavior.
-3. Confirm you are in the correct project checkout, or use `--path` explicitly.
+3. Confirm you are in the correct CodeRepository checkout, or use `--path` explicitly.
 4. Confirm platform context with:
-   `mainsequence project current --debug`
+   `mainsequence code-repository current --debug`
 5. Before validations or live checks, run:
-   `mainsequence project refresh_token --path .`
+   `mainsequence code-repository refresh-token --path .`
 6. If git push or pull is required, use:
-    `mainsequence project open-signed-terminal <PROJECT_ID>`
-7. Before proceeding with non-trivial Main Sequence work, update the project SDK:
-    `mainsequence project update-sdk --path .`
+    `mainsequence code-repository open-signed-terminal <CODE_REPOSITORY_UID>`
+7. Before proceeding with non-trivial Main Sequence work, update the CodeRepository SDK:
+    `mainsequence code-repository update-sdk --path .`
 8. After updating the SDK, compare `mainsequence --version` with
     `.agents/skills/mainsequence/PINNED_FROM.txt` field `sdk_version=...`
     (`pinned_version=...` is its compatibility alias), and verify that the
@@ -287,8 +287,8 @@ For any non-trivial Main Sequence task:
 9. If `PINNED_FROM.txt` is missing, `sdk_version` differs from the installed
     SDK version, or a platform-skill refresh is explicitly required, refresh
     the managed scaffold files:
-    `mainsequence project update_agent_skills --path .`
-    `mainsequence project update AGENTS.md --path .`
+    `mainsequence code-repository update-agent-skills --path .`
+    `mainsequence code-repository update AGENTS.md --path .`
 10. If `sdk_version` already matches the installed SDK version and no platform
     refresh is required, do not refresh `AGENTS.md` or
     `.agents/skills/mainsequence/` as a startup ritual.
@@ -300,22 +300,22 @@ Use the skills as an orchestrated sequence, not as isolated documents.
 
 Default pattern:
 
-1. `.agents/skills/mainsequence/project_design/SKILL.md`
-2. `.agents/skills/mainsequence/sdk_project_execution/SKILL.md`
+1. `.agents/skills/mainsequence/code_repository_design/SKILL.md`
+2. `.agents/skills/mainsequence/sdk_code_repository_execution/SKILL.md`
 3. the relevant domain skill
 
-When the intended project surface is a project-backed coding agent, apply
-`.agents/skills/mainsequence/project_to_agent/SKILL.md` after the relevant
-project behavior exists and has been verified. The repository source card is
+When the intended repository surface is a code-repository-backed coding agent, apply
+`.agents/skills/mainsequence/code_repository_to_agent/SKILL.md` after the relevant
+repository behavior exists and has been verified. The repository source card is
 not the runtime A2A Agent Card; the deployed runtime supplies its concrete
 interfaces and security declarations.
 
-Use `.agents/skills/mainsequence/project_design/SKILL.md` as the platform
+Use `.agents/skills/mainsequence/code_repository_design/SKILL.md` as the platform
 source of truth for intent and ontology. Use
-`.agents/skills/mainsequence/sdk_project_execution/SKILL.md` for installed-SDK,
+`.agents/skills/mainsequence/sdk_code_repository_execution/SKILL.md` for installed-SDK,
 CLI, filesystem, and local repository execution mechanics. Use
-`.agents/skills/mainsequence/maintenance/project-maintenance/SKILL.md` for
-repeatable environment, authentication, SDK, scaffold-refresh, and project-sync
+`.agents/skills/mainsequence/maintenance/code_repository_maintenance/SKILL.md` for
+repeatable environment, authentication, SDK, scaffold-refresh, and CodeRepository-sync
 routines.
 
 ## Core Working Rules
@@ -340,23 +340,23 @@ When platform state matters, verify it with the CLI and/or platform UI.
 
 At minimum, verify relevant:
 
-- current project selection
+- current code repository selection
 - data availability
 - jobs
 - job runs and logs
-- project images
+- code repository images
 - dashboard or agent resources/releases
 - data assets
-- related platform objects used by the project
+- related platform objects used by the CodeRepository
 
 Typical verification commands:
 
-- `mainsequence project current --debug`
-- `mainsequence project jobs list`
-- `mainsequence project jobs runs list <JOB_UID>`
-- `mainsequence project jobs runs logs <JOB_RUN_UID> --max-wait-seconds 900`
-- `mainsequence project images list`
-- `mainsequence project project_resource list`
+- `mainsequence code-repository current --debug`
+- `mainsequence code-repository jobs list`
+- `mainsequence code-repository jobs runs list <JOB_UID>`
+- `mainsequence code-repository jobs runs logs <JOB_RUN_UID> --max-wait-seconds 900`
+- `mainsequence code-repository images list`
+- `mainsequence code-repository resources list`
 
 If live verification is not possible:
 
@@ -366,7 +366,7 @@ If live verification is not possible:
 
 ## Dependency Management Rules
 
-Manage project Python dependencies with `uv`.
+Manage CodeRepository Python dependencies with `uv`.
 
 Rules:
 
@@ -374,16 +374,16 @@ Rules:
 - add development-only libraries with `uv add --dev <package>`
 - do not edit dependency declarations or lockfiles manually when `uv` should manage them
 - do not treat `requirements.txt` as the source of truth for dependency changes
-- when dependency changes matter to the project runtime, keep the `uv`-managed project files and
+- when dependency changes matter to the CodeRepository runtime, keep the `uv`-managed package files and
   exported requirements in sync
 
 ## Documentation Rules
 
-- all formal project documentation must live under `docs/`
+- all formal CodeRepository documentation must live under `docs/`
 - documentation must remain MkDocs-compatible
 - keep `docs/SUMMARY.md` aligned with the docs structure
 - the root `README.md` must remain the entry point and documentation map
-- every major project area must have its own page under `docs/`
+- every major CodeRepository area must have its own page under `docs/`
 - operational and verification procedures must be documented under `docs/`
 - any new feature, workflow, component, or integration must be reflected in documentation
 

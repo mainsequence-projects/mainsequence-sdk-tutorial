@@ -61,14 +61,14 @@ def test_workflow_declares_automatically_deployed_tutorial_agent() -> None:
     agent_resources = [
         resource
         for resource in document["resources"]
-        if resource["kind"] == "project_coding_agent"
+        if resource["kind"] == "code_repository_coding_agent"
     ]
 
     assert len(agent_resources) == 1
-    assert agent_resources[0]["key"] == "tutorial-project-agent"
+    assert agent_resources[0]["key"] == "tutorial-code-repository-agent"
     agent_spec = agent_resources[0]["spec"]
     assert agent_spec["automatic_deployment"] is True
     assert agent_spec["automatic_redeployment_policy"]["tag_regex"] is None
-    assert "project_branch_uid" not in agent_spec
-    assert "project_image_uid" not in agent_spec
-    assert "project_executor_image_uid" not in agent_spec
+    assert "code_repository_branch_uid" not in agent_spec
+    assert "code_repository_image_uid" not in agent_spec
+    assert "code_repository_executor_image_uid" not in agent_spec

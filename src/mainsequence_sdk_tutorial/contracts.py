@@ -8,20 +8,20 @@ from dataclasses import dataclass
 
 from mainsequence.meta_tables import schema_table_name
 
-PROJECT_NAME = "mainsequence-sdk-tutorial"
-EXPECTED_PROJECT_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"
+CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
+EXPECTED_CODE_REPOSITORY_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"
 EXPECTED_REPOSITORY = "github.com/mainsequence-projects/mainsequence-sdk-tutorial"
-PROJECT_AGENT_NAME = "MainSequence Tutorial Helper"
-PROJECT_TABLE_APP = "mainsequence_sdk_tutorial"
+CODE_REPOSITORY_AGENT_NAME = "MainSequence Tutorial Helper"
+TUTORIAL_TABLE_APP = "mainsequence_sdk_tutorial"
 METATABLE_NAMESPACE = "mainsequence-sdk-tutorial"
 
-ASSET_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "asset")
+ASSET_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "asset")
 # Kept because revision 0001 is immutable, but no current checkpoint publishes to it.
-LEGACY_DAILY_PRICE_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "daily_price")
-DAILY_MARKET_BAR_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "daily_market_bar")
-DAILY_MARKET_METRIC_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "daily_market_metric")
-USER_PROFILE_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "user_profile")
-ALEMBIC_VERSION_TABLE_NAME = schema_table_name(PROJECT_TABLE_APP, "alembic_version")
+LEGACY_DAILY_PRICE_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "daily_price")
+DAILY_MARKET_BAR_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "daily_market_bar")
+DAILY_MARKET_METRIC_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "daily_market_metric")
+USER_PROFILE_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "user_profile")
+ALEMBIC_VERSION_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "alembic_version")
 
 ASSET_TABLE_IDENTIFIER = ASSET_TABLE_NAME
 LEGACY_DAILY_PRICE_TABLE_IDENTIFIER = LEGACY_DAILY_PRICE_TABLE_NAME

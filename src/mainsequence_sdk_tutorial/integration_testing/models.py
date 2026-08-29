@@ -10,14 +10,14 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 class ResourceKind(StrEnum):
     RESOURCE_RELEASE = "resource_release"
     AGENT = "agent"
     JOB = "job"
-    PROJECT_IMAGE = "project_image"
+    CODE_REPOSITORY_IMAGE = "code_repository_image"
     META_TABLE = "meta_table"
 
 
@@ -65,7 +65,7 @@ class InventoryResource:
     kind: ResourceKind
     component: Component
     name: str
-    project_branch_uid: str
+    code_repository_branch_uid: str
     organization_environment_uid: str
     depends_on_uids: tuple[str, ...] = ()
     metadata: dict[str, Any] = dataclasses.field(default_factory=dict)
@@ -76,7 +76,7 @@ class InventoryResource:
             "kind": self.kind.value,
             "component": self.component.value,
             "name": self.name,
-            "project_branch_uid": self.project_branch_uid,
+            "code_repository_branch_uid": self.code_repository_branch_uid,
             "organization_environment_uid": self.organization_environment_uid,
             "depends_on_uids": sorted(self.depends_on_uids),
             "metadata": self.metadata,
@@ -92,7 +92,7 @@ class InventoryResource:
             kind=ResourceKind(value["kind"]),
             component=Component(value["component"]),
             name=str(value["name"]),
-            project_branch_uid=str(value["project_branch_uid"]),
+            code_repository_branch_uid=str(value["code_repository_branch_uid"]),
             organization_environment_uid=str(value["organization_environment_uid"]),
             depends_on_uids=tuple(str(uid) for uid in value.get("depends_on_uids", [])),
             metadata=dict(value.get("metadata", {})),
@@ -101,11 +101,11 @@ class InventoryResource:
 
 @dataclasses.dataclass(frozen=True)
 class Inventory:
-    project_uid: str
-    project_name: str
+    code_repository_uid: str
+    code_repository_name: str
     repository: str
     repository_branch: str
-    project_branch_uid: str
+    code_repository_branch_uid: str
     organization_environment_uid: str
     git_commit: str
     git_dirty: bool
@@ -119,11 +119,11 @@ class Inventory:
     def stable_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
-            "project_uid": self.project_uid,
-            "project_name": self.project_name,
+            "code_repository_uid": self.code_repository_uid,
+            "code_repository_name": self.code_repository_name,
             "repository": self.repository,
             "repository_branch": self.repository_branch,
-            "project_branch_uid": self.project_branch_uid,
+            "code_repository_branch_uid": self.code_repository_branch_uid,
             "organization_environment_uid": self.organization_environment_uid,
             "git_commit": self.git_commit,
             "git_dirty": self.git_dirty,
@@ -150,11 +150,11 @@ class Inventory:
     @classmethod
     def from_dict(cls, value: dict[str, Any]) -> Inventory:
         inventory = cls(
-            project_uid=str(value["project_uid"]),
-            project_name=str(value["project_name"]),
+            code_repository_uid=str(value["code_repository_uid"]),
+            code_repository_name=str(value["code_repository_name"]),
             repository=str(value["repository"]),
             repository_branch=str(value["repository_branch"]),
-            project_branch_uid=str(value["project_branch_uid"]),
+            code_repository_branch_uid=str(value["code_repository_branch_uid"]),
             organization_environment_uid=str(value["organization_environment_uid"]),
             git_commit=str(value["git_commit"]),
             git_dirty=bool(value["git_dirty"]),
@@ -213,7 +213,7 @@ class TeardownPlan:
             "schema_version": self.schema_version,
             "profile": self.profile.value,
             "inventory_hash": self.inventory.inventory_hash,
-            "project_uid": self.inventory.project_uid,
+            "code_repository_uid": self.inventory.code_repository_uid,
             "repository_branch": self.inventory.repository_branch,
             "actions": [action.to_dict() for action in self.actions],
         }

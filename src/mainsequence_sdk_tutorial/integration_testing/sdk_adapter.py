@@ -1,4 +1,4 @@
-"""Current-SDK adapter for one Git-resolved tutorial ProjectBranch."""
+"""Current-SDK adapter for one Git-resolved tutorial CodeRepositoryBranch."""
 
 from __future__ import annotations
 
@@ -11,24 +11,24 @@ import yaml
 from mainsequence.client.agent_runtime_models import Agent
 from mainsequence.client.exceptions import NotFoundError
 from mainsequence.client.metatables.core import MetaTable
-from mainsequence.client.models_foundry import Project, ProjectImage
+from mainsequence.client.models_foundry import CodeRepository, CodeRepositoryImage
 from mainsequence.client.models_helpers import (
+    CodeRepositoryResource,
     DeploymentRun,
     Job,
     JobRun,
-    ProjectResource,
     ResourceRelease,
 )
 from mainsequence.client.utils import API_ENDPOINT
-from mainsequence.project_context import get_project_runtime_context
+from mainsequence.code_repository_context import get_code_repository_context
 
 from mainsequence_sdk_tutorial.contracts import (
-    EXPECTED_PROJECT_UID,
+    CODE_REPOSITORY_AGENT_NAME,
+    CODE_REPOSITORY_NAME,
+    EXPECTED_CODE_REPOSITORY_UID,
     EXPECTED_REPOSITORY,
     JOB_ENTRYPOINT,
     JOB_NAME,
-    PROJECT_AGENT_NAME,
-    PROJECT_NAME,
 )
 from mainsequence_sdk_tutorial.migrations import migration
 
@@ -69,8 +69,8 @@ def _api_origin(endpoint: str) -> str:
     return normalized_origin(f"{parsed.scheme}://{parsed.netloc}")
 
 
-def _workflow_release_sources(project_root: Path) -> dict[tuple[str, str], str]:
-    document = yaml.safe_load((project_root / WORKFLOW_PATH).read_text(encoding="utf-8"))
+def _workflow_release_sources(code_repository_root: Path) -> dict[tuple[str, str], str]:
+    document = yaml.safe_load((code_repository_root / WORKFLOW_PATH).read_text(encoding="utf-8"))
     sources: dict[tuple[str, str], str] = {}
     for resource in document.get("resources", []):
         if resource.get("kind") != "resource_release":
@@ -121,40 +121,45 @@ def _provider_table_contract() -> tuple[set[str], dict[str, set[str]], dict[str,
 class SDKIntegrationAdapter:
     """Inventory and delete tutorial-owned resources for the current Git branch."""
 
-    def __init__(self, project_root: Path) -> None:
-        self.project_root = project_root.resolve()
+    def __init__(self, code_repository_root: Path) -> None:
+        self.code_repository_root = code_repository_root.resolve()
 
     def _context(self):
-        context = get_project_runtime_context(project_dir=self.project_root)
+        context = get_code_repository_context(code_repository_dir=self.code_repository_root)
         if context.status != "resolved":
-            raise RuntimeError(f"Project context is not resolved: {context.detail}")
-        if context.project_uid != EXPECTED_PROJECT_UID:
-            raise RuntimeError(f"Unexpected Project UID {context.project_uid}.")
+            raise RuntimeError(f"CodeRepository context is not resolved: {context.detail}")
+        if context.code_repository_uid != EXPECTED_CODE_REPOSITORY_UID:
+            raise RuntimeError(
+                f"Unexpected CodeRepository UID {context.code_repository_uid}."
+            )
         if context.canonical_repository_identity != EXPECTED_REPOSITORY:
             raise RuntimeError(
                 f"Unexpected repository {context.canonical_repository_identity}."
             )
         if context.repository_branch not in {"main", "development"}:
             raise RuntimeError(f"Unsupported tutorial branch {context.repository_branch}.")
-        if not context.project_branch_uid or not context.organization_environment_uid:
-            raise RuntimeError("ProjectBranch or Organization Environment context is missing.")
+        if not context.code_repository_branch_uid or not context.organization_environment_uid:
+            raise RuntimeError("CodeRepositoryBranch or Organization Environment context is missing.")
         return context
 
     def snapshot(self) -> Inventory:
         context = self._context()
-        branch_uid = str(context.project_branch_uid)
+        branch_uid = str(context.code_repository_branch_uid)
         environment_uid = str(context.organization_environment_uid)
-        project = Project.get(uid=EXPECTED_PROJECT_UID)
-        if project.project_name != PROJECT_NAME:
-            raise RuntimeError(f"Unexpected Project name {project.project_name}.")
+        code_repository = CodeRepository.get(uid=EXPECTED_CODE_REPOSITORY_UID)
+        if code_repository.code_repository_name != CODE_REPOSITORY_NAME:
+            raise RuntimeError(
+                "Unexpected CodeRepository name "
+                f"{code_repository.code_repository_name}."
+            )
 
-        declared_workflow_sources = _workflow_release_sources(self.project_root)
+        declared_workflow_sources = _workflow_release_sources(self.code_repository_root)
         workflow_sources: dict[tuple[str, str], str] = {}
         for (release_kind, source_uid), workflow_key in declared_workflow_sources.items():
-            source = ProjectResource.get(pk=source_uid)
-            if str(source.project_branch_uid) != branch_uid:
+            source = CodeRepositoryResource.get(pk=source_uid)
+            if str(source.code_repository_branch_uid) != branch_uid:
                 raise RuntimeError(
-                    f"Workflow source {source_uid} belongs to another ProjectBranch."
+                    f"Workflow source {source_uid} belongs to another CodeRepositoryBranch."
                 )
             source_path = str(source.path or "").strip()
             if not source_path:
@@ -167,14 +172,14 @@ class SDKIntegrationAdapter:
                 )
             workflow_sources[source_key] = workflow_key
 
-        releases: list[tuple[ResourceRelease, ResourceRelease, ProjectResource]] = []
-        for release_summary in ResourceRelease.filter(project_branch_uid=branch_uid):
+        releases: list[tuple[ResourceRelease, ResourceRelease, CodeRepositoryResource]] = []
+        for release_summary in ResourceRelease.filter(code_repository_branch_uid=branch_uid):
             release_uid = _required_uid(release_summary, "ResourceRelease")
             release_detail = ResourceRelease.get(pk=release_uid)
-            current_source = ProjectResource.get(pk=str(release_detail.resource_uid))
-            if str(current_source.project_branch_uid) != branch_uid:
+            current_source = CodeRepositoryResource.get(pk=str(release_detail.resource_uid))
+            if str(current_source.code_repository_branch_uid) != branch_uid:
                 raise RuntimeError(
-                    f"ResourceRelease {release_uid} points to another ProjectBranch."
+                    f"ResourceRelease {release_uid} points to another CodeRepositoryBranch."
                 )
             release_source = (
                 _string_value(release_detail.release_kind),
@@ -199,7 +204,7 @@ class SDKIntegrationAdapter:
                     kind=ResourceKind.RESOURCE_RELEASE,
                     component=component,
                     name=str(release_summary.name or release.name or release_uid),
-                    project_branch_uid=branch_uid,
+                    code_repository_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
                     depends_on_uids=(related_job_uid,) if related_job_uid else (),
                     metadata={
@@ -220,7 +225,7 @@ class SDKIntegrationAdapter:
                 )
             )
 
-        jobs = list(Job.filter(project_branch_uid=branch_uid))
+        jobs = list(Job.filter(code_repository_branch_uid=branch_uid))
         tutorial_jobs: list[Job] = []
         for job in jobs:
             job_uid = _required_uid(job, "Job")
@@ -237,7 +242,7 @@ class SDKIntegrationAdapter:
                     kind=ResourceKind.JOB,
                     component=component,
                     name=str(job.name),
-                    project_branch_uid=branch_uid,
+                    code_repository_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
                     depends_on_uids=(str(job.related_image_uid),)
                     if job.related_image_uid
@@ -251,17 +256,17 @@ class SDKIntegrationAdapter:
                             if job.automatic_redeployment_policy
                             else None
                         ),
-                        "commit": str(job.project_repo_hash or ""),
+                        "commit": str(job.code_repository_commit_hash or ""),
                     },
                 )
             )
 
         visible_agents = Agent.filter(
             organization_environment_uid=environment_uid,
-            agent_type="project-executor",
+            agent_type="code-repository-executor",
         )
         for agent in visible_agents:
-            if agent.project_branch_uid != branch_uid or agent.name != PROJECT_AGENT_NAME:
+            if agent.code_repository_branch_uid != branch_uid or agent.name != CODE_REPOSITORY_AGENT_NAME:
                 continue
             resources.append(
                 InventoryResource(
@@ -269,7 +274,7 @@ class SDKIntegrationAdapter:
                     kind=ResourceKind.AGENT,
                     component=Component.AGENT,
                     name=str(agent.name),
-                    project_branch_uid=branch_uid,
+                    code_repository_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
                     metadata={
                         "agent_type": str(agent.agent_type),
@@ -283,7 +288,7 @@ class SDKIntegrationAdapter:
                 )
             )
 
-        images = list(ProjectImage.filter(related_project_branch_uid=branch_uid))
+        images = list(CodeRepositoryImage.filter(related_code_repository_branch_uid=branch_uid))
         for image in images:
             base_image_uid = _optional_uid(image.base_image)
             title = str(image.title or image.key)
@@ -291,22 +296,22 @@ class SDKIntegrationAdapter:
                 getattr(image.base_image, "catalog_role", "") or ""
             )
             if base_image_uid and not base_image_catalog_role:
-                image_role = "project_executor"
-            elif base_image_catalog_role == "project_base":
-                image_role = "project_runtime"
+                image_role = "code_repository_executor"
+            elif base_image_catalog_role == "code_repository_base":
+                image_role = "code_repository_runtime"
             else:
                 image_role = "other"
             resources.append(
                 InventoryResource(
-                    uid=_required_uid(image, "ProjectImage"),
-                    kind=ResourceKind.PROJECT_IMAGE,
+                    uid=_required_uid(image, "CodeRepositoryImage"),
+                    kind=ResourceKind.CODE_REPOSITORY_IMAGE,
                     component=Component.IMAGE,
                     name=title,
-                    project_branch_uid=branch_uid,
+                    code_repository_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
                     depends_on_uids=(base_image_uid,) if base_image_uid else (),
                     metadata={
-                        "commit": str(image.project_repo_hash or ""),
+                        "commit": str(image.code_repository_commit_hash or ""),
                         "is_ready": bool(image.is_ready),
                         "image_role": image_role,
                     },
@@ -338,7 +343,7 @@ class SDKIntegrationAdapter:
                     kind=ResourceKind.META_TABLE,
                     component=Component.DATA,
                     name=identifier,
-                    project_branch_uid=branch_uid,
+                    code_repository_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
                     depends_on_uids=dependency_uids,
                     metadata={
@@ -358,22 +363,22 @@ class SDKIntegrationAdapter:
 
         active_deployment_runs = [
             _required_uid(run, "DeploymentRun")
-            for run in DeploymentRun.filter(project_branch_uid=branch_uid)
+            for run in DeploymentRun.filter(code_repository_branch_uid=branch_uid)
             if str(run.state or "").lower() in ACTIVE_DEPLOYMENT_STATES
         ]
         git_status = subprocess.run(
             ["git", "status", "--porcelain"],
-            cwd=self.project_root,
+            cwd=self.code_repository_root,
             check=True,
             capture_output=True,
             text=True,
         ).stdout
         return Inventory(
-            project_uid=EXPECTED_PROJECT_UID,
-            project_name=PROJECT_NAME,
+            code_repository_uid=EXPECTED_CODE_REPOSITORY_UID,
+            code_repository_name=CODE_REPOSITORY_NAME,
             repository=EXPECTED_REPOSITORY,
             repository_branch=context.repository_branch,
-            project_branch_uid=branch_uid,
+            code_repository_branch_uid=branch_uid,
             organization_environment_uid=environment_uid,
             git_commit=context.commit_sha,
             git_dirty=bool(git_status.strip()),
@@ -392,8 +397,8 @@ class SDKIntegrationAdapter:
             }
         if resource.kind is ResourceKind.JOB:
             return Job, {}
-        if resource.kind is ResourceKind.PROJECT_IMAGE:
-            return ProjectImage, {}
+        if resource.kind is ResourceKind.CODE_REPOSITORY_IMAGE:
+            return CodeRepositoryImage, {}
         if resource.kind is ResourceKind.META_TABLE:
             return MetaTable, {}
         raise ValueError(f"Unsupported resource kind {resource.kind}.")
@@ -404,12 +409,12 @@ class SDKIntegrationAdapter:
             instance = model.get(pk=resource.uid, **kwargs)
         except NotFoundError:
             return False
-        project_branch_uid = _optional_uid(
-            getattr(instance, "project_branch_uid", None)
-            or getattr(instance, "related_project_branch_uid", None)
+        code_repository_branch_uid = _optional_uid(
+            getattr(instance, "code_repository_branch_uid", None)
+            or getattr(instance, "related_code_repository_branch_uid", None)
         )
-        if project_branch_uid and project_branch_uid != resource.project_branch_uid:
-            raise RuntimeError(f"Resource {resource.uid} moved to another ProjectBranch.")
+        if code_repository_branch_uid and code_repository_branch_uid != resource.code_repository_branch_uid:
+            raise RuntimeError(f"Resource {resource.uid} moved to another CodeRepositoryBranch.")
         environment_uid = _optional_uid(
             getattr(instance, "organization_environment_uid", None)
         )

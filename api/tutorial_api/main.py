@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 
 from mainsequence_sdk_tutorial.command_center_api import (
     discovery_document,
@@ -46,6 +47,17 @@ app = FastAPI(
         "Contract-bearing consumer of the tutorial's published market bars and measurements."
     ),
     version="1.1.0",
+)
+
+# Debug Direct runs in the learner's browser, so the local Command Center origins
+# must be allowed explicitly. This is transport policy, not authentication:
+# deployed request identity is still installed by the Main Sequence platform.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 market_refresh_coordinator = MarketRefreshCoordinator()
@@ -130,7 +142,7 @@ def health() -> dict[str, Any]:
 
 @app.get("/deployment-context", operation_id="deploymentContext")
 def current_deployment_context() -> dict[str, Any]:
-    """Show which backend-derived ProjectBranch runtime is answering."""
+    """Show which backend-derived CodeRepositoryBranch runtime is answering."""
 
     return deployment_context()
 

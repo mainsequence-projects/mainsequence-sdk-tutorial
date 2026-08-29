@@ -10,26 +10,27 @@ idea before the command and tells you what the result means.
 
 ## Before you begin
 
-You need the supported `mainsequence` CLI, `uv`, access to the non-production tutorial Project,
-and permission to create its data and runtime resources. Run every command from the Project root.
+You need the supported `mainsequence` CLI, `uv`, access to the non-production tutorial CodeRepository,
+and permission to create its data and runtime resources. Run every command from the CodeRepository root.
 
 The live source is Yahoo Finance through `yfinance`. It requires no API key and is appropriate for
 this educational exercise, but it is not a promised production feed. Provider availability and
 data usage remain subject to Yahoo's terms. Ordinary code tests use the recorded fixture in
 `tests/fixtures/` and never substitute for the live tutorial run.
 
-Never display, paste, or commit `.env`. The file binds this checkout to its Project and may contain
-authentication material.
+Never display, paste, or commit `.env`. It may contain the backend address and authentication
+material used by local SDK commands. It does not select the CodeRepository or branch; Git is the
+source identity.
 
-## Checkpoint 0 — understand the Project and its skills
+## Checkpoint 0 — understand the CodeRepository and its skills
 
-A Main Sequence **Project** is more than a Python folder. It connects one source repository to a
-ProjectBranch, its backend-assigned Organization Environment, governed data, executable images,
+A Main Sequence **CodeRepository** is more than a Python folder. It connects one source repository to a
+CodeRepositoryBranch, its backend-assigned Organization Environment, governed data, executable images,
 Jobs, and released applications.
 
 The local checkout is also enriched for coding agents:
 
-- `AGENTS.md` holds this Project's permanent working rules plus a managed Main Sequence section.
+- `AGENTS.md` holds this CodeRepository's permanent working rules plus a managed Main Sequence section.
 - `.agents/skills/mainsequence/` contains version-matched procedures from two authorities:
   SDK-owned execution skills and platform-owned concept/lifecycle skills.
 - `.agents/skills/mainsequence/PINNED_FROM.txt` records the installed SDK version and hashes of the
@@ -37,17 +38,17 @@ The local checkout is also enriched for coding agents:
 
 This matters because a general coding agent should not guess how a TimeIndexTableUpdater is
 configured, where a
-FastAPI release is discovered, which identity belongs to a ProjectBranch, or what Command Center
-expects on the wire. The Project-local skills route the agent to the current supported contract
-before it changes code or platform state. In this Project, for example:
+FastAPI release is discovered, which identity belongs to a CodeRepositoryBranch, or what Command Center
+expects on the wire. The CodeRepository-local skills route the agent to the current supported contract
+before it changes code or platform state. In this CodeRepository, for example:
 
 - `data_publishing/time_index_table_updates` governs the producer and transformation;
 - `data_publishing/meta_tables` and `meta_table_migrations` govern the table contracts;
 - `application_surfaces/api_surfaces` governs FastAPI discovery and release;
 - `command_center/` explains the platform connection lifecycle;
-- `platform/project_design` keeps the whole product architecture coherent.
+- `platform/code_repository_design` keeps the whole product architecture coherent.
 
-The skills do not turn business logic into magic and do not contain credentials. Project-specific
+The skills do not turn business logic into magic and do not contain credentials. CodeRepository-specific
 facts still live in this repository. The skills explain how to implement those facts safely.
 
 Inspect the current pin:
@@ -57,28 +58,28 @@ mainsequence --version
 sed -n '1,80p' .agents/skills/mainsequence/PINNED_FROM.txt
 ```
 
-For a newly set-up Project with no sentinel, or after intentionally updating the SDK, the supported
+For a newly set-up CodeRepository with no sentinel, or after intentionally updating the SDK, the supported
 enrichment sequence is:
 
 ```bash
-mainsequence project update-sdk --path .
-mainsequence project update_agent_skills --path .
-mainsequence project update AGENTS.md --path .
+mainsequence code-repository update-sdk --path .
+mainsequence code-repository update-agent-skills --path .
+mainsequence code-repository update AGENTS.md --path .
 ```
 
 Do not refresh the managed tree on every run when its `sdk_version` already matches. The generated
 managed block may be refreshed; the tutorial-specific section at the top of `AGENTS.md` must remain.
 
-Checkpoint proof: you can explain that Project skills give an agent current implementation and
+Checkpoint proof: you can explain that CodeRepository skills give an agent current implementation and
 platform guidance, while this repository owns the actual market product and its tutorial.
 
-## Checkpoint 1 — confirm the canonical Project
+## Checkpoint 1 — confirm the canonical CodeRepository
 
-Confirm the authenticated user and the Project detected from this checkout:
+Confirm the authenticated user and the CodeRepository detected from this checkout:
 
 ```bash
 mainsequence user
-mainsequence project current --debug
+mainsequence code-repository current --debug
 git status --short --branch
 git remote get-url origin
 ```
@@ -86,8 +87,8 @@ git remote get-url origin
 The durable identity is:
 
 ```text
-Project name: mainsequence-sdk-tutorial
-Project UID: 6ef49578-7630-45a9-b968-5f00fb8f1ff9
+CodeRepository name: mainsequence-sdk-tutorial
+CodeRepository UID: 6ef49578-7630-45a9-b968-5f00fb8f1ff9
 Repository: mainsequence-projects/mainsequence-sdk-tutorial
 Branch: main
 ```
@@ -99,10 +100,10 @@ If authentication has expired, use the supported login flow and then refresh thi
 token without printing it:
 
 ```bash
-mainsequence project refresh_token --path .
+mainsequence code-repository refresh-token --path .
 ```
 
-Checkpoint proof: the CLI reports the expected Project and branch, and you know whether the Git
+Checkpoint proof: the CLI reports the expected CodeRepository and branch, and you know whether the Git
 working tree already contains changes that belong to someone else.
 
 ## Checkpoint 2 — inspect one connected product
@@ -137,7 +138,7 @@ The important files are:
 
 | File | Beginner meaning |
 |---|---|
-| `src/mainsequence_sdk_tutorial/contracts.py` | One source for Project, table, Job, release, and Command Center identities |
+| `src/mainsequence_sdk_tutorial/contracts.py` | One source for CodeRepository, table, Job, release, and Command Center identities |
 | `src/mainsequence_sdk_tutorial/models.py` | The governed instrument, market-bar, measurement, and application-profile table contracts |
 | `src/mainsequence_sdk_tutorial/migrations/` | The ordered database changes; applied history is never rewritten |
 | `src/mainsequence_sdk_tutorial/market_data.py` | The source updater and the small Yahoo provider boundary |
@@ -205,7 +206,7 @@ uv run --env-file .env mainsequence meta-table list \
 ```
 
 The fourth table is not a second copy of the platform user account. Main Sequence owns account
-identity. This Project owns only the preferences its application needs: explanation level,
+identity. This CodeRepository owns only the preferences its application needs: explanation level,
 preferred symbol, and preferred metric. The public user UID connects those responsibilities.
 
 The old `mainsequence_sdk_tutorial__daily_price` table may still be visible because revision `0001`
@@ -232,7 +233,8 @@ performs two ordered updates:
    low, close, adjusted close, and volume.
 3. `DailyMarketMetric` reads that published dependency and calculates three measurements.
 
-Both classes are `TimeIndexTableUpdater`s in SDK 7. The name separates the update process from the
+Both classes are `TimeIndexTableUpdater`s in the current SDK. This vocabulary became mandatory in
+SDK 7; the name separates the update process from the
 table it writes: `DailyMarketBar` and `DailyMarketMetric` decide how to obtain or calculate new
 rows, while `DailyMarketBarStorage` and `DailyMarketMetricStorage` define the durable table shapes.
 Each updater receives its table through `output_table`. This is a Python model migration from the
@@ -302,7 +304,7 @@ Command Center SDK commit `14bddb3ed97bebecb4d25a832fa705f2b8e610ec`:
 - `command-center.adapter_from_api.discovery@v1` describes the provider and its operations;
 - `core.tabular_frame@v1` defines every query response body.
 
-This is where the Project skills matter in practice. The FastAPI skill routes an agent to the
+This is where the CodeRepository skills matter in practice. The FastAPI skill routes an agent to the
 platform's `api/**/main.py` discovery convention. The Command Center skills and pinned SDK contract
 tell it to expose a well-known discovery document and exact row-oriented tabular bodies. Without
 that context, an API can be perfectly valid FastAPI and still be unusable by Command Center.
@@ -363,31 +365,36 @@ After a recent successful update, the API waits one day before trying again; tha
 weekends and market holidays, when the newest valid market date remains old even though the Job
 worked. A recent failure gets a ten-minute cooldown so every reader does not repeat it.
 
-You can also request an update explicitly. Open `http://127.0.0.1:8001/docs`, expand
-`POST /market/refresh`, and use **Try it out → Execute**. FastAPI generates that button from the
-same OpenAPI operation another application can call:
+You can also request an update explicitly. While plain Uvicorn is running, open
+`http://127.0.0.1:8001/docs` and inspect `POST /market/refresh`. FastAPI generates that operation
+from the same OpenAPI contract another application can call. Do not execute it against plain
+Uvicorn: the POST records the requesting human and therefore requires the trusted request identity
+installed by the Main Sequence runtime launcher.
+
+After Checkpoint 9 releases the API, use **Try it out → Execute** from the released `/docs` page or
+call the released authenticated route:
 
 ```bash
-curl -X POST http://127.0.0.1:8001/market/refresh
-curl http://127.0.0.1:8001/market/refresh/status
+curl -X POST <RELEASE_URL>/market/refresh
+curl <RELEASE_URL>/market/refresh/status
 ```
 
 The POST deliberately requests a run even when data is fresh, while still reusing an active run.
 The status route reads the latest JobRun and never starts one. Together, these routes demonstrate
 the platform's open API architecture: FastAPI's generated documentation, `curl`, Command Center,
-or another authorized program can invoke the same project capability.
+or another authorized program can invoke the same CodeRepository capability.
 
-The API never accepts a ProjectBranch or Environment selector. When Uvicorn runs inside a
-registered project worktree, the SDK reads the Git remote, attached branch, and exact commit,
-resolves that source to its registered ProjectBranch, and derives the Environment from the branch.
+The API never accepts a CodeRepositoryBranch or Environment selector. When Uvicorn runs inside a
+registered CodeRepository worktree, the SDK reads the Git remote, attached branch, and exact commit,
+resolves that source to its registered CodeRepositoryBranch, and derives the Environment from the branch.
 Outside a registered Git worktree it refuses to invent a branch and tells you to run
-`scripts/market_pipeline_launcher.py` from the project. Use the released API to exercise the real
+`scripts/market_pipeline_launcher.py` from the CodeRepository. Use the released API to exercise the real
 JobRun flow. The released route receives the signed-in human from Main Sequence; you never submit
 a user UID, Job UID, branch UID, Environment UID, or credential.
 
 `/deployment-context` is different: it is a read-only teaching diagnostic. The SDK treats Git as
 the source identity: repository, attached branch, and exact commit resolve one registered
-ProjectBranch, and that ProjectBranch owns one Organization Environment. A process outside a
+CodeRepositoryBranch, and that CodeRepositoryBranch owns one Organization Environment. A process outside a
 registered Git worktree says `local-unassigned`. The released runtime uses the same Git-native
 resolution and explains the result:
 
@@ -395,9 +402,9 @@ resolution and explains the result:
 {
   "context_source": "git-native",
   "repository_branch": "development",
-  "project": {"uid": "<LOGICAL_PROJECT_UID>"},
-  "project_branch": {
-    "uid": "<DEVELOPMENT_PROJECT_BRANCH_UID>",
+  "code_repository": {"uid": "<LOGICAL_CODE_REPOSITORY_UID>"},
+  "code_repository_branch": {
+    "uid": "<DEVELOPMENT_CODE_REPOSITORY_BRANCH_UID>",
     "repository_branch": "development"
   },
   "organization_environment": {
@@ -405,7 +412,7 @@ resolution and explains the result:
     "name": "development",
     "required_repository_branch": "development",
     "is_production": false,
-    "assignment": "derived-from-project-branch",
+    "assignment": "derived-from-code-repository-branch",
     "resolution_status": "resolved"
   },
   "experience": {"label": "DEVELOPMENT PREVIEW"}
@@ -417,7 +424,7 @@ select another branch or Environment. If the Git source is not registered, the r
 `git-unregistered`; if the branch has no Environment, it says `unavailable` instead of inventing
 one.
 
-The local browser-facing contract declares no secret fields. The API process uses the Project SDK
+The local browser-facing contract declares no secret fields. The API process uses the CodeRepository SDK
 session from `.env`; those credentials are never sent to the browser.
 
 ### See how the same API becomes personal
@@ -425,7 +432,7 @@ session from `.env`; those credentials are never sent to the browser.
 Main Sequence already knows which signed-in human made a request. The tutorial does not add a
 login screen and it does not ask the user to type a UID. In a released FastAPI service, the Main
 Sequence gateway authenticates the human and the platform launcher wraps the whole
-application with the platform request-identity layer. Project code does not import or install an
+application with the platform request-identity layer. CodeRepository code does not import or install an
 authentication middleware. It simply receives two trusted request-state values before a route
 runs:
 
@@ -435,7 +442,7 @@ request.state.user_uid  → the same canonical public UID as a string
 ```
 
 There is no numeric `request.state.user_id`. The UID describes the human making this request, not
-the release owner, ProjectBranch, runtime credential, or Organization Environment.
+the release owner, CodeRepositoryBranch, runtime credential, or Organization Environment.
 
 The personalized area uses that UID to join trusted platform identity to a small application-owned
 profile in the API's exact Organization Environment. First read it through `GET /me/`. A new user
@@ -470,8 +477,8 @@ Then replace the application preferences through `PUT /me/profile` with this JSO
 }
 ```
 
-The body intentionally contains no `user_uid`, ProjectBranch UID, or Environment UID. The route
-takes the human UID from the authenticated request, while the runtime ProjectBranch determines the
+The body intentionally contains no `user_uid`, CodeRepositoryBranch UID, or Environment UID. The route
+takes the human UID from the authenticated request, while the runtime CodeRepositoryBranch determines the
 Environment where the MetaTable resolves. One user cannot choose another user's profile or another
 Environment by changing JSON. It inserts the row the first time and updates the same row later. A
 following `GET /me/` shows `status: "saved"`, suggests `/market/latest?symbol=QQQ`, focuses on
@@ -487,16 +494,18 @@ Caller-supplied identity headers are never authentication evidence: the public g
 them, validates the release Bearer token through Main Sequence, and installs the trusted human identity.
 
 The plain Uvicorn commands earlier in this checkpoint are local contract and data checks. They do
-not reproduce the deployment launcher and therefore do not prove request identity. Exercise
-`/me/` through the released platform route, or through the platform launcher with a real supported
-Bearer credential. The tutorial never invents a token, accepts a UID in request JSON, or installs
-its own authentication middleware.
+not reproduce the deployment launcher and therefore do not prove request identity. Before the Job
+workflow is synchronized, local refresh metadata can also report `job_not_configured`; that is an
+honest description of this checkpoint's current platform state. Exercise `/market/refresh`,
+`/me/`, and `/me/profile` through the released platform route, or through the platform launcher
+with a real supported Bearer credential. The tutorial never invents a token, accepts a UID in
+request JSON, or installs its own authentication middleware.
 
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
 `latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1` with refresh metadata,
 the generated OpenAPI exposes explicit refresh and status operations, the local deployment
 diagnostic makes no false claim about a deployed Environment, the released diagnostic resolves and
-cross-checks the exact ProjectBranch and Organization Environment, and the personalized area
+cross-checks the exact CodeRepositoryBranch and Organization Environment, and the personalized area
 derives the UID from request context, saves valid preferences, and rejects caller-supplied identity
 or Environment selection.
 
@@ -548,7 +557,7 @@ The banner helps a person avoid confusing the two APIs. It is only a label: it c
 or change environments. Main Sequence has already assigned the running API to its branch before
 the request arrives.
 
-For a non-local API, enter its root in the sidebar or set the project-owned
+For a non-local API, enter its root in the sidebar or set the CodeRepository-owned
 `TUTORIAL_API_BASE_URL` configuration value through the supported release environment workflow.
 Do not hard-code a workstation URL into source.
 
@@ -564,7 +573,7 @@ Before the commands, meet the objects involved:
 
 | Platform term | Plain-language meaning |
 |---|---|
-| Git commit | A saved snapshot of the Project files |
+| Git commit | A saved snapshot of the CodeRepository files |
 | Image | A packaged, runnable copy of one saved snapshot |
 | Job | The instructions for what to run and when to run it |
 | JobRun | The record of one attempt to follow those instructions |
@@ -601,7 +610,7 @@ uv run ruff check .
 uv run --group docs mkdocs build --strict
 git diff --check
 
-mainsequence project sync --path . \
+mainsequence code-repository sync --path . \
   --message "Enhance the real market-data tutorial" \
   --dry-run
 ```
@@ -614,7 +623,7 @@ version the platform-approved label, and pushes both to the remote repository.
 
 ### Schedule the market pipeline
 
-The market tables do not fill themselves merely because the API is deployed. The Project workflow
+The market tables do not fill themselves merely because the API is deployed. The CodeRepository workflow
 therefore declares one recurring Job beside the releases:
 
 ```yaml
@@ -637,7 +646,7 @@ At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and t
 symbol before it can calculate a 20-session return and volatility. Until that first backfill runs,
 a chart may correctly say that it does not have enough observations.
 
-The backend applies this declaration for the exact pushed ProjectBranch and builds or selects that
+The backend applies this declaration for the exact pushed CodeRepositoryBranch and builds or selects that
 commit's verified image. Do not create an untracked schedule manually or paste an image UID into
 the workflow.
 
@@ -646,9 +655,9 @@ trigger one JobRun immediately and inspect its result and sanitized logs instead
 next 06:00 UTC run:
 
 ```bash
-mainsequence project jobs run <JOB_UID>
-mainsequence project jobs runs list <JOB_UID>
-mainsequence project jobs runs logs <JOB_RUN_UID> \
+mainsequence code-repository jobs run <JOB_UID>
+mainsequence code-repository jobs runs list <JOB_UID>
+mainsequence code-repository jobs runs logs <JOB_RUN_UID> \
   --poll-interval 10 \
   --max-wait-seconds 900
 ```
@@ -659,7 +668,7 @@ keeps the error and logs so you can investigate instead of creating a duplicate 
 The released API provides the same operational loop without accepting infrastructure identifiers.
 Open its `/docs`, execute `POST /market/refresh`, copy the returned public `job_run_uid`, and poll
 `GET /market/refresh/status`. The human request starts the action, but the released API's trusted
-runtime context limits Job discovery to its own ProjectBranch. A later market query should report
+runtime context limits Job discovery to its own CodeRepositoryBranch. A later market query should report
 `refresh_state: "not_needed"` when the newest observation is recent, or
 `refresh_state: "recently_succeeded"` when the market is closed and the newest completed session
 is still old. In both cases it must reuse the successful run instead of starting another one.
@@ -670,17 +679,17 @@ operation lets another authorized API client request the same update immediately
 
 ### Declare the API and dashboard releases
 
-List the API and dashboard discovered in the saved Project version. The release configuration is
-not a one-time command hidden in someone's terminal. It is saved with the Project in
+List the API and dashboard discovered in the saved CodeRepository version. The release configuration is
+not a one-time command hidden in someone's terminal. It is saved with the CodeRepository in
 `.mainsequence/workflows/tutorial-releases.yaml` so another learner, maintainer, or coding agent
 can see the intended behavior before changing it:
 
 ```bash
-mainsequence project project_resource list --path .
+mainsequence code-repository resources list --path .
 ```
 
 Now open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. The leading dot means
-`.mainsequence` is a Project configuration folder; it is still ordinary version-controlled text.
+`.mainsequence` is a CodeRepository configuration folder; it is still ordinary version-controlled text.
 You do not need to memorize every field. Start with the two small automation blocks below.
 
 The `main` branch version contains two release declarations. Read their small automation blocks:
@@ -711,24 +720,25 @@ The `main` branch version contains two release declarations. Read their small au
 In plain language:
 
 - `enabled: true` opts both releases into repository-driven deployment.
-- `tag_regex: null` means every synchronized commit on that exact ProjectBranch is eligible.
+- `tag_regex: null` means every synchronized commit on that exact CodeRepositoryBranch is eligible.
 - `cors_allowed_origins` lets browser JavaScript from any deployed development or production
   Main Sequence static-site UID hostname call the FastAPI release. It does not match dashboard
   domains and it does not replace the release Bearer token.
 
 The full file records the stable API and dashboard resource UIDs. Because deployment is automatic,
 the backend resolves or builds the image for the synchronized commit. These identifiers do not
-select an Organization Environment; the ProjectBranch already implies it.
+select an Organization Environment; the CodeRepositoryBranch already implies it.
 
 The backend turns the FastAPI origin policy into its reserved
 `FASTAPI_CORS_ALLOW_ORIGINS` launcher setting. Do not reproduce that setting in workflow
-`env_vars`, application authentication code, or project-owned CORS middleware. The launcher
+`env_vars`, application authentication code, or CodeRepository-owned CORS middleware. The launcher
 validates each wildcard as one complete leftmost hostname label and installs the runtime CORS
 behavior automatically.
 
 Do not copy a workflow from another branch and replace internal IDs by guesswork. When the file
-must be created or changed, ask the project coding agent to follow its `project-workflows` skill:
-retrieve the live template for the exact ProjectBranch, edit the advertised version, and run the
+must be created or changed, ask the CodeRepository coding agent to follow its
+`code-repository-workflows` skill:
+retrieve the live template for the exact CodeRepositoryBranch, edit the advertised version, and run the
 backend's read-only workflow validator. Commit only when the response says `valid: true` with no
 errors. The backend—not the learner—owns parsing and applying the declaration.
 
@@ -760,7 +770,7 @@ The Organization Environment is not what gets deployed; only the branch-owned AP
 a newer code version.
 
 Do not combine a successful Job from an older commit with API or dashboard evidence from a newer
-one. The pushed commit, image provenance, Job, project resources, and releases must describe one
+one. The pushed commit, image provenance, Job, CodeRepository resources, and releases must describe one
 revision.
 
 Before releasing this version, confirm migration head `0003` is applied in the branch environment.
@@ -774,19 +784,19 @@ to the intended saved commit. The workflow passes backend validation and its rep
 action succeeds. Both releases say `automatic_deployment=true` and each successful DeploymentRun
 points to the expected commit.
 
-## Checkpoint 10 — see the same Project in development and production
+## Checkpoint 10 — see the same CodeRepository in development and production
 
-The goal is to see one Project participate safely in two Organization-wide operational partitions.
+The goal is to see one CodeRepository participate safely in two Organization-wide operational partitions.
 
-Think of the Project as one product with two branch-specific installations. The logical Project and
-source repository are shared. Each ProjectBranch belongs to exactly one Organization Environment,
+Think of the CodeRepository as one product with two branch-specific installations. The logical CodeRepository and
+source repository are shared. Each CodeRepositoryBranch belongs to exactly one Organization Environment,
 and every operational resource it reaches stays inside that partition.
 
 | Term | What it means here |
 |---|---|
-| Project | The complete market-data product |
+| CodeRepository | The complete market-data product |
 | Git branch | A named line of code changes, such as `main` or `development` |
-| ProjectBranch | Main Sequence's record for that exact Git branch and its runtime resources |
+| CodeRepositoryBranch | Main Sequence's record for that exact Git branch and its runtime resources |
 | Organization Environment | The Organization-owned partition for data, configuration, applications, and agents |
 
 The platform connects the rooms by exact branch name:
@@ -797,34 +807,34 @@ development branch → development Organization Environment
 ```
 
 This assignment is automatic from the branch. You never type, copy, or send an Environment UID.
-Application code also never chooses an Environment. The Environment is not owned by this Project:
-compatible `main` branches from other Projects can participate in production, and compatible
+Application code also never chooses an Environment. The Environment is not owned by this CodeRepository:
+compatible `main` branches from other CodeRepositories can participate in production, and compatible
 `development` branches can participate in development.
 
 ### Before you switch branches
 
 An Organization administrator must prepare the development Environment once with immutable
 required branch `development`. After that, a signed push of the repository's `development` branch
-creates the missing sibling ProjectBranch idempotently and reconciles its workflow. Git never
+creates the missing sibling CodeRepositoryBranch idempotently and reconciles its workflow. Git never
 creates the Environment. If it is missing, the push is ignored with
 `organization_environment_not_configured`; stop instead of pasting internal IDs or using
 production as a substitute.
 
 Switch to the prepared branch and verify that this same checkout resolves a different
-ProjectBranch:
+CodeRepositoryBranch:
 
 ```bash
 git switch development
-mainsequence project current --debug
+mainsequence code-repository current --debug
 git status --short --branch
 ```
 
 Expected result:
 
-- the Project UID remains `6ef49578-7630-45a9-b968-5f00fb8f1ff9`, because this is still the same
+- the CodeRepository UID remains `6ef49578-7630-45a9-b968-5f00fb8f1ff9`, because this is still the same
   product;
 - the Git branch is now `development`;
-- the ProjectBranch UID is different, because the platform keeps separate records for the two
+- the CodeRepositoryBranch UID is different, because the platform keeps separate records for the two
   branches;
 - the platform shows the development Organization Environment as read-only information.
 
@@ -860,14 +870,14 @@ Publish the tested development files and let the repository workflow build the e
 by each automatic target:
 
 ```bash
-mainsequence project sync --path . \
+mainsequence code-repository sync --path . \
   --message "Prepare the development tutorial API" \
   --dry-run
 
-mainsequence project sync --path . \
+mainsequence code-repository sync --path . \
   --message "Prepare the development tutorial API"
 
-mainsequence project project_resource list --path .
+mainsequence code-repository resources list --path .
 ```
 
 Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it declares
@@ -917,9 +927,9 @@ The first response should contain the important parts below:
 {
   "context_source": "git-native",
   "repository_branch": "development",
-  "project": {"uid": "<SAME_LOGICAL_PROJECT_UID>"},
-  "project_branch": {
-    "uid": "<DEVELOPMENT_PROJECT_BRANCH_UID>",
+  "code_repository": {"uid": "<SAME_LOGICAL_CODE_REPOSITORY_UID>"},
+  "code_repository_branch": {
+    "uid": "<DEVELOPMENT_CODE_REPOSITORY_BRANCH_UID>",
     "repository_branch": "development"
   },
   "organization_environment": {
@@ -932,8 +942,8 @@ The first response should contain the important parts below:
 }
 ```
 
-This means the running API resolved its ProjectBranch from the immutable Git source in the image,
-then derived the exact Environment through that persisted ProjectBranch. The second request reads
+This means the running API resolved its CodeRepositoryBranch from the immutable Git source in the image,
+then derived the exact Environment through that persisted CodeRepositoryBranch. The second request reads
 development data. Neither request selects an Organization Environment.
 
 ### Prove user state is Environment-scoped
@@ -959,15 +969,15 @@ without changing production. The updater formulas remain identical in both branc
 Turning on a setting is not proof that the behavior works. We need a later saved version and a
 successful deployment receipt.
 
-Run one more development sync. The command advances the Project version, asks the backend for the
+Run one more development sync. The command advances the CodeRepository version, asks the backend for the
 correct development version label, and pushes the saved commit plus that label:
 
 ```bash
-mainsequence project sync --path . \
+mainsequence code-repository sync --path . \
   --message "Verify automatic development API deployment" \
   --dry-run
 
-mainsequence project sync --path . \
+mainsequence code-repository sync --path . \
   --message "Verify automatic development API deployment"
 
 git rev-parse HEAD
@@ -1000,13 +1010,13 @@ Open the stable dashboard and try both API URLs:
    development data.
 
 The same main-owned screen can contact either API. This makes the boundary visible to a beginner:
-one Project and one dashboard, but two branch-owned APIs and two separate data areas.
+one CodeRepository and one dashboard, but two branch-owned APIs and two separate data areas.
 
 Return the checkout to `main` when the comparison is complete:
 
 ```bash
 git switch main
-mainsequence project current --debug
+mainsequence code-repository current --debug
 ```
 
 Moving tested code from `development` to `main` happens through the normal reviewed Git process.
@@ -1021,7 +1031,7 @@ You should now be able to explain the whole product without code:
 4. FastAPI reads the two published tables and returns exact pinned Command Center contracts.
 5. The same API uses trusted request identity to load or change application-owned preferences.
 6. Command Center and one automatically deployed Streamlit dashboard consume that same API.
-7. Each ProjectBranch participates in one backend-assigned Organization Environment; operational
+7. Each CodeRepositoryBranch participates in one backend-assigned Organization Environment; operational
    resources resolve only inside that exact partition while Jobs and releases remain branch-owned.
 8. Repository events rotate every release declared automatic on that exact branch and record
    exact-commit DeploymentRuns.
@@ -1042,16 +1052,16 @@ When this tutorial is maintained, the agent must refresh evidence at five indepe
 - **beginner truth:** a new learner can understand why each object exists, what changed, and how the
   result connects to the next checkpoint.
 
-Checkpoint proof: you can compare main and development, show the same logical Project UID with
-different ProjectBranch and Environment UIDs, preserve different preferences for the same human,
+Checkpoint proof: you can compare main and development, show the same logical CodeRepository UID with
+different CodeRepositoryBranch and Environment UIDs, preserve different preferences for the same human,
 refresh development without changing production data, explain why the Environment was derived
 rather than selected, identify which release followed Git automatically, and state why passing
 tests alone does not prove that the live source, platform, deployment, or beginner experience is
 current.
 
-## Checkpoint 11 — turn the Project into your helper
+## Checkpoint 11 — turn the CodeRepository into your helper
 
-The final goal is to make this Project useful as a beginner's tutorial helper. The helper does not
+The final goal is to make this CodeRepository useful as a beginner's tutorial helper. The helper does not
 replace the tutorial and it does not receive a magical private view of the platform. It reads the
 same version-controlled explanation that you do, retrieves the relevant checkpoint through a
 small tool, and then explains that evidence in simpler language.
@@ -1062,7 +1072,7 @@ Meet the three new pieces:
 |---|---|
 | Tool | A predictable command that retrieves facts without deciding what they mean |
 | Skill | Instructions that tell the agent when and how to use that tool |
-| Source card | The repository's honest label describing the agent and its project-owned skills |
+| Source card | The repository's honest label describing the agent and its CodeRepository-owned skills |
 
 This distinction is important. A tool should do one observable job. Our tool does not pretend to
 be intelligent: it lists, retrieves, and searches this tutorial. The agent supplies the teaching
@@ -1099,9 +1109,9 @@ can use the best match and then call `show` to retrieve the complete lesson befo
 Checkpoint proof: all three commands return `schema_version: "1"`, name `docs/index.md` as their
 source, and make no platform changes.
 
-### Inspect the project-agent definition
+### Inspect the CodeRepository coding-agent definition
 
-The Project owns these source files:
+The CodeRepository owns these source files:
 
 ```text
 AGENTS.md
@@ -1109,24 +1119,24 @@ AGENTS.md
 .agents/skills/tutorial-guidance/SKILL.md
 ```
 
-`AGENTS.md` establishes the repository rules. The project-owned skill tells the helper to retrieve
+`AGENTS.md` establishes the repository rules. The CodeRepository-owned skill tells the helper to retrieve
 the relevant checkpoint, introduce the concept before the command, explain the expected result,
 and admit when documentation is not live evidence. The source card advertises only that verified
 tutorial-guidance capability.
 
 The managed skills under `.agents/skills/mainsequence/` are different. They teach coding agents
-how to work with the platform, but they are not capabilities advertised by this Project's source
+how to work with the platform, but they are not capabilities advertised by this CodeRepository's source
 card.
 
-### Declare and deploy the helper with the Project workflow
+### Declare and deploy the helper with the CodeRepository workflow
 
-The versioned Project workflow is the deployment source of truth for the helper. It declares the
+The versioned CodeRepository workflow is the deployment source of truth for the helper. It declares the
 helper beside the other branch-owned application surfaces in
 `.mainsequence/workflows/tutorial-releases.yaml`. Open that file and find this resource:
 
 ```yaml
-- key: tutorial-project-agent
-  kind: project_coding_agent
+- key: tutorial-code-repository-agent
+  kind: code_repository_coding_agent
   spec:
     llm_provider: openai-codex
     llm_model: gpt-5.3-codex-spark
@@ -1139,10 +1149,10 @@ helper beside the other branch-owned application surfaces in
 `openai-codex` selects the platform-managed Codex sign-in credential for the user who owns the
 agent session. The runtime receives that credential through the platform's delegated credential
 exchange; you do not place an API key in this repository or in workflow environment variables.
-The model name is the matching Project Executor default supported by that credential.
+The model name is the matching Code Repository Executor default supported by that credential.
 
-`kind: project_coding_agent` tells repository processing to build and deploy the agent surface for
-this ProjectBranch. Both `main` and `development` declare this resource in their own branch version
+`kind: code_repository_coding_agent` tells repository processing to build and deploy the agent surface for
+this CodeRepositoryBranch. Both `main` and `development` declare this resource in their own branch version
 of the workflow. The backend therefore creates and maintains two independent branch-owned helpers,
 even though they share the same source card and display name. `automatic_deployment: true` keeps
 each durable agent eligible to follow later repository versions. Here `tag_regex: null`
@@ -1150,15 +1160,15 @@ intentionally accepts every synchronized commit, so a change to the tutorial, it
 agent instructions can update the helper without a separate deploy action.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
-example or invent its fields. Retrieve the current template for the exact ProjectBranch and use
-the backend's read-only validator before committing. This Project uses workflow API `2.1.0` for
-the Project Coding Agent and the FastAPI browser-origin policy.
+example or invent its fields. Retrieve the current template for the exact CodeRepositoryBranch and use
+the backend's read-only validator before committing. This CodeRepository uses workflow API `2.1.0` for
+the CodeRepository Coding Agent and the FastAPI browser-origin policy.
 
 Run the local code checks and sync the repository using the same exact-revision discipline from
-checkpoint 9. The pushed workflow tells the backend to build the Project Executor image and deploy
-the agent. That executor image adds the coding-agent runtime to the verified Project source. It
-inherits the pushed ProjectBranch and source provenance; it does not clone or choose another
-branch. The backend derives the Organization Environment from that ProjectBranch, so neither you
+checkpoint 9. The pushed workflow tells the backend to build the Code Repository Executor image and deploy
+the agent. That executor image adds the coding-agent runtime to the verified CodeRepository source. It
+inherits the pushed CodeRepositoryBranch and source provenance; it does not clone or choose another
+branch. The backend derives the Organization Environment from that CodeRepositoryBranch, so neither you
 nor the agent card enters an Environment UID.
 
 The committed `.agents/agent_card.json` is the **source card**. The deployed runtime produces the
@@ -1188,7 +1198,7 @@ Try these questions with the deployed helper:
 A correct helper retrieves and cites the relevant checkpoint, then explains it for a beginner.
 For question 4, it explains that the learner never supplies an Environment UID. For question 5,
 it explains that documentation alone cannot prove current state, resolves the current
-ProjectBranch without asking you for UIDs, and performs a read-only branch-scoped release and
+CodeRepositoryBranch without asking you for UIDs, and performs a read-only branch-scoped release and
 DeploymentRun check. It reports deployment completion separately from service availability and
 leaves availability unknown unless a supported operation returns the opaque runtime URL needed for
 a health check; it never invents a hostname or substitutes a local URL for the deployed service.
@@ -1200,13 +1210,13 @@ You can now describe the whole product, including its agent surface:
    measurements.
 3. FastAPI exposes the published tables through pinned Command Center contracts.
 4. Command Center and Streamlit consume the same API.
-5. ProjectBranches keep production and development execution separate.
+5. CodeRepositoryBranches keep production and development execution separate.
 6. Versioned workflows make every declared application surface update automatically.
 7. The Tutorial Helper retrieves this canonical learning path through a small read-only tool and
    explains it without confusing documentation with live evidence.
 
 Checkpoint proof: the CLI retrieves canonical checkpoint text, the repository source card and
-project-owned skill agree with that behavior, and the deployed helper answers the boundary
+CodeRepository-owned skill agree with that behavior, and the deployed helper answers the boundary
 questions truthfully through its runtime Agent surface.
 
 Maintainers who need to reset and re-verify the deployed product use the separate

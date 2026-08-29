@@ -36,8 +36,8 @@ one cold rebuild of both canonical branches.
 | `verify` | Reads the live backend | Fresh durable rebuilt-inventory acceptance report |
 | `status` | None | Last persisted run result |
 
-The runner operates on the ProjectBranch resolved from the containing Git worktree. It does not
-accept a ProjectBranch or Organization Environment selector. To test both branches, use a clean
+The runner operates on the CodeRepositoryBranch resolved from the containing Git worktree. It does not
+accept a CodeRepositoryBranch or Organization Environment selector. To test both branches, use a clean
 checkout or worktree for each branch and run the same procedure independently.
 
 The maintenance task still owns checks that require its external integrations: live MCP parity,
@@ -52,9 +52,9 @@ The generated JSON makes those checks smaller; it does not falsely replace them.
 | `dashboard` | Main tutorial dashboard release and generated backing Job | API, pipeline, agent, images, data |
 | `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
 | `agent` | MainSequence Tutorial Helper | Applications, pipeline, images, data |
-| `deployments` | Releases, generated Jobs, pipeline Job, helper, project images | Migration provider and published data |
-| `data` | Every table owned by the tutorial migration provider | Deployments and Project foundations |
-| `branch` | All tutorial-owned operational state in the current branch | Project, branches, Environments, repository, immutable history |
+| `deployments` | Releases, generated Jobs, pipeline Job, helper, CodeRepository images | Migration provider and published data |
+| `data` | Every table owned by the tutorial migration provider | Deployments and CodeRepository foundations |
+| `branch` | All tutorial-owned operational state in the current branch | CodeRepository, CodeRepositoryBranches, Environments, Git repository, immutable history |
 | `full` | Alias of the complete current-branch operational reset | Same foundations as `branch` |
 
 `data` derives its targets from `migration.metatable_models` plus the provider's Alembic registry.
@@ -65,15 +65,15 @@ to it. Hard-coding only the four current learner tables would not prove migratio
 
 Even a full teardown does not delete:
 
-- the logical Project;
-- either ProjectBranch;
+- the logical CodeRepository;
+- either CodeRepositoryBranch;
 - Organization Environments;
 - repository association, branches, commits, or tags;
 - public catalog images or provider credentials;
 - immutable DeploymentRun or JobRun evidence;
-- another Project's resources.
+- another CodeRepository's resources.
 
-Deleting the Project itself is not a routine integration test. It requires separate explicit
+Deleting the CodeRepository itself is not a routine integration test. It requires separate explicit
 authority and a separate recovery design.
 
 ## Safety gates
@@ -81,16 +81,16 @@ authority and a separate recovery design.
 Inventory is read-only and may run from a dirty worktree. Teardown refuses unless all of these
 conditions hold:
 
-1. Git resolves the exact Project UID `6ef49578-7630-45a9-b968-5f00fb8f1ff9`.
+1. Git resolves the exact CodeRepository UID `6ef49578-7630-45a9-b968-5f00fb8f1ff9`.
 2. The canonical repository is `github.com/mainsequence-projects/mainsequence-sdk-tutorial`.
 3. The current branch is exact `main` or `development`.
-4. Every target belongs to that resolved ProjectBranch and its backend-derived Environment.
+4. Every target belongs to that resolved CodeRepositoryBranch and its backend-derived Environment.
 5. The worktree is clean.
 6. No tutorial JobRun or DeploymentRun is active.
-7. The operator confirms the exact backend origin, Project UID, and generated plan hash.
+7. The operator confirms the exact backend origin, CodeRepository UID, and generated plan hash.
 8. Live inventory still matches the plan. A new UID invalidates the plan.
 
-The runner never sends an Environment selector through project code, never uses raw database or
+The runner never sends an Environment selector through CodeRepository code, never uses raw database or
 Kubernetes deletion, never disables table deletion protection, and never retries an ambiguous
 destructive call blindly.
 
@@ -103,7 +103,7 @@ artifact directory instead.
 RUN_DIR=.tutorial-runs/$(date -u +%Y%m%dT%H%M%SZ)-development
 
 uv run --env-file .env mainsequence-tutorial-test inventory \
-  --project-root . \
+  --code-repository-root . \
   --output-dir "$RUN_DIR"
 ```
 
@@ -126,8 +126,8 @@ authorizing deletion. A partial profile must not contain a resource from another
 The planner deletes consumers before dependencies:
 
 ```text
-ResourceRelease → generated Job → project image
-Project Coding Agent → executor image → selected project image
+ResourceRelease → generated Job → CodeRepository image
+CodeRepository Coding Agent → executor image → selected CodeRepository image
 dependent provider table → parent table → Alembic registry
 ```
 
@@ -147,10 +147,10 @@ Copy values from the inventory and plan rather than retyping remembered UIDs:
 
 ```bash
 uv run --env-file .env mainsequence-tutorial-test teardown \
-  --project-root . \
+  --code-repository-root . \
   --plan "$RUN_DIR/teardown-plan.json" \
   --output-dir "$RUN_DIR" \
-  --confirm-project-uid 6ef49578-7630-45a9-b968-5f00fb8f1ff9 \
+  --confirm-code-repository-uid 6ef49578-7630-45a9-b968-5f00fb8f1ff9 \
   --confirm-backend-origin https://AUTHORIZED-NON-PRODUCTION-BACKEND \
   --confirm-plan-hash PLAN_HASH_FROM_THE_DRY_RUN \
   --apply
@@ -166,11 +166,11 @@ A second execution after success is a safe no-op.
 
 ## Rebuild through the canonical platform workflow
 
-The integration runner does not reimplement project synchronization or backend workflow parsing.
+The integration runner does not reimplement CodeRepository synchronization or backend workflow parsing.
 After a verified empty state:
 
 1. validate the current branch workflow against its live backend template;
-2. use canonical `mainsequence project sync` once for the reviewed branch;
+2. use canonical `mainsequence code-repository sync` once for the reviewed branch;
 3. let the signed repository event apply the workflow;
 4. observe the original durable DeploymentRuns to terminal state;
 5. apply migrations from zero;
@@ -185,7 +185,7 @@ lease-aware recovery path. Do not claim deployment success from Git push alone.
 
 ```bash
 uv run --env-file .env mainsequence-tutorial-test verify \
-  --project-root . \
+  --code-repository-root . \
   --output-dir "$RUN_DIR/rebuilt"
 ```
 
@@ -198,7 +198,7 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 - exactly one scheduled pipeline Job;
 - exactly one Tutorial Helper;
 - automatic deployment policies and FastAPI browser origins;
-- the pipeline Job plus the active runtime and Project Executor images use the synchronized commit,
+- the pipeline Job plus the active runtime and Code Repository Executor images use the synchronized commit,
   while any images retained for revision history remain ready;
 - the complete migration-provider table set exists;
 - no JobRun or DeploymentRun remains active.

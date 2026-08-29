@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from .models import (
+    SCHEMA_VERSION,
     Component,
     Inventory,
     InventoryResource,
@@ -38,7 +39,7 @@ KIND_PRIORITY = {
     ResourceKind.RESOURCE_RELEASE: 0,
     ResourceKind.AGENT: 10,
     ResourceKind.JOB: 20,
-    ResourceKind.PROJECT_IMAGE: 30,
+    ResourceKind.CODE_REPOSITORY_IMAGE: 30,
     ResourceKind.META_TABLE: 40,
 }
 
@@ -53,17 +54,17 @@ def _resource_sort_key(resource: InventoryResource) -> tuple[int, int, str, str]
 
 
 def _validate_inventory(inventory: Inventory) -> None:
-    if inventory.schema_version != 1:
+    if inventory.schema_version != SCHEMA_VERSION:
         raise ValueError(f"Unsupported inventory schema version {inventory.schema_version}.")
     seen: set[str] = set()
     for resource in inventory.resources:
         if resource.uid in seen:
             raise ValueError(f"Inventory contains duplicate resource UID {resource.uid}.")
         seen.add(resource.uid)
-        if resource.project_branch_uid != inventory.project_branch_uid:
+        if resource.code_repository_branch_uid != inventory.code_repository_branch_uid:
             raise ValueError(
-                f"Resource {resource.uid} belongs to another ProjectBranch: "
-                f"{resource.project_branch_uid}."
+                f"Resource {resource.uid} belongs to another CodeRepositoryBranch: "
+                f"{resource.code_repository_branch_uid}."
             )
         if resource.organization_environment_uid != inventory.organization_environment_uid:
             raise ValueError(

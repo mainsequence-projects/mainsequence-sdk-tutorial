@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.61"
+version = "0.1.62"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -40,7 +40,7 @@ markers = [
   "live: requires an authenticated non-production Main Sequence backend",
   "destructive: deletes explicitly confirmed tutorial-owned live resources",
   "external: calls an external data or platform service",
-  "a2a: communicates with a deployed Project Coding Agent",
+  "a2a: communicates with a deployed CodeRepository Coding Agent",
 ]
 
 [tool.ruff]

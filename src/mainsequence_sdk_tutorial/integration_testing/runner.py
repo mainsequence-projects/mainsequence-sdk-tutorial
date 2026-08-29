@@ -95,13 +95,13 @@ def _run_lock(path: Path) -> Iterator[None]:
 def _validate_confirmation(
     plan: TeardownPlan,
     *,
-    confirm_project_uid: str,
+    confirm_code_repository_uid: str,
     confirm_backend_origin: str,
     confirm_plan_hash: str,
 ) -> None:
     inventory = plan.inventory
-    if confirm_project_uid != inventory.project_uid:
-        raise ValueError("Confirmed Project UID does not match the teardown plan.")
+    if confirm_code_repository_uid != inventory.code_repository_uid:
+        raise ValueError("Confirmed CodeRepository UID does not match the teardown plan.")
     if normalized_origin(confirm_backend_origin) != normalized_origin(inventory.backend_origin):
         raise ValueError("Confirmed backend origin does not match the teardown plan.")
     if confirm_plan_hash != plan.plan_hash:
@@ -119,11 +119,11 @@ def _validate_live_state(
 ) -> None:
     original = plan.inventory
     identity_fields = (
-        "project_uid",
-        "project_name",
+        "code_repository_uid",
+        "code_repository_name",
         "repository",
         "repository_branch",
-        "project_branch_uid",
+        "code_repository_branch_uid",
         "organization_environment_uid",
         "git_commit",
         "backend_origin",
@@ -202,7 +202,7 @@ def execute_teardown_plan(
     adapter: TeardownAdapter,
     output_dir: Path,
     *,
-    confirm_project_uid: str,
+    confirm_code_repository_uid: str,
     confirm_backend_origin: str,
     confirm_plan_hash: str,
 ) -> Inventory:
@@ -210,7 +210,7 @@ def execute_teardown_plan(
 
     _validate_confirmation(
         plan,
-        confirm_project_uid=confirm_project_uid,
+        confirm_code_repository_uid=confirm_code_repository_uid,
         confirm_backend_origin=confirm_backend_origin,
         confirm_plan_hash=confirm_plan_hash,
     )

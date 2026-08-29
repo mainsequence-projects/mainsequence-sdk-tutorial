@@ -37,7 +37,7 @@ from mainsequence_sdk_tutorial.models import (
     TutorialUserProfile,
 )
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+CODE_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_canonical_model_identities_and_registry() -> None:
@@ -77,17 +77,17 @@ def test_release_entrypoints_follow_platform_discovery_contract() -> None:
     assert DASHBOARD_ENTRYPOINT == "dashboards/tutorial_price_dashboard/app.py"
     assert JOB_ENTRYPOINT == "scripts/market_pipeline_launcher.py"
     for path in (FASTAPI_ENTRYPOINT, DASHBOARD_ENTRYPOINT, JOB_ENTRYPOINT):
-        assert (PROJECT_ROOT / path).is_file()
-    assert (PROJECT_ROOT / DASHBOARD_ENTRYPOINT).with_name("README.md").is_file()
+        assert (CODE_REPOSITORY_ROOT / path).is_file()
+    assert (CODE_REPOSITORY_ROOT / DASHBOARD_ENTRYPOINT).with_name("README.md").is_file()
 
 
 def test_tutorial_enables_automatic_delivery_only_for_fastapi() -> None:
-    tutorial = (PROJECT_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
+    tutorial = (CODE_REPOSITORY_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
 
     assert ".mainsequence/workflows/tutorial-releases.yaml" in tutorial
     assert "automatic_redeployment:" in tutorial
-    assert "project_resource create_fastapi" not in tutorial
-    assert "project_resource create_dashboard" not in tutorial
+    assert "resources create_fastapi" not in tutorial
+    assert "resources create_dashboard" not in tutorial
 
 
 @pytest.mark.parametrize(
@@ -107,5 +107,5 @@ def test_pinned_command_center_valid_and_invalid_fixtures(contract: str) -> None
 
 def test_command_center_bundle_pin_is_explicit() -> None:
     assert load_contract_manifest()["package"] == "@dev-mainsequence/command-center-sdk"
-    pin = (PROJECT_ROOT / "contracts" / "command-center-sdk" / "PINNED_FROM.md").read_text()
+    pin = (CODE_REPOSITORY_ROOT / "contracts" / "command-center-sdk" / "PINNED_FROM.md").read_text()
     assert COMMAND_CENTER_SDK_COMMIT in pin

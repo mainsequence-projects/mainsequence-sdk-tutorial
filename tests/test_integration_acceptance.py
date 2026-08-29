@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from mainsequence_sdk_tutorial.contracts import (
-    EXPECTED_PROJECT_UID,
+    CODE_REPOSITORY_NAME,
+    EXPECTED_CODE_REPOSITORY_UID,
     EXPECTED_REPOSITORY,
-    PROJECT_NAME,
 )
 from mainsequence_sdk_tutorial.integration_testing.acceptance import (
     evaluate_rebuilt_inventory,
@@ -34,7 +34,7 @@ def _resource(
         kind=kind,
         component=component,
         name=name,
-        project_branch_uid=BRANCH_UID,
+        code_repository_branch_uid=BRANCH_UID,
         organization_environment_uid=ENVIRONMENT_UID,
         metadata=metadata,
     )
@@ -76,24 +76,24 @@ def _inventory(*, include_current_executor: bool = True) -> Inventory:
         ),
         _resource(
             "current-runtime-image",
-            ResourceKind.PROJECT_IMAGE,
+            ResourceKind.CODE_REPOSITORY_IMAGE,
             Component.IMAGE,
             "Runtime Image - mainsequence-sdk-tutorial",
             {
                 "commit": CURRENT_COMMIT,
                 "is_ready": True,
-                "image_role": "project_runtime",
+                "image_role": "code_repository_runtime",
             },
         ),
         _resource(
             "historical-runtime-image",
-            ResourceKind.PROJECT_IMAGE,
+            ResourceKind.CODE_REPOSITORY_IMAGE,
             Component.IMAGE,
             "Runtime Image - mainsequence-sdk-tutorial",
             {
                 "commit": HISTORICAL_COMMIT,
                 "is_ready": True,
-                "image_role": "project_runtime",
+                "image_role": "code_repository_runtime",
             },
         ),
     ]
@@ -101,13 +101,13 @@ def _inventory(*, include_current_executor: bool = True) -> Inventory:
         resources.append(
             _resource(
                 "current-executor-image",
-                ResourceKind.PROJECT_IMAGE,
+                ResourceKind.CODE_REPOSITORY_IMAGE,
                 Component.IMAGE,
-                "Project Agent Executor Image - mainsequence-sdk-tutorial",
+                "CodeRepository Agent Executor Image - mainsequence-sdk-tutorial",
                 {
                     "commit": CURRENT_COMMIT,
                     "is_ready": True,
-                    "image_role": "project_executor",
+                    "image_role": "code_repository_executor",
                 },
             )
         )
@@ -129,11 +129,11 @@ def _inventory(*, include_current_executor: bool = True) -> Inventory:
             )
         )
     return Inventory(
-        project_uid=EXPECTED_PROJECT_UID,
-        project_name=PROJECT_NAME,
+        code_repository_uid=EXPECTED_CODE_REPOSITORY_UID,
+        code_repository_name=CODE_REPOSITORY_NAME,
         repository=EXPECTED_REPOSITORY,
         repository_branch="development",
-        project_branch_uid=BRANCH_UID,
+        code_repository_branch_uid=BRANCH_UID,
         organization_environment_uid=ENVIRONMENT_UID,
         git_commit=CURRENT_COMMIT,
         git_dirty=False,
@@ -148,7 +148,7 @@ def test_acceptance_allows_ready_images_retained_from_older_commits() -> None:
     assert all(check.passed for check in checks)
 
 
-def test_acceptance_requires_a_current_project_executor_image() -> None:
+def test_acceptance_requires_a_current_code_repository_executor_image() -> None:
     checks = {
         check.id: check for check in evaluate_rebuilt_inventory(_inventory(include_current_executor=False))
     }

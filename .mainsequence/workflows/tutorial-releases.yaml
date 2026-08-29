@@ -44,8 +44,8 @@ resources:
     automatic_redeployment:
       enabled: true
       tag_regex: null
-- key: tutorial-project-agent
-  kind: project_coding_agent
+- key: tutorial-code-repository-agent
+  kind: code_repository_coding_agent
   spec:
     llm_provider: openai-codex
     llm_model: gpt-5.3-codex-spark

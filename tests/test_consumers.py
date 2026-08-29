@@ -62,7 +62,7 @@ def _request_api(
         "client": ("testclient", 50000),
         "server": ("testserver", 80),
         # The deployed Pod Deployment Orchestrator installs this state before
-        # project route code runs. Unit tests provide the same trusted boundary
+        # CodeRepository route code runs. Unit tests provide the same trusted boundary
         # without adding application authentication middleware.
         "state": {
             "user": SimpleNamespace(uid=user_uid, username=username),
@@ -231,7 +231,7 @@ def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
     assert payload["repository_branch"] == "development"
     assert payload["requested_by"] == {"uid": USER_UID, "username": "jose"}
     assert "job_uid" not in payload
-    assert "project_branch_uid" not in payload
+    assert "code_repository_branch_uid" not in payload
     assert "organization_environment_uid" not in payload
 
 
@@ -271,11 +271,25 @@ def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> Non
     }
 
 
-def test_project_app_does_not_install_request_identity_middleware() -> None:
+def test_code_repository_app_does_not_install_request_identity_middleware() -> None:
     middleware_names = [middleware.cls.__name__ for middleware in main.app.user_middleware]
 
     assert "LoggedUserContextMiddleware" not in middleware_names
-    assert "CORSMiddleware" not in middleware_names
+
+
+def test_command_center_debug_origins_can_read_the_discovery_contract() -> None:
+    cors = next(
+        middleware
+        for middleware in main.app.user_middleware
+        if middleware.cls.__name__ == "CORSMiddleware"
+    )
+
+    assert set(cors.kwargs["allow_origins"]) == {
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    }
+    assert set(cors.kwargs["allow_methods"]) == {"GET", "POST", "PUT", "OPTIONS"}
+    assert cors.kwargs["allow_credentials"] is False
 
 
 def test_personalized_application_uses_platform_state_not_identity_headers(

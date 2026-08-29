@@ -11,8 +11,8 @@ from jsonschema import Draft202012Validator
 
 from .contracts import COMMAND_CENTER_DISCOVERY_CONTRACT
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
-CONTRACT_BUNDLE_ROOT = PROJECT_ROOT / "contracts" / "command-center-sdk" / "contracts"
+CODE_REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+CONTRACT_BUNDLE_ROOT = CODE_REPOSITORY_ROOT / "contracts" / "command-center-sdk" / "contracts"
 MANIFEST_PATH = CONTRACT_BUNDLE_ROOT / "manifest.json"
 
 

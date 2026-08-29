@@ -1,12 +1,25 @@
 {
   "name": "MainSequence Tutorial Helper",
   "description": "Guides beginners through the canonical MainSequence SDK tutorial using verified repository documentation and a deterministic lookup tool.",
-  "version": "1.0.1",
+  "version": "1.0.2",
+  "capabilities": {
+    "extensions": [
+      {
+        "uri": "https://mainsequence.ai/a2a/extensions/response-kind/v1",
+        "description": "Select whether message:send returns a completed message or an asynchronous task.",
+        "required": false,
+        "params": {
+          "supportedResponseKinds": ["message"],
+          "defaultResponseKind": "message"
+        }
+      }
+    ]
+  },
   "skills": [
     {
       "id": "tutorial-guidance",
       "name": "Tutorial Guidance",
-      "description": "Explain tutorial concepts, checkpoints, expected results, and next steps from the canonical project documentation.",
+      "description": "Explain tutorial concepts, checkpoints, expected results, and next steps from the canonical CodeRepository documentation.",
       "tags": ["mainsequence", "tutorial", "beginner", "documentation"],
       "examples": [
         "I am at checkpoint 4. Explain what the two updaters do and what I should see.",

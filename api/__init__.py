@@ -1,1 +1,1 @@
-"""Discoverable API entrypoints for the tutorial Project."""
+"""Discoverable API entrypoints for the tutorial CodeRepository."""

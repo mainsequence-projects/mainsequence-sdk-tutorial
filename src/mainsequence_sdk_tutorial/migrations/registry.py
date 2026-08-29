@@ -1,4 +1,4 @@
-"""Explicit registry of the Project-owned MetaTable model classes."""
+"""Explicit registry of the CodeRepository-owned MetaTable model classes."""
 
 from __future__ import annotations
 

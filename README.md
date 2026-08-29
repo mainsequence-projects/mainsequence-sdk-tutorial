@@ -14,32 +14,32 @@ FastAPI implementing pinned Command Center SDK contracts
         ↓
 Command Center and Streamlit consumers
         ↓
-main and development ProjectBranches with automatic application delivery
+main and development CodeRepositoryBranches with automatic application delivery
         ↓
 MainSequence Tutorial Helper backed by the same canonical documentation
 ```
 
-Checkpoint 10 shows the same Project in two safe working areas: production and development.
-Main Sequence assigns each exact ProjectBranch to its compatible Organization-owned Environment;
+Checkpoint 10 shows the same CodeRepository in two safe working areas: production and development.
+Main Sequence assigns each exact CodeRepositoryBranch to its compatible Organization-owned Environment;
 the learner never enters an Environment identifier. The API explains that ownership chain and
 shows how the same human can have separate Environment-scoped application preferences. After a
 tested code update, each FastAPI release can move to the new version automatically. The `main`
 Streamlit dashboard follows tested `main` updates as well, while still allowing the learner to
 point it at either branch-owned API and compare the two experiences.
 
-That release policy is versioned with the Project under
+That release policy is versioned with the CodeRepository under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
-the exact ProjectBranch that was pushed: FastAPI and the `main` dashboard opt in to automatic
-redeployment, and the Tutorial Helper is declared as an automatically deployed Project Coding
+the exact CodeRepositoryBranch that was pushed: FastAPI and the `main` dashboard opt in to automatic
+redeployment, and the Tutorial Helper is declared as an automatically deployed CodeRepository Coding
 Agent. `development` declares no dashboard, so its workflow maintains its own Job, API, and
 Tutorial Helper without creating a second dashboard.
 
-The Project is also enriched with project-local Main Sequence skills. Those skills tell a coding
+The CodeRepository is also enriched with CodeRepository-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, TimeIndexTableUpdaters, FastAPI releases,
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters
 before asking an agent to change the product.
 
-The final project surface is the MainSequence Tutorial Helper. Its project-owned skill uses the
+The final CodeRepository surface is the MainSequence Tutorial Helper. Its CodeRepository-owned skill uses the
 read-only `mainsequence-tutorial-helper` CLI to list, retrieve, and search sections of the single
 tutorial. The command returns documentation evidence; the agent turns that evidence into a clear
 beginner explanation. Its release is maintained in the same branch-owned workflow file rather
@@ -51,7 +51,7 @@ to teach; it is not a second tutorial. Maintainers use the separate
 [integration-testing and clean-rebuild procedure](docs/integration-testing.md) to produce
 resumable live evidence without placing destructive operations in the beginner path.
 
-Run the local code-quality checks from the Project root. These checks do not evaluate the live
+Run the local code-quality checks from the CodeRepository root. These checks do not evaluate the live
 Main Sequence tutorial and never count as platform evidence:
 
 ```bash
@@ -66,5 +66,6 @@ always live and contacts the configured backend. A live updater run uses `yfinan
 and therefore needs network access, is intended for education, and remains subject to Yahoo's
 availability and terms of use.
 
-Never print or commit `.env`. It contains the local Project binding and may contain authentication
-credentials.
+Never print or commit `.env`. It may contain the backend address and authentication credentials
+used by local SDK commands. It does not select the CodeRepository or branch; Git is the source
+identity.

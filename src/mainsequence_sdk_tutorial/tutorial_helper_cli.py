@@ -1,4 +1,4 @@
-"""Read-only tutorial retrieval commands for the project-backed helper agent."""
+"""Read-only tutorial retrieval commands for the CodeRepository-backed helper agent."""
 
 from __future__ import annotations
 

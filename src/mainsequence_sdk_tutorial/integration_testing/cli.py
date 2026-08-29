@@ -17,12 +17,12 @@ def _print(value: dict) -> None:
     print(json.dumps(value, indent=2, sort_keys=True))
 
 
-def _adapter(project_root: str) -> SDKIntegrationAdapter:
-    return SDKIntegrationAdapter(Path(project_root))
+def _adapter(code_repository_root: str) -> SDKIntegrationAdapter:
+    return SDKIntegrationAdapter(Path(code_repository_root))
 
 
 def _inventory(args: argparse.Namespace) -> int:
-    inventory = _adapter(args.project_root).snapshot()
+    inventory = _adapter(args.code_repository_root).snapshot()
     output_dir = Path(args.output_dir)
     path = output_dir / "inventory-before.json"
     write_json(path, inventory.to_dict())
@@ -31,9 +31,9 @@ def _inventory(args: argparse.Namespace) -> int:
             "status": "inventory_complete",
             "path": str(path),
             "inventory_hash": inventory.inventory_hash,
-            "project_uid": inventory.project_uid,
+            "code_repository_uid": inventory.code_repository_uid,
             "branch": inventory.repository_branch,
-            "project_branch_uid": inventory.project_branch_uid,
+            "code_repository_branch_uid": inventory.code_repository_branch_uid,
             "organization_environment_uid": inventory.organization_environment_uid,
             "resource_count": len(inventory.resources),
             "active_job_run_uids": list(inventory.active_job_run_uids),
@@ -55,7 +55,7 @@ def _plan(args: argparse.Namespace) -> int:
             "status": "plan_complete",
             "path": str(path),
             "profile": plan.profile.value,
-            "project_uid": inventory.project_uid,
+            "code_repository_uid": inventory.code_repository_uid,
             "branch": inventory.repository_branch,
             "backend_origin": inventory.backend_origin,
             "inventory_hash": inventory.inventory_hash,
@@ -82,9 +82,9 @@ def _teardown(args: argparse.Namespace) -> int:
     plan = TeardownPlan.from_dict(read_json(Path(args.plan)))
     after = execute_teardown_plan(
         plan,
-        _adapter(args.project_root),
+        _adapter(args.code_repository_root),
         Path(args.output_dir),
-        confirm_project_uid=args.confirm_project_uid,
+        confirm_code_repository_uid=args.confirm_code_repository_uid,
         confirm_backend_origin=args.confirm_backend_origin,
         confirm_plan_hash=args.confirm_plan_hash,
     )
@@ -115,7 +115,7 @@ def _status(args: argparse.Namespace) -> int:
 def _verify(args: argparse.Namespace) -> int:
     """Evaluate a fresh live backend snapshot; saved JSON is never an input."""
 
-    inventory = _adapter(args.project_root).snapshot()
+    inventory = _adapter(args.code_repository_root).snapshot()
     report = acceptance_report(inventory)
     output_dir = Path(args.output_dir)
     write_json(output_dir / "inventory-live.json", inventory.to_dict())
@@ -129,13 +129,13 @@ def build_parser() -> argparse.ArgumentParser:
         prog="mainsequence-tutorial-test",
         description=(
             "Inventory and safely tear down tutorial-owned live resources for the current "
-            "Git-resolved ProjectBranch."
+            "Git-resolved CodeRepositoryBranch."
         ),
     )
     subcommands = parser.add_subparsers(dest="command", required=True)
 
     inventory = subcommands.add_parser("inventory", help="Capture a read-only live inventory.")
-    inventory.add_argument("--project-root", default=".")
+    inventory.add_argument("--code-repository-root", default=".")
     inventory.add_argument("--output-dir", required=True)
     inventory.set_defaults(handler=_inventory)
 
@@ -146,10 +146,10 @@ def build_parser() -> argparse.ArgumentParser:
     plan.set_defaults(handler=_plan)
 
     teardown = subcommands.add_parser("teardown", help="Apply one confirmed teardown plan.")
-    teardown.add_argument("--project-root", default=".")
+    teardown.add_argument("--code-repository-root", default=".")
     teardown.add_argument("--plan", required=True)
     teardown.add_argument("--output-dir", required=True)
-    teardown.add_argument("--confirm-project-uid", required=True)
+    teardown.add_argument("--confirm-code-repository-uid", required=True)
     teardown.add_argument("--confirm-backend-origin", required=True)
     teardown.add_argument("--confirm-plan-hash", required=True)
     teardown.add_argument("--apply", action="store_true")
@@ -163,7 +163,7 @@ def build_parser() -> argparse.ArgumentParser:
         "verify",
         help="Contact the backend and evaluate one fresh live branch inventory.",
     )
-    verify.add_argument("--project-root", default=".")
+    verify.add_argument("--code-repository-root", default=".")
     verify.add_argument("--output-dir", required=True)
     verify.set_defaults(handler=_verify)
     return parser

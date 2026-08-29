@@ -7,9 +7,9 @@ from collections import Counter
 from typing import Any
 
 from mainsequence_sdk_tutorial.contracts import (
-    EXPECTED_PROJECT_UID,
+    CODE_REPOSITORY_NAME,
+    EXPECTED_CODE_REPOSITORY_UID,
     EXPECTED_REPOSITORY,
-    PROJECT_NAME,
 )
 from mainsequence_sdk_tutorial.migrations import migration
 
@@ -43,13 +43,13 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
     expected_dashboard = 1 if inventory.repository_branch == "main" else 0
     checks = [
         _check(
-            "canonical-project-context",
-            inventory.project_uid == EXPECTED_PROJECT_UID
-            and inventory.project_name == PROJECT_NAME
+            "canonical-code-repository-context",
+            inventory.code_repository_uid == EXPECTED_CODE_REPOSITORY_UID
+            and inventory.code_repository_name == CODE_REPOSITORY_NAME
             and inventory.repository == EXPECTED_REPOSITORY
             and inventory.repository_branch in {"main", "development"}
             and not inventory.git_dirty,
-            "Acceptance must use a clean canonical main or development Project worktree.",
+            "Acceptance must use a clean canonical main or development CodeRepository worktree.",
         ),
         _check(
             "no-active-runs",
@@ -72,7 +72,7 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             "The branch must own exactly one scheduled market-pipeline Job.",
         ),
         _check(
-            "exact-project-agent",
+            "exact-code-repository-agent",
             counts[(ResourceKind.AGENT, Component.AGENT)] == 1,
             "The branch must own exactly one MainSequence Tutorial Helper.",
         ),
@@ -152,7 +152,7 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
         )
     )
 
-    images = [resource for resource in resources if resource.kind is ResourceKind.PROJECT_IMAGE]
+    images = [resource for resource in resources if resource.kind is ResourceKind.CODE_REPOSITORY_IMAGE]
     current_image_roles = {
         str(image.metadata.get("image_role"))
         for image in images
@@ -164,8 +164,8 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             "current-images-ready-with-retained-history",
             bool(images)
             and all(image.metadata.get("is_ready") is True for image in images)
-            and {"project_runtime", "project_executor"}.issubset(current_image_roles),
-            "Current runtime and Project Executor images must be ready at the synchronized commit; retained historical images must remain ready.",
+            and {"code_repository_runtime", "code_repository_executor"}.issubset(current_image_roles),
+            "Current runtime and Code Repository Executor images must be ready at the synchronized commit; retained historical images must remain ready.",
         )
     )
     return tuple(checks)
@@ -179,7 +179,7 @@ def acceptance_report(inventory: Inventory) -> dict[str, Any]:
         "backend_origin": inventory.backend_origin,
         "inventory_created_at": inventory.created_at,
         "inventory_hash": inventory.inventory_hash,
-        "project_uid": inventory.project_uid,
+        "code_repository_uid": inventory.code_repository_uid,
         "branch": inventory.repository_branch,
         "git_commit": inventory.git_commit,
         "checks": [check.to_dict() for check in checks],

@@ -1,4 +1,4 @@
-"""FastAPI surface shared by Command Center and the tutorial dashboard."""
+"""FastAPI surface used by Command Center and other authorized API clients."""
 
 from __future__ import annotations
 

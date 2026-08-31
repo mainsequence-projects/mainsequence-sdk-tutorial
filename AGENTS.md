@@ -21,7 +21,8 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   concept before its command, explain the result in plain language, and connect every checkpoint
   to the next one.
 - The taught product is one connected market-data flow: real public ETF bars -> measured returns
-  and volatility -> a contract-bearing FastAPI API -> Command Center and Streamlit consumers.
+  and volatility -> a contract-bearing FastAPI API -> Command Center and other authorized API
+  clients.
 - Never replace the recorded market fixture with invented or random observations. Live producer
   runs may call the documented no-key Yahoo Finance source; ordinary code tests use the recorded
   fixture and are never accepted as evidence that the live tutorial works.
@@ -35,8 +36,7 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   new revision.
 - Pin external Command Center wire contracts under `contracts/command-center-sdk/` and validate API
   discovery and responses against the pinned schemas. Do not recreate those schemas in Python.
-- Keep FastAPI entrypoints under `api/**/main.py` and Streamlit entrypoints under
-  `dashboards/**/app.py` so platform discovery can find them.
+- Keep FastAPI entrypoints under `api/**/main.py` so platform discovery can find them.
 - Do not add credentials, `.env` contents, backend-private payloads, organization-environment
   selectors, or workstation-specific paths to source or documentation. A CodeRepositoryBranch implies
   its backend-assigned environment.

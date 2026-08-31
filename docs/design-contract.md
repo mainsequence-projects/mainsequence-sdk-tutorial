@@ -5,10 +5,10 @@
 **Implemented in the canonical tutorial CodeRepository. Every maintenance run must re-verify the code,
 live platform flow, external data source, Command Center integration, and beginner experience.**
 
-The current implementation baseline was checked on 2026-08-29 against:
+The current implementation baseline was checked on 2026-08-31 against:
 
-- `mainsequence` SDK `8.0.4` and its dual-source managed skill manifest
-  `eb3847a595da5de4c1bfd23f2d1e72fcfcb29fdb3ec731d7067ba755a306ecb1`;
+- `mainsequence` SDK `8.0.6` and the managed skills recorded in
+  `.agents/skills/mainsequence/PINNED_FROM.txt`;
 - the deployed platform ontology whose strict Organization Environment normalization supersedes
   Organization-global operational-resource fallback and whose signed-push CodeRepositoryBranch creation
   lifecycle is active;
@@ -26,7 +26,7 @@ coherent market-data product from source to operation:
 
 ```text
 real ETF bars → published market-bar table → measured market metrics
-              → contract-bearing FastAPI → Command Center and Streamlit
+              → contract-bearing FastAPI → Command Center and other authorized API clients
               → trusted request user → application-owned preferences → personalized response
               → query-driven or explicit API refresh → existing branch Job → JobRun
               → versioned image, scheduled Job, JobRun, and branch-owned releases
@@ -43,8 +43,8 @@ The tutorial has ten independent obligations:
 3. **Platform truth:** MetaTables, TimeIndexTableUpdaters, migrations, CodeRepositoryBranch context, Jobs,
    and releases
    use the current supported Main Sequence contracts.
-4. **Consumer truth:** FastAPI implements pinned Command Center wire contracts, and both consumer
-   experiences use the same API.
+4. **Consumer truth:** FastAPI implements pinned Command Center wire contracts, and every client
+   uses that API instead of reading tutorial tables directly.
 5. **Beginner truth:** a non-developer can follow the flow, understand why each concept exists, and
    interpret the result.
 6. **Delivery truth:** every declared release follows repository events automatically, and every
@@ -64,7 +64,7 @@ Passing one obligation never implies the others pass.
 ## Canonical CodeRepository boundary
 
 The tutorial is self-contained in the CodeRepository named `mainsequence-sdk-tutorial`. It owns its
-documentation, source, migrations, test fixture, API, dashboard, scripts, tests, and pinned
+documentation, source, migrations, test fixture, API, scripts, tests, and pinned
 consumer contracts. Required learner files must not be copied from another repository during the
 tutorial.
 
@@ -75,7 +75,7 @@ branches of this one logical CodeRepository:
 | Repository branch | Backend assignment | Tutorial experience |
 |---|---|---|
 | `main` | Organization's production environment | Stable API experience |
-| `development` | Non-production environment whose immutable required branch is exact `development` | Visible `DEVELOPMENT PREVIEW` API/dashboard banner |
+| `development` | Non-production environment whose immutable required branch is exact `development` | Visible `DEVELOPMENT PREVIEW` API response |
 
 The Organization administrator creates the non-production environment before the branch is used.
 The backend resolves the CodeRepositoryBranch assignment from the exact branch name; the learner never
@@ -132,8 +132,8 @@ a clean worktree, no active tutorial JobRun or DeploymentRun, and unchanged inve
 persists each result before the next action so a later process resumes rather than repeating
 successful deletes.
 
-Partial profiles cover API, dashboard, scheduled pipeline, CodeRepository Coding Agent, deployments, and
-data. Full branch teardown composes those same tested selectors. It removes releases before their
+Partial profiles cover API, undeclared releases, scheduled pipeline, CodeRepository Coding Agent,
+deployments, and data. Full branch teardown composes those same tested selectors. It removes releases before their
 generated Jobs, agents before executor images, child images before selected base images, and
 provider tables before the Alembic registry. The data target set comes from
 `migration.metatable_models` plus the provider registry, so immutable migration history such as
@@ -254,11 +254,10 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Job schedule | Daily at `06:00 UTC` from the branch workflow |
 | API freshness threshold | Strictly more than one day since the newest required observation |
 | FastAPI entrypoint | `api/tutorial_api/main.py` |
-| Streamlit entrypoint | `dashboards/tutorial_price_dashboard/app.py` |
 
 Revision `0001` and its close-only table are immutable migration history. Revision `0002` adds the
 real market tables, and revision `0003` adds the application-owned user-profile table. No current
-TimeIndexTableUpdater, API operation, dashboard, or checkpoint publishes to or teaches the legacy close-only
+TimeIndexTableUpdater, API operation, or checkpoint publishes to or teaches the legacy close-only
 table as the product.
 
 SDK 7 is a hard cut in the Python update-process vocabulary. The tutorial uses
@@ -474,12 +473,13 @@ profile MetaTable.
 - The terminal inspection script may read published tables through `TimeIndexTableRef`.
 - FastAPI reads published tables through the shared consumer module.
 - Command Center calls FastAPI through Adapter From API.
-- Streamlit calls the same FastAPI routes and must not import `TimeIndexTableRef`.
+- Other authorized clients call the same FastAPI routes and must not import the tutorial's table
+  models or `TimeIndexTableRef`.
 - The personalization routes use the authenticated UID to read or upsert only one application
   profile; they do not expose the profile table as an arbitrary query surface.
 
-This shape is intentional. It demonstrates that two applications can share one stable API
-contract without duplicating database access or analytics.
+This shape is intentional. It demonstrates that clients can share one stable API contract without
+duplicating database access or analytics.
 
 ## Branch environments and automatic delivery contract
 
@@ -491,8 +491,7 @@ The learner-facing promise must be explained before the implementation details:
 - Main Sequence chooses the area from the exact Git branch, so the learner never enters an
   Environment UID;
 - both areas may use the same table names while keeping their rows separate;
-- the API and dashboard follow synchronized code updates automatically on the branches that
-  declare them;
+- the API follows synchronized code updates automatically on both branches;
 - each branch workflow owns one daily market-pipeline Job so its separate tables remain current;
 - a DeploymentRun is the human-readable receipt proving what was deployed and whether it worked.
 
@@ -510,13 +509,11 @@ The tutorial configures every declared application release for automatic deploym
 | Resource | Branches used in the tutorial | Automatic deployment |
 |---|---|---|
 | FastAPI | `main` and `development` | Enabled for every synchronized commit on each branch-owned release |
-| Streamlit dashboard | `main` only | Enabled for every synchronized `main` commit |
 
 The branch-owned deployment policy is maintained as code in the direct workflow file
 `.mainsequence/workflows/tutorial-releases.yaml`, not as a sequence of ad hoc release commands.
-The `main` version declares the FastAPI release and dashboard with
-`automatic_deployment: true`, `automatic_redeployment.enabled: true`, and `tag_regex: null`. The
-`development` version declares only its FastAPI release with the same policy. Stable resource UIDs identify the discovered source;
+Both branch versions declare one FastAPI release with `automatic_deployment: true`,
+`automatic_redeployment.enabled: true`, and `tag_regex: null`. Stable resource UIDs identify the discovered source;
 the backend resolves or builds the image for the exact synchronized commit. These UIDs are not
 environment selectors.
 
@@ -525,7 +522,7 @@ call it: `https://*.site-dev.main-sequence.app` and
 `https://*.site.main-sequence.app`. The backend validates those one-label wildcards, persists the
 policy on the durable release, and supplies the reserved `FASTAPI_CORS_ALLOW_ORIGINS` launcher
 setting on deployment. The policy admits every development and production static-site UID
-hostname, but it does not admit dashboard domains and does not replace the FastAPI Bearer token.
+hostname, and it does not replace the FastAPI Bearer token.
 CodeRepository workflow `env_vars` must never reproduce that reserved setting.
 
 Before either branch version is committed, the maintainer or CodeRepository coding agent retrieves the
@@ -552,10 +549,10 @@ The tutorial intentionally selects every-commit behavior instead of tag-gated pr
 release-create response with `automatic_deployment=true` proves configuration only; the
 exact-commit DeploymentRun and changed live response prove an automatic rotation.
 
-The dashboard can point first at the main FastAPI URL and then at the development FastAPI URL. Its
-visible banner must change from `PRODUCTION` to `DEVELOPMENT PREVIEW`. The dashboard itself follows
-main updates automatically, while development owns only its API. This isolates the lesson: one
-consumer, two branch-owned APIs, two derived environments, and branch-scoped automation.
+The learner calls the main FastAPI URL and then the development FastAPI URL. The returned experience
+label changes from `PRODUCTION` to `DEVELOPMENT PREVIEW`, while the logical CodeRepository UID remains
+the same. This isolates the lesson: two branch-owned APIs, two derived environments, and
+branch-scoped automation.
 
 The learner tutorial must not lead with phrases such as “branch-aware tag policy,” “signed
 repository event,” “exact full commit SHA,” or “automatic rotation.” When those phrases are needed
@@ -602,10 +599,9 @@ portion required for the product and links advanced detail outside the required 
 | 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
 | 6 | FastAPI, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; identity-derived profile read/update; resolved context with no selector; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
-| 8 | Streamlit as an API consumer | Dashboard values agree with FastAPI and Command Center |
-| 9 | Revision, image, scheduled/on-demand JobRun, release policy | One commit across image, successful API-triggered run, resources, and releases; every declared release automatic |
-| 10 | Two CodeRepositoryBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; separate profile and market rows; repository-event DeploymentRun; visible experience change; learner explanation |
-| 11 | CodeRepository-backed agent, source card, CodeRepository skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
+| 8 | Revision, image, scheduled/on-demand JobRun, release policy | One commit across image, successful API-triggered run, resources, and the FastAPI release; automatic delivery enabled |
+| 9 | Two CodeRepositoryBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; separate profile and market rows; repository-event DeploymentRun; visible experience change; learner explanation |
+| 10 | CodeRepository-backed agent, source card, CodeRepository skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
 
 ## Verification gates
 
@@ -640,8 +636,7 @@ without Gates B through F, all of which require the configured backend or deploy
   persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
 - `/deployment-context` resolves the current CodeRepositoryBranch from Git, derives the Environment from
   that branch, and exposes no selector;
-- Command Center direct-debug discovery and each operation execute in the real frontend;
-- Streamlit reads the API, not the database, and agrees on selected values.
+- Command Center direct-debug discovery and each operation execute in the real frontend.
 
 ### Gate D — versioned operation
 
@@ -652,12 +647,11 @@ without Gates B through F, all of which require the configured backend or deploy
   `stale/recently_succeeded`;
 - released API discovery and responses still validate;
 - main and development FastAPI releases each report `automatic_deployment=true`;
-- the main dashboard reports `automatic_deployment=true`;
+- neither branch retains an undeclared application release;
 - both branch versions of `.mainsequence/workflows/tutorial-releases.yaml` pass the live backend
   validator and the repository event records successful workflow application;
-- a later sync records successful DeploymentRuns with source `repository_event` and the expected
-  exact commit for every release declared on that branch;
-- a development sync creates no dashboard DeploymentRun because that branch declares no dashboard;
+- a later sync records a successful DeploymentRun with source `repository_event` and the expected
+  exact commit for the FastAPI release declared on that branch;
 - the two API URLs display the same logical CodeRepository UID but distinct CodeRepositoryBranch and Organization
   Environment identities without accepting an Environment selector;
 - the same authenticated human can save different application preferences in main and development,
@@ -677,7 +671,7 @@ without Gates B through F, all of which require the configured backend or deploy
 
 - the source card parses and references only existing CodeRepository-owned skills;
 - every advertised capability is supported by the tutorial-guidance skill and lookup CLI;
-- checkpoint listing is contiguous from 0 through 11;
+- checkpoint listing is contiguous from 0 through 10;
 - `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
 - the branch workflow passes live validation at API `2.1.0`, declares exactly one
@@ -726,5 +720,5 @@ Destructive cleanup exists only in the maintainer-facing integration procedure. 
 learner checkpoint or a capability the Tutorial Helper may perform without separate explicit
 maintenance authority.
 
-Those subjects may be referenced after checkpoint 11. They must not become optional branches or
+Those subjects may be referenced after checkpoint 10. They must not become optional branches or
 additional tutorials inside this one required learning path.

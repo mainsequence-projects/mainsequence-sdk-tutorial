@@ -18,13 +18,13 @@ from .models import (
 
 PROFILE_COMPONENTS: dict[TeardownProfile, frozenset[Component]] = {
     TeardownProfile.API: frozenset({Component.API}),
-    TeardownProfile.DASHBOARD: frozenset({Component.DASHBOARD}),
+    TeardownProfile.UNDECLARED_RELEASES: frozenset({Component.UNDECLARED_RELEASE}),
     TeardownProfile.PIPELINE: frozenset({Component.PIPELINE}),
     TeardownProfile.AGENT: frozenset({Component.AGENT}),
     TeardownProfile.DEPLOYMENTS: frozenset(
         {
             Component.API,
-            Component.DASHBOARD,
+            Component.UNDECLARED_RELEASE,
             Component.PIPELINE,
             Component.AGENT,
             Component.IMAGE,

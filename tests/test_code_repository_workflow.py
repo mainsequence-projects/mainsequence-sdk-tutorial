@@ -40,19 +40,15 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "https://*.site.main-sequence.app",
     ]
 
-    dashboard_releases = [
+    non_fastapi_releases = [
         resource
         for resource in resources
         if resource["kind"] == "resource_release"
-        and resource["spec"]["release_kind"] == "streamlit_dashboard"
+        and resource["spec"]["release_kind"] != "fastapi"
     ]
-    assert len(dashboard_releases) <= 1
-    if dashboard_releases:
-        redeployment = dashboard_releases[0]["spec"]["automatic_redeployment"]
-        assert redeployment["enabled"] is True
-        assert redeployment["tag_regex"] is None
+    assert non_fastapi_releases == []
 
-    for release in [*api_releases, *dashboard_releases]:
+    for release in api_releases:
         assert "related_image_uid" not in release["spec"]
 
 

@@ -22,7 +22,6 @@ from mainsequence_sdk_tutorial.contracts import (
     COMMAND_CENTER_TABULAR_FRAME_CONTRACT,
     DAILY_MARKET_BAR_TABLE_IDENTIFIER,
     DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
-    DASHBOARD_ENTRYPOINT,
     FASTAPI_ENTRYPOINT,
     JOB_ENTRYPOINT,
     MIGRATION_PROVIDER,
@@ -75,20 +74,17 @@ def test_time_series_index_and_foreign_key_contracts() -> None:
 
 def test_release_entrypoints_follow_platform_discovery_contract() -> None:
     assert FASTAPI_ENTRYPOINT == "api/tutorial_api/main.py"
-    assert DASHBOARD_ENTRYPOINT == "dashboards/tutorial_price_dashboard/app.py"
     assert JOB_ENTRYPOINT == "scripts/market_pipeline_launcher.py"
-    for path in (FASTAPI_ENTRYPOINT, DASHBOARD_ENTRYPOINT, JOB_ENTRYPOINT):
+    for path in (FASTAPI_ENTRYPOINT, JOB_ENTRYPOINT):
         assert (CODE_REPOSITORY_ROOT / path).is_file()
-    assert (CODE_REPOSITORY_ROOT / DASHBOARD_ENTRYPOINT).with_name("README.md").is_file()
 
 
-def test_tutorial_enables_automatic_delivery_only_for_fastapi() -> None:
+def test_tutorial_enables_automatic_fastapi_delivery() -> None:
     tutorial = (CODE_REPOSITORY_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
 
     assert ".mainsequence/workflows/tutorial-releases.yaml" in tutorial
     assert "automatic_redeployment:" in tutorial
     assert "resources create_fastapi" not in tutorial
-    assert "resources create_dashboard" not in tutorial
 
 
 @pytest.mark.parametrize(

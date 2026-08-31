@@ -5,6 +5,7 @@ resources:
   kind: job
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
+    description: Fetches daily market data and derives the tutorial's 20-session analytics.
     execution_path: scripts/market_pipeline_launcher.py
     cpu_request: '0.25'
     memory_request: '0.5'

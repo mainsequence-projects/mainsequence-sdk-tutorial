@@ -30,8 +30,8 @@ def test_parser_keeps_complete_checkpoint_markdown() -> None:
 def test_canonical_tutorial_has_one_contiguous_path_through_agent_checkpoint() -> None:
     _, sections = load_sections(str(TUTORIAL_PATH))
 
-    assert [item["number"] for item in list_checkpoints(sections)] == list(range(12))
-    assert checkpoint_section(sections, 11).checkpoint_title == "turn the CodeRepository into your helper"
+    assert [item["number"] for item in list_checkpoints(sections)] == list(range(11))
+    assert checkpoint_section(sections, 10).checkpoint_title == "turn the CodeRepository into your helper"
 
 
 def test_search_returns_documentation_evidence_without_live_state() -> None:
@@ -40,18 +40,18 @@ def test_search_returns_documentation_evidence_without_live_state() -> None:
     matches = search_sections(sections, "automatic deployment")
 
     assert matches
-    assert any(match["checkpoint"] in {9, 10} for match in matches)
+    assert any(match["checkpoint"] in {8, 9} for match in matches)
     assert all("excerpt" in match for match in matches)
 
 
 def test_cli_emits_machine_readable_checkpoint(capsys) -> None:
     exit_code = main(
-        ["--tutorial-path", str(TUTORIAL_PATH), "show", "11", "--json"]
+        ["--tutorial-path", str(TUTORIAL_PATH), "show", "10", "--json"]
     )
 
     payload = json.loads(capsys.readouterr().out)
     assert exit_code == 0
     assert payload["schema_version"] == "1"
     assert payload["source"] == "docs/index.md"
-    assert payload["section"]["checkpoint"] == 11
+    assert payload["section"]["checkpoint"] == 10
     assert "mainsequence-tutorial-helper" in payload["section"]["markdown"]

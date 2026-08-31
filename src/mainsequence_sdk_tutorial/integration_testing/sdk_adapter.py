@@ -172,7 +172,7 @@ class SDKIntegrationAdapter:
                 )
             workflow_sources[source_key] = workflow_key
 
-        releases: list[tuple[ResourceRelease, ResourceRelease, CodeRepositoryResource]] = []
+        releases: list[tuple[ResourceRelease, ResourceRelease, CodeRepositoryResource, bool]] = []
         for release_summary in ResourceRelease.filter(code_repository_branch_uid=branch_uid):
             release_uid = _required_uid(release_summary, "ResourceRelease")
             release_detail = ResourceRelease.get(pk=release_uid)
@@ -185,15 +185,23 @@ class SDKIntegrationAdapter:
                 _string_value(release_detail.release_kind),
                 str(current_source.path or ""),
             )
-            if release_source in workflow_sources:
-                releases.append((release_summary, release_detail, current_source))
+            releases.append(
+                (
+                    release_summary,
+                    release_detail,
+                    current_source,
+                    release_source in workflow_sources,
+                )
+            )
         release_job_components: dict[str, Component] = {}
         resources: list[InventoryResource] = []
-        for release_summary, release, current_source in releases:
+        for release_summary, release, current_source, is_declared in releases:
             release_uid = _required_uid(release, "ResourceRelease")
             release_kind = _string_value(release.release_kind)
             component = (
-                Component.API if release_kind == "fastapi" else Component.DASHBOARD
+                Component.API
+                if release_kind == "fastapi" and is_declared
+                else Component.UNDECLARED_RELEASE
             )
             related_job_uid = str(release.related_job_uid or "").strip()
             if related_job_uid:
@@ -218,9 +226,9 @@ class SDKIntegrationAdapter:
                             else None
                         ),
                         "cors_allowed_origins": list(release.cors_allowed_origins or []),
-                        "workflow_key": workflow_sources[
+                        "workflow_key": workflow_sources.get(
                             (release_kind, str(current_source.path or ""))
-                        ],
+                        ),
                     },
                 )
             )

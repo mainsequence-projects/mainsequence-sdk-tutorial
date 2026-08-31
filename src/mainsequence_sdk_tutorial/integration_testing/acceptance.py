@@ -40,7 +40,6 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
 
     resources = list(inventory.resources)
     counts = Counter((resource.kind, resource.component) for resource in resources)
-    expected_dashboard = 1 if inventory.repository_branch == "main" else 0
     checks = [
         _check(
             "canonical-code-repository-context",
@@ -62,9 +61,9 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             "The branch must own exactly one tutorial FastAPI release.",
         ),
         _check(
-            "exact-dashboard-release",
-            counts[(ResourceKind.RESOURCE_RELEASE, Component.DASHBOARD)] == expected_dashboard,
-            f"The branch must own exactly {expected_dashboard} tutorial dashboard release(s).",
+            "no-undeclared-releases",
+            counts[(ResourceKind.RESOURCE_RELEASE, Component.UNDECLARED_RELEASE)] == 0,
+            "The branch must not retain a release omitted from its current workflow.",
         ),
         _check(
             "exact-pipeline-job",

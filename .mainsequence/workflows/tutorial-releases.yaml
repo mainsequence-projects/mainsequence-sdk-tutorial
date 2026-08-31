@@ -33,18 +33,6 @@ resources:
     automatic_redeployment:
       enabled: true
       tag_regex: null
-- key: tutorial-dashboard-release
-  kind: resource_release
-  spec:
-    release_kind: streamlit_dashboard
-    resource_uid: 1d3e413f-1ff0-4c66-902d-de68724c0239
-    cpu_request: '0.25'
-    memory_request: '0.5'
-    spot: false
-    automatic_deployment: true
-    automatic_redeployment:
-      enabled: true
-      tag_regex: null
 - key: tutorial-code-repository-agent
   kind: code_repository_coding_agent
   spec:

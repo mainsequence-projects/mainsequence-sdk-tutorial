@@ -1,7 +1,7 @@
 {
   "name": "MainSequence Tutorial Helper",
   "description": "Guides beginners through the canonical MainSequence SDK tutorial using verified repository documentation and a deterministic lookup tool.",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "capabilities": {
     "extensions": [
       {
@@ -23,7 +23,7 @@
       "tags": ["mainsequence", "tutorial", "beginner", "documentation"],
       "examples": [
         "I am at checkpoint 4. Explain what the two updaters do and what I should see.",
-        "Why does main deploy both FastAPI and the dashboard automatically while development deploys only its API?",
+        "Why does each branch deploy its own FastAPI release automatically?",
         "Which tutorial checkpoint should I complete next?"
       ],
       "path": ".agents/skills/tutorial-guidance/SKILL.md"

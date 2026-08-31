@@ -23,7 +23,7 @@ class ResourceKind(StrEnum):
 
 class Component(StrEnum):
     API = "api"
-    DASHBOARD = "dashboard"
+    UNDECLARED_RELEASE = "undeclared_release"
     PIPELINE = "pipeline"
     AGENT = "agent"
     IMAGE = "image"
@@ -32,7 +32,7 @@ class Component(StrEnum):
 
 class TeardownProfile(StrEnum):
     API = "api"
-    DASHBOARD = "dashboard"
+    UNDECLARED_RELEASES = "undeclared-releases"
     PIPELINE = "pipeline"
     AGENT = "agent"
     DEPLOYMENTS = "deployments"

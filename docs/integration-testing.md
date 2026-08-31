@@ -48,8 +48,8 @@ The generated JSON makes those checks smaller; it does not falsely replace them.
 
 | Profile | Selected branch-owned state | Preserved state |
 |---|---|---|
-| `api` | Tutorial FastAPI release and its generated backing Job | Dashboard, pipeline, agent, images, data |
-| `dashboard` | Main tutorial dashboard release and generated backing Job | API, pipeline, agent, images, data |
+| `api` | Tutorial FastAPI release and its generated backing Job | Pipeline, agent, images, data |
+| `undeclared-releases` | Any branch-owned release omitted from the current workflow | Declared API, pipeline, agent, images, data |
 | `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
 | `agent` | MainSequence Tutorial Helper | Applications, pipeline, images, data |
 | `deployments` | Releases, generated Jobs, pipeline Job, helper, CodeRepository images | Migration provider and published data |
@@ -194,7 +194,7 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 `acceptance-live.json` together. The live inventory gate checks:
 
 - exactly one FastAPI release in each branch;
-- exactly one main dashboard and no development dashboard;
+- exactly one FastAPI release and no undeclared release in either branch;
 - exactly one scheduled pipeline Job;
 - exactly one Tutorial Helper;
 - automatic deployment policies and FastAPI browser origins;

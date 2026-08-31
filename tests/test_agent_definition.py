@@ -49,11 +49,10 @@ def test_agent_card_examples_match_the_current_tutorial() -> None:
     examples = [example for skill in card["skills"] for example in skill["examples"]]
     joined_examples = "\n".join(examples)
 
-    assert card["version"] == "1.0.2"
+    assert card["version"] == "1.0.3"
     assert "two updaters" in joined_examples
-    assert "development deploys only its API" in joined_examples
+    assert "each branch deploy its own FastAPI release" in joined_examples
     assert "DataNode" not in joined_examples
-    assert "dashboard stays manual" not in joined_examples
 
 
 def test_agent_instructions_skill_cli_and_tutorial_stay_connected() -> None:
@@ -66,7 +65,7 @@ def test_agent_instructions_skill_cli_and_tutorial_stay_connected() -> None:
 
     for text in (agents, skill, tutorial, pyproject):
         assert "mainsequence-tutorial-helper" in text
-    assert "## Checkpoint 11 — turn the CodeRepository into your helper" in tutorial
+    assert "## Checkpoint 10 — turn the CodeRepository into your helper" in tutorial
     assert "kind: code_repository_coding_agent" in tutorial
     assert "key: tutorial-code-repository-agent" in tutorial
     assert "https://main-sequence.app" in tutorial

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.64"
+version = "0.1.65"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
@@ -12,7 +12,6 @@ dependencies = [
   "jsonschema>=4.23,<5",
   "mainsequence",
   "pandas>=2.2,<3",
-  "streamlit>=1.50,<2",
   "uvicorn>=0.34,<1",
   "yfinance>=1.5.1,<2",
 ]
@@ -61,7 +60,7 @@ markers = [
 [tool.ruff]
 line-length = 100                 # Max line length for Ruff/Black.
 target-version = "py313"          # Optimize checks/fixes for Python 3.13.
-src = ["src", "api", "dashboards", "scripts", "tests"]
+src = ["src", "api", "scripts", "tests"]
 extend-exclude = [                # Extra paths to ignore.
   "build", "dist", ".venv", ".tox", ".mypy_cache", ".ruff_cache"
 ]

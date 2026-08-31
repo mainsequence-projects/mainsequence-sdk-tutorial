@@ -12,27 +12,26 @@ DailyMarketMetric updater: returns and realized volatility
 FastAPI implementing pinned Command Center SDK contracts
         ↕ API-triggered refresh through the existing branch Job and JobRun
         ↓
-Command Center and Streamlit consumers
+Command Center and other authorized API clients
         ↓
 main and development CodeRepositoryBranches with automatic application delivery
         ↓
 MainSequence Tutorial Helper backed by the same canonical documentation
 ```
 
-Checkpoint 10 shows the same CodeRepository in two safe working areas: production and development.
+Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.
 Main Sequence assigns each exact CodeRepositoryBranch to its compatible Organization-owned Environment;
 the learner never enters an Environment identifier. The API explains that ownership chain and
 shows how the same human can have separate Environment-scoped application preferences. After a
-tested code update, each FastAPI release can move to the new version automatically. The `main`
-Streamlit dashboard follows tested `main` updates as well, while still allowing the learner to
-point it at either branch-owned API and compare the two experiences.
+tested code update, each branch-owned FastAPI release can move to the new version automatically.
+The learner compares the two APIs directly and sees that branch identity, data, user preferences,
+Jobs, releases, and agents stay in their own Environment.
 
 That release policy is versioned with the CodeRepository under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
-the exact CodeRepositoryBranch that was pushed: FastAPI and the `main` dashboard opt in to automatic
-redeployment, and the Tutorial Helper is declared as an automatically deployed CodeRepository Coding
-Agent. `development` declares no dashboard, so its workflow maintains its own Job, API, and
-Tutorial Helper without creating a second dashboard.
+the exact CodeRepositoryBranch that was pushed: FastAPI opts in to automatic redeployment, and the
+Tutorial Helper is declared as an automatically deployed CodeRepository Coding Agent. Both branches
+maintain their own Job, API, and Tutorial Helper.
 
 The CodeRepository is also enriched with CodeRepository-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, TimeIndexTableUpdaters, FastAPI releases,

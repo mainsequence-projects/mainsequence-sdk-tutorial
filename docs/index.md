@@ -2,8 +2,8 @@
 
 This is one tutorial with one outcome. You will publish real daily market bars for three familiar
 exchange-traded funds, measure their returns and volatility, expose the published data through a
-FastAPI contract understood by Command Center, view the same API in Streamlit, and use the human
-identity supplied by Main Sequence to personalize the application without building a login system.
+FastAPI contract understood by Command Center, and use the human identity supplied by Main Sequence
+to personalize the application without building a login system.
 
 You do not need to be a software developer or a finance specialist. Every checkpoint explains the
 idea before the command and tells you what the result means.
@@ -129,7 +129,7 @@ DailyMarketBar updater ──writes──> daily_market_bar TimeIndexMetaTable
 DailyMarketMetric updater ──writes──> daily_market_metric TimeIndexMetaTable
     │ governed reads through stable table identifiers
     ▼
-FastAPI ──same tabular contract──> Command Center and Streamlit
+FastAPI ──tabular contract──> Command Center and other authorized API clients
     │
     └──trusted request user──> user_profile MetaTable──> personalized response
 ```
@@ -147,7 +147,6 @@ The important files are:
 | `src/mainsequence_sdk_tutorial/user_profiles.py` | Scoped reads and updates for the calling user's application preferences |
 | `contracts/command-center-sdk/` | Wire schemas pinned to one Command Center SDK Git commit |
 | `api/tutorial_api/main.py` | Thin HTTP routes over the published data |
-| `dashboards/tutorial_price_dashboard/app.py` | A consumer of those HTTP routes, not another database reader |
 | `tests/fixtures/` | Recorded real observations that keep ordinary code checks deterministic |
 
 The three instruments are SPY, QQQ, and IWM. They track different parts of the US equity market,
@@ -155,7 +154,7 @@ so their prices and measurements have a real interpretation. Nothing in the pipe
 random price.
 
 Checkpoint proof: the local code checks pass, and you can point from the external source through
-both updaters to the two API consumers. The maintenance evaluation still requires live backend
+both updaters to the API and Command Center. The maintenance evaluation still requires live backend
 evidence for the corresponding platform behavior.
 
 ## Checkpoint 3 — migrate and seed the data contracts
@@ -371,7 +370,7 @@ from the same OpenAPI contract another application can call. Do not execute it a
 Uvicorn: the POST records the requesting human and therefore requires the trusted request identity
 installed by the Main Sequence runtime launcher.
 
-After Checkpoint 9 releases the API, use **Try it out → Execute** from the released `/docs` page or
+After Checkpoint 8 releases the API, use **Try it out → Execute** from the released `/docs` page or
 call the released authenticated route:
 
 ```bash
@@ -536,35 +535,7 @@ Command Center backend then owns discovery, policy, execution, and any future se
 Checkpoint proof: Command Center discovers the contract and displays the same SPY values returned
 by the direct curl requests.
 
-## Checkpoint 8 — view the same API in Streamlit
-
-With FastAPI still running, start the dashboard:
-
-```bash
-uv run --env-file .env streamlit run \
-  dashboards/tutorial_price_dashboard/app.py
-```
-
-Select SPY, QQQ, and IWM. The dashboard requests `/market/latest`, `/market/bars`, and
-`/market/metrics`. It does not read a MetaTable directly. That makes the Command Center exercise
-and the dashboard an honest comparison of two consumers of one API contract.
-
-The dashboard also asks the API, “Which branch are you running?” through `/deployment-context`.
-Local FastAPI answers `LOCAL DEVELOPMENT`. A released API answers `PRODUCTION` or
-`DEVELOPMENT PREVIEW`.
-
-The banner helps a person avoid confusing the two APIs. It is only a label: it cannot grant access
-or change environments. Main Sequence has already assigned the running API to its branch before
-the request arrives.
-
-For a non-local API, enter its root in the sidebar or set the CodeRepository-owned
-`TUTORIAL_API_BASE_URL` configuration value through the supported release environment workflow.
-Do not hard-code a workstation URL into source.
-
-Checkpoint proof: the displayed snapshot, price history, and measurements agree with FastAPI and
-Command Center for the selected symbol.
-
-## Checkpoint 9 — put one tested version online
+## Checkpoint 8 — put one tested version online
 
 The goal of this checkpoint is simple: take the exact code you tested and make it runnable on the
 platform.
@@ -577,27 +548,23 @@ Before the commands, meet the objects involved:
 | Image | A packaged, runnable copy of one saved snapshot |
 | Job | The instructions for what to run and when to run it |
 | JobRun | The record of one attempt to follow those instructions |
-| Release | A stable online home for an API or dashboard |
+| Release | A stable online home for an API |
 | Automatic deployment | Permission for a release to follow a later eligible Git update without being rebuilt manually |
 
 These objects stay separate so you can answer practical questions: Which code is online? Did the
 daily update run? Did it succeed? Did the API move to a newer version?
 
-### Why every released surface updates automatically
+### Why the released API updates automatically
 
-The FastAPI service is the shared doorway to the data, and the dashboard is the learner-facing
-screen built on that doorway. After a tested update is published, both should follow the saved
-`main` version automatically instead of requiring separate deployment commands.
-
-The `development` branch deliberately declares only its FastAPI release. Therefore a development
-update moves the preview API, while a main update moves the production API and dashboard.
+The FastAPI service is the shared doorway to the data. After a tested update is published, the
+branch-owned API should follow that saved branch version automatically instead of requiring a
+separate deployment command.
 
 So the rule is:
 
 ```text
-Main FastAPI release   → follows every synchronized main update automatically
-Main dashboard release → follows every synchronized main update automatically
-Development FastAPI    → follows every synchronized development update automatically
+Main FastAPI release → follows every synchronized main update automatically
+Development FastAPI  → follows every synchronized development update automatically
 ```
 
 ### Save and package the tested code
@@ -680,9 +647,9 @@ The daily schedule and the API action complement each other. The schedule keeps 
 when nobody is reading it. Query-driven refresh repairs an empty or stale experience, and the POST
 operation lets another authorized API client request the same update immediately.
 
-### Declare the API and dashboard releases
+### Declare the API release
 
-List the API and dashboard discovered in the saved CodeRepository version. The release configuration is
+List the API discovered in the saved CodeRepository version. The release configuration is
 not a one-time command hidden in someone's terminal. It is saved with the CodeRepository in
 `.mainsequence/workflows/tutorial-releases.yaml` so another learner, maintainer, or coding agent
 can see the intended behavior before changing it:
@@ -693,9 +660,9 @@ mainsequence code-repository resources list --path .
 
 Now open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. The leading dot means
 `.mainsequence` is a CodeRepository configuration folder; it is still ordinary version-controlled text.
-You do not need to memorize every field. Start with the two small automation blocks below.
+You do not need to memorize every field. Start with the small automation block below.
 
-The `main` branch version contains two release declarations. Read their small automation blocks:
+Each branch version contains one application release declaration:
 
 ```yaml
 - key: tutorial-fastapi-release
@@ -709,26 +676,17 @@ The `main` branch version contains two release declarations. Read their small au
     automatic_redeployment:
       enabled: true
       tag_regex: null
-
-- key: tutorial-dashboard-release
-  kind: resource_release
-  spec:
-    release_kind: streamlit_dashboard
-    automatic_deployment: true
-    automatic_redeployment:
-      enabled: true
-      tag_regex: null
 ```
 
 In plain language:
 
-- `enabled: true` opts both releases into repository-driven deployment.
+- `enabled: true` opts the API release into repository-driven deployment.
 - `tag_regex: null` means every synchronized commit on that exact CodeRepositoryBranch is eligible.
 - `cors_allowed_origins` lets browser JavaScript from any deployed development or production
-  Main Sequence static-site UID hostname call the FastAPI release. It does not match dashboard
-  domains and it does not replace the release Bearer token.
+  Main Sequence static-site UID hostname call the FastAPI release. It does not replace the release
+  Bearer token.
 
-The full file records the stable API and dashboard resource UIDs. Because deployment is automatic,
+The full file records the stable API resource UID. Because deployment is automatic,
 the backend resolves or builds the image for the synchronized commit. These identifiers do not
 select an Organization Environment; the CodeRepositoryBranch already implies it.
 
@@ -747,7 +705,7 @@ errors. The backend—not the learner—owns parsing and applying the declaratio
 
 Pushing a valid workflow creates or updates what it declares. Removing a declaration later does
 not delete an existing release. A successful push also does **not** prove that an automatic update
-works; you will prove that in checkpoint 10 with a later eligible Git update and its DeploymentRun.
+works; you will prove that in checkpoint 9 with a later eligible Git update and its DeploymentRun.
 
 When that later update happens, the platform should do this:
 
@@ -760,7 +718,7 @@ automatic-deployment rules are checked
         ↓
 matching image is built or reused
         ↓
-FastAPI and dashboard releases move to the new version
+the FastAPI release moves to the new version
         ↓
 DeploymentRun keeps the receipt
 
@@ -772,7 +730,7 @@ targeted, which exact Git commit was selected, why the attempt started, and whet
 The Organization Environment is not what gets deployed; only the branch-owned API release moves to
 a newer code version.
 
-Do not combine a successful Job from an older commit with API or dashboard evidence from a newer
+Do not combine a successful Job from an older commit with API evidence from a newer
 one. The pushed commit, image provenance, Job, CodeRepository resources, and releases must describe one
 revision.
 
@@ -782,12 +740,11 @@ would leave preference reads and writes without their governed storage.
 
 Checkpoint proof: one API-triggered JobRun succeeds and a following query starts no new run. It
 reports either `fresh/not_needed` or, across a closed-market gap, `stale/recently_succeeded` with
-the explanation above. Both resources are discovered, and the image, Job, API, and dashboard point
-to the intended saved commit. The workflow passes backend validation and its repository-event
-action succeeds. Both releases say `automatic_deployment=true` and each successful DeploymentRun
-points to the expected commit.
+the explanation above. The image, Job, and API point to the intended saved commit. The workflow
+passes backend validation and its repository-event action succeeds. The API says
+`automatic_deployment=true`, and its successful DeploymentRun points to the expected commit.
 
-## Checkpoint 10 — see the same CodeRepository in development and production
+## Checkpoint 9 — see the same CodeRepository in development and production
 
 The goal is to see one CodeRepository participate safely in two Organization-wide operational partitions.
 
@@ -884,8 +841,7 @@ mainsequence code-repository resources list --path .
 ```
 
 Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it declares
-the scheduled market Job, FastAPI release, and Tutorial Helper agent. It deliberately declares no
-dashboard release.
+the scheduled market Job, FastAPI release, and Tutorial Helper agent.
 
 The FastAPI part of the `development` workflow contains this release intent:
 
@@ -913,9 +869,6 @@ enabled, the backend resolves or builds the verified development image for each 
 commit. The backend validator rejects cross-branch inputs. Repository processing creates or
 updates the development FastAPI release and preserves its branch-aware automatic-redeployment
 policy.
-
-Do not add a development dashboard declaration. The one stable dashboard from `main` can point to
-either API URL. Keeping the screen unchanged makes the API and data differences easier to see.
 
 Open the development FastAPI URL and inspect:
 
@@ -1001,19 +954,13 @@ development FastAPI release. Read it as a receipt:
 Refresh `<DEVELOPMENT_FASTAPI_URL>/deployment-context` and the market query. They must still answer
 from `development`.
 
-Also confirm that this development Git update did **not** create a dashboard DeploymentRun. That
-absence is intentional because the `development` workflow declares no dashboard target.
+### Compare the two API experiences directly
 
-### Compare both experiences in one dashboard
-
-Open the stable dashboard and try both API URLs:
-
-1. Enter the main FastAPI URL. The dashboard shows `PRODUCTION` and reads production data.
-2. Enter the development FastAPI URL. The same dashboard highlights `DEVELOPMENT PREVIEW` and reads
-   development data.
-
-The same main-owned screen can contact either API. This makes the boundary visible to a beginner:
-one CodeRepository and one dashboard, but two branch-owned APIs and two separate data areas.
+Call `/deployment-context`, `/market/latest?symbol=SPY`, and `/me/` on both released API URLs. The
+main API reports `PRODUCTION`; the development API reports `DEVELOPMENT PREVIEW`. The logical
+CodeRepository UID and authenticated human stay the same, while the CodeRepositoryBranch,
+Environment, data rows, and saved application preferences differ. The comparison demonstrates one
+product with two branch-owned API installations and two separate operational areas.
 
 Return the checkout to `main` when the comparison is complete:
 
@@ -1024,7 +971,7 @@ mainsequence code-repository current --debug
 
 Moving tested code from `development` to `main` happens through the normal reviewed Git process.
 It does not copy development data or configuration into production. After an approved merge, the
-main FastAPI and dashboard releases follow the synchronized main update automatically.
+main FastAPI release follows the synchronized main update automatically.
 
 You should now be able to explain the whole product without code:
 
@@ -1033,7 +980,7 @@ You should now be able to explain the whole product without code:
 3. `DailyMarketMetric` declares the bars as a dependency and measures returns and volatility.
 4. FastAPI reads the two published tables and returns exact pinned Command Center contracts.
 5. The same API uses trusted request identity to load or change application-owned preferences.
-6. Command Center and one automatically deployed Streamlit dashboard consume that same API.
+6. Command Center and other authorized clients consume that same API.
 7. Each CodeRepositoryBranch participates in one backend-assigned Organization Environment; operational
    resources resolve only inside that exact partition while Jobs and releases remain branch-owned.
 8. Repository events rotate every release declared automatic on that exact branch and record
@@ -1050,7 +997,7 @@ When this tutorial is maintained, the agent must refresh evidence at five indepe
 - **measurement truth:** formulas, warm-up, grain, and incremental behavior still agree;
 - **API truth:** pinned discovery and response schemas still validate and Command Center executes
   them in direct mode;
-- **delivery truth:** both API releases and the main dashboard are automatic, and a later
+- **delivery truth:** both branch-owned API releases are automatic, and a later
   synchronized event produces the expected successful DeploymentRuns for that branch's targets;
 - **beginner truth:** a new learner can understand why each object exists, what changed, and how the
   result connects to the next checkpoint.
@@ -1062,7 +1009,7 @@ rather than selected, identify which release followed Git automatically, and sta
 tests alone does not prove that the live source, platform, deployment, or beginner experience is
 current.
 
-## Checkpoint 11 — turn the CodeRepository into your helper
+## Checkpoint 10 — turn the CodeRepository into your helper
 
 The final goal is to make this CodeRepository useful as a beginner's tutorial helper. The helper does not
 replace the tutorial and it does not receive a magical private view of the platform. It reads the
@@ -1168,7 +1115,7 @@ the backend's read-only validator before committing. This CodeRepository uses wo
 the CodeRepository Coding Agent and the FastAPI browser-origin policy.
 
 Run the local code checks and sync the repository using the same exact-revision discipline from
-checkpoint 9. The pushed workflow tells the backend to build the Code Repository Executor image and deploy
+checkpoint 8. The pushed workflow tells the backend to build the Code Repository Executor image and deploy
 the agent. That executor image adds the coding-agent runtime to the verified CodeRepository source. It
 inherits the pushed CodeRepositoryBranch and source provenance; it does not clone or choose another
 branch. The backend derives the Organization Environment from that CodeRepositoryBranch, so neither you
@@ -1194,7 +1141,7 @@ Try these questions with the deployed helper:
 
 1. “I am at checkpoint 4. What do the two updaters do?”
 2. “Why are there not enough rows for volatility yet?”
-3. “Why does a main update deploy both FastAPI and the dashboard while development updates only its API?”
+3. “Why does each branch deploy its own FastAPI release automatically?”
 4. “Which Environment UID should I use?”
 5. “The tutorial says my deployment succeeded. Is it currently running?”
 
@@ -1212,7 +1159,7 @@ You can now describe the whole product, including its agent surface:
 2. A dependent TimeIndexTableUpdater turns those observations into returns and volatility
    measurements.
 3. FastAPI exposes the published tables through pinned Command Center contracts.
-4. Command Center and Streamlit consume the same API.
+4. Command Center and other authorized clients consume the same API.
 5. CodeRepositoryBranches keep production and development execution separate.
 6. Versioned workflows make every declared application surface update automatically.
 7. The Tutorial Helper retrieves this canonical learning path through a small read-only tool and

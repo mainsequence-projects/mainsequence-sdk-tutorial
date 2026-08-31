@@ -631,6 +631,7 @@ therefore declares one recurring Job beside the releases:
   kind: job
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
+    description: Fetches daily market data and derives the tutorial's 20-session analytics.
     execution_path: scripts/market_pipeline_launcher.py
     automatic_redeployment:
       enabled: true
@@ -640,6 +641,8 @@ therefore declares one recurring Job beside the releases:
         type: crontab
         expression: '0 6 * * *'
 ```
+
+`description` is human-facing metadata for operators. It explains what the Job does in platform views, but it does not change the execution path, schedule, compute resources, or automatic redeployment behavior.
 
 At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and then derives the
 20-session measurements. A new environment needs at least 21 adjusted-close observations per

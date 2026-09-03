@@ -72,10 +72,11 @@ Keep these distinctions:
   selects one Organization Environment and returns only CodeRepository Coding Agents
   in that boundary. Human and local callers resolve the visible environments
   with `organization_environment.list` and ask the user to select one before
-  discovery; deployed Code Repository Executors use the backend-injected environment
-  and never ask. Same-environment delegation additionally requires persisted
-  parent-session provenance; environment membership is not blanket session or
-  task authorization.
+  discovery; deployed Astro Orchestrator and Code Repository Executor runtimes
+  use the Environment Django derives from their exact authenticated service
+  target and never ask. They may delegate only to same-Environment typed Code
+  Repository Executors, with persisted parent-session provenance; environment
+  membership is not blanket session or task authorization.
 - `code_repository.create` establishes the logical CodeRepository and canonical
   production `main` CodeRepositoryBranch and never accepts a branch name. It may accept
   one visible `bootstrap_organization_environment_uid`; the backend derives that
@@ -98,8 +99,8 @@ Keep these distinctions:
 - `MetaTable` is the platform catalog boundary for a physical relational
   table. Platform-managed rows belong directly to one Organization Environment
   and use its canonical DataSource. External-registered rows, including
-  Connection/DataSource imports, may remain Organization-scoped or be attached
-  to an environment while retaining their selected DataSource. CodeRepository-owned
+  Connection/DataSource imports, belong to one explicit Organization Environment
+  while retaining their selected DataSource. CodeRepository-owned
   table shapes are authored in SQLAlchemy metadata and bound to
   PostgreSQL/TimescaleDB, MySQL, or SQL Server data sources.
 - `TimeIndexMetaTable` is the `MetaTable` specialization for time-indexed
@@ -524,10 +525,13 @@ Record:
 Do not rebuild producer logic in an API. Reference the TimeIndexTableUpdater or MetaTable
 that owns the data.
 
-When implementation produces a deployable FastAPI, Streamlit, agent-runtime,
-static-site, or widget-extension target, hand the accepted release intent to the
+When implementation produces a deployable FastAPI, agent-runtime, static-site,
+or widget-extension target, hand the accepted release intent to the
 `resource-release` execution skill. Do not copy the live ResourceRelease
 serializer into the Blueprint.
+
+Managed Streamlit deployment is not a supported implementation handoff. Record
+the requirement as unresolved until the design chooses a supported target.
 
 For a widget-extension deliverable, record only why the CodeRepository needs the
 extension and the repository-relative source ownership needed for
@@ -650,11 +654,16 @@ When an accepted Static Site must appear in Command Center navigation, record
 the intended label, allowlisted icon, enabled state, and recipient category in
 that Static Site's constraints and acceptance criteria. The implementation
 handoff uses the workflow's nested `navigation_link`; it does not add a
-top-level Blueprint links domain. Record that a human grant for the exact
-CodeRepositoryBranch, workflow path, resource key, and maximum audience is a
-precondition. Do not treat repository access, CodeRepository edit authority, Git
-identity, or the automation identity as audience approval, and do not claim
-placement grants target access.
+top-level Blueprint links domain. Record that authenticated repository-action
+provenance must resolve to an active human User whose current permissions cover
+the exact CodeRepositoryBranch and complete affected audience. Ordinary pushes
+use exact signed provider identity; the canonical default-tag flow may use its
+short-lived exact branch/tag/commit correlation for one delivery. A later
+delivery cannot reuse it, and the request must predate delivery receipt. That correlation is causal
+identity evidence, not authorization persistence. Do not treat commit
+authorship, email, username, uncorrelated bot or deploy-key identity,
+coding-agent identity, or the automation identity as audience approval, and do
+not claim placement grants target access.
 
 Represent an API dependency through `depends_on`, using its `apis.<key>`
 reference. Do not invent a build-environment variable name in CodeRepository design;

@@ -1,6 +1,6 @@
 ---
 name: a2a-communication
-description: Resolve an explicit Organization Environment for human/local discovery, discover a target Main Sequence Agent, establish a stable AgentSession, resolve ephemeral runtime access, and communicate directly with the runtime using standard A2A semantics.
+description: Resolve an explicit Organization Environment for human/local discovery or use the authenticated target Environment for a deployed coding-agent runtime, discover a target Main Sequence Agent, establish a stable AgentSession, resolve ephemeral runtime access, and communicate directly with the runtime using standard A2A semantics.
 ---
 
 # A2A Communication
@@ -21,14 +21,17 @@ the standard A2A protocol and the runtime contract documented by
 1. For a human or local caller, call `organization_environment.list`, present
    the visible choices, and ask which environment should bound the work. Skip
    this step only when the user already selected an environment or the deployed
-   Code Repository Executor host injects its backend-derived environment.
+   Astro Orchestrator or Code Repository Executor runtime uses its
+   backend-derived target Environment.
 2. Discover a bounded set of candidates with `agent.search`, passing the
    selected environment UID when it is model-visible.
 3. Inspect the selected Agent with `agent.get` when more detail is needed.
 4. Create or reuse its session with `agent.get_or_create_session`.
 5. Resolve the session's current runtime endpoint and short-lived credential
    with `agent_session.resolve_runtime_access`.
-6. Send the message directly to that runtime using the returned access data.
+6. Inspect `runtime_interaction.can_submit`. Send the message directly to that
+   runtime only when it is `true`; otherwise stop and surface the backend-owned
+   notice without attempting to infer or execute remediation.
 7. Read the selected Agent's `a2a_profile`, choose an advertised response kind,
    and send the versioned response-kind extension header.
 8. Consume the returned `message` directly or follow the returned `task` using
@@ -43,21 +46,34 @@ service name, tenancy, environment, numeric identifier, or remembered
 subdomain; the platform binds runtime access to the canonical coding-agent
 service UID.
 
+Treat each runtime-access result as one atomic bundle:
+`{rpc_url, token, coding_agent_service_uid}`. Never combine a remembered URL,
+token, or service UID with any field from another resolution. Cache/group
+identities must include Organization Environment UID, Agent UID, and service
+or session UID; an `Astro` display label or handle string is not an identity.
+If the active Environment changes, resolve the Environment-owned Agent/session
+and the entire runtime-access bundle again.
+
 ## Discovery
 
-Agent discovery always has one Organization Environment boundary. The
-canonical `agent.list` and `agent.search` contracts require
-`organization_environment_uid` and return only Code Repository Coding Agents
+Agent discovery always has one Organization Environment boundary. Human/local
+`agent.list` and `agent.search` calls require
+`organization_environment_uid`; authenticated deployed coding-agent runtimes
+omit it because Django derives the Environment from the exact service target.
+Both paths return only Code Repository Coding Agents
 whose persisted CodeRepositoryBranches belong to that environment. For a human or
 local MCP caller, call `organization_environment.list`, present each visible
 name, required branch, production role, and public UID, and ask the user which
 environment should bound the work. Continue limit/offset pagination until
 `next` is null before presenting the choices. Resolve a user-supplied name
 through that tool; never guess the UID or default to production. In a deployed
-Astro Tau Code Repository Executor, the host injects the backend-derived environment
-and removes the argument from the model-visible tool schema; never call the
+Astro Orchestrator or Code Repository Executor runtime, Django derives the
+Environment and the host removes the argument from the model-visible tool
+schema; never call the
 environment selector workflow, ask the user for it, infer it from a branch
-name, or try to override it.
+name, or try to override it. If a runtime host supplies a redundant UID
+assertion, it must equal Django's derived value. Schema hiding or host injection
+is defense-in-depth and never replaces backend authorization.
 
 Build a concise discovery query from:
 
@@ -88,11 +104,18 @@ conversation. Use a fresh task-specific handle for a genuinely new
 conversation. A retry of the same get-or-create request reuses the same handle.
 After a session is returned, reuse its public UID for later turns.
 
+Handle uniqueness is `(agent, owner_user, handle_unique_id)`. The same User may
+therefore have the same handle string on two distinct Environment-owned Astro
+Agents. Never collapse or reuse those handles across Agent or Environment
+boundaries.
+
 If the request originates from an existing caller session, supply that
-authorized parent session UID when creating the target session. A Code Repository
-Executor may target only a Code Repository Coding Agent in its own Organization
-Environment, and the parent session's Agent must be the calling CodeRepository
-Executor. The backend copies `parent_session.created_by_user` into the child
+authorized parent session UID when creating the target session. An Astro
+Orchestrator or Code Repository Executor runtime may target only a typed Code
+Repository Executor Agent in its own Organization Environment, and the parent
+session's Agent must be the calling service's Agent. Astro-to-Astro and
+executor-to-Astro delegation are not authorized. The backend copies
+`parent_session.created_by_user` into the child
 session and its handle. Never provide or infer a replacement User. Parent
 linkage proves the calling Agent, while the inherited owner preserves the User
 whose request the chain is serving. Parent linkage is durable authorization
@@ -114,8 +137,17 @@ The successful runtime-access result contains ephemeral sensitive data.
   credential in metrics or error details.
 - Never send it to a different runtime or agent.
 - Do not treat runtime access as authorization for any platform operation.
-- If access is expired, unavailable, or reports runtime drift, resolve it
-  through the platform again instead of guessing an endpoint or token.
+- If access is expired or unavailable, resolve it through the platform again
+  instead of guessing an endpoint or token.
+
+Treat `runtime_interaction.can_submit` as the sole new-message admission
+decision. `is_ready` is routing health and `image_drift` is diagnostic input;
+neither may override the interaction decision. When submission is blocked,
+use the returned notice and `retry_after_ms` to decide whether to resolve again.
+The MCP catalog intentionally has no runtime-remediation tool, so an Agent must
+not turn a returned UI action into an arbitrary deployment call. A human with
+deployment access performs explicit disruptive remediation through Command
+Center.
 
 The credential may be visible to the calling host because that host must make
 the direct runtime request. Keep it out of model-authored prose and reusable

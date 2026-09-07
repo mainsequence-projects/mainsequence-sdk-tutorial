@@ -462,7 +462,7 @@ wheels = [
 
 [[package]]
 name = "mainsequence"
-version = "8.0.6"
+version = "8.1.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -488,14 +488,14 @@ dependencies = [
     { name = "typer" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/bb/ee/1fbf8a960932b8f842094d01c12a940a432b223cead0cefcf092101f19ec/mainsequence-8.0.6.tar.gz", hash = "sha256:29c97c56d5ec8193852da0d3326c37edc6fd7a7848eee9cdeb91d7cb16070d82", size = 539091, upload-time = "2026-08-30T21:28:31.653Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/18/f2/f945c5fc8a4bedcbe7adf963e5ef54b2ec8532f7f4c8cb529db5b774f024/mainsequence-8.1.3.tar.gz", hash = "sha256:4e7d287808a5975e60dc36fb7b68e832c72610ad33c35ff3281376655c95dbbb", size = 537538, upload-time = "2026-09-07T12:32:09.337Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/51/59/8453c4fa3bb4e8ed02d55eea9753ff4a742a3db509a8089b0e78ec635bc1/mainsequence-8.0.6-py3-none-any.whl", hash = "sha256:abff0b9591758d801eae0daa06fe86240c4cb061512e50f7cfcaa43aae7b7800", size = 414575, upload-time = "2026-08-30T21:28:29.769Z" },
+    { url = "https://files.pythonhosted.org/packages/3c/6f/e78bd80337d58dd644a81da090e554b2403a38af1c985971a7845b165fa8/mainsequence-8.1.3-py3-none-any.whl", hash = "sha256:d1cb725d89778115e7b2cb69679d8eb5281a2002f2003fdfd2bc5e75288f603b", size = 411151, upload-time = "2026-09-07T12:32:07.727Z" },
 ]
 
 [[package]]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.65"
+version = "0.1.66"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },

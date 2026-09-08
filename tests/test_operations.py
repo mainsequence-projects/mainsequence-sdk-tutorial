@@ -18,11 +18,9 @@ def test_market_pipeline_seeds_instruments_before_running_graph(monkeypatch) -> 
         def __init__(self) -> None:
             calls.append("construct")
 
-        def run(self, *, debug_mode: bool, force_update: bool):
+        def run(self):
             calls.append("run")
-            assert debug_mode is True
-            assert force_update is True
-            return ["first metric", "second metric"]
+            return False, ["first metric", "second metric"]
 
     monkeypatch.setattr(operations, "DailyMarketMetric", FakeMetricUpdater)
 
@@ -31,4 +29,5 @@ def test_market_pipeline_seeds_instruments_before_running_graph(monkeypatch) -> 
     assert calls == ["seed", "construct", "run"]
     assert result["instruments_seeded"] == 3
     assert result["update_hash"] == "tutorial-update-hash"
+    assert result["error_on_last_update"] is False
     assert result["metric_rows_returned"] == 2

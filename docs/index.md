@@ -1152,6 +1152,8 @@ CodeRepositoryBranch without asking you for UIDs, and performs a read-only branc
 DeploymentRun check. It reports deployment completion separately from service availability and
 leaves availability unknown unless a supported operation returns the opaque runtime URL needed for
 a health check; it never invents a hostname or substitutes a local URL for the deployed service.
+The answer must report what it actually observed for this branch. "Likely", a generic explanation
+of deployment states, or a list of checks for you to run is not a completed live-status answer.
 
 You can now describe the whole product, including its agent surface:
 

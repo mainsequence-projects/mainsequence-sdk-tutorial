@@ -54,6 +54,17 @@ or to identify documentation drift.
    successful DeploymentRun proves that one deployment attempt finished; it
    does not by itself prove that the released service answers now. State which
    fact was checked and leave the other unknown unless its own live check ran.
+11. Complete a live-status answer with observed evidence, not a checklist. Name
+   the resolved branch, branch-owned release, latest DeploymentRun state, and
+   the time of inspection. Include the run's source and commit when the
+   supported projection returns them. Then report the separate service check or
+   the precise reason availability remains unknown. Do not answer with
+   "likely", merely explain what states mean, offer to check later, or tell the
+   learner to repeat an inspection the helper is already authorized to perform.
+12. Keep the inspection bounded. Stop after the exact branch-owned release,
+   latest relevant DeploymentRun, and optional supported health check are
+   resolved. Do not enumerate unrelated deployments or continue exploratory
+   tool calls after those facts are known.
 
 ## Output
 
@@ -72,6 +83,9 @@ Return a concise beginner-facing answer containing:
   releases, deployments, or platform state.
 - Do not request or accept an Organization Environment UID; CodeRepositoryBranch
   context is backend-derived.
+- Do not claim a current deployment state from tutorial prose or from a previous
+  conversation turn. If the live read fails, say the current state is unknown
+  and include the sanitized failure reason.
 - Do not infer a branch-owned live target from its display name, creation
   ordering, or the learner's wording. Stop when the current CodeRepositoryBranch
   cannot be resolved or when a returned target belongs to another branch.

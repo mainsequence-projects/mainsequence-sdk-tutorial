@@ -695,6 +695,9 @@ without Gates B through F, all of which require the configured backend or deploy
   the helper resolves the release and DeploymentRun itself, never asks the learner to paste
   discoverable UIDs, never constructs a runtime hostname, and never substitutes a local URL for
   the deployed service.
+- a live-state answer reports the observed branch-owned release and latest DeploymentRun state at
+  the time of inspection. A generic explanation, a guess such as "likely", or instructions that
+  send the learner away to perform the same supported check fail this gate.
 
 ## Blockers and issue candidates
 

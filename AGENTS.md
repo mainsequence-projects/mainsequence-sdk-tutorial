@@ -16,6 +16,11 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   `mainsequence-tutorial-helper` command to retrieve checkpoint text before answering.
 - Treat the helper CLI as read-only documentation retrieval. It does not prove live data,
   authentication, CodeRepositoryBranch, Job, release, or deployment state.
+- A learner asking whether the current branch deployment or service is working authorizes the
+  Tutorial Helper to perform the bounded read-only branch inspection described by the
+  `tutorial-guidance` skill. The answer must report the observed branch-owned state; a generic
+  explanation, a guess such as "likely", or instructions that send the learner away to perform
+  the same supported check are not a completed answer.
 - Keep all learner documentation, source, recorded fixtures, release entrypoints, and tests here.
 - Write for a learner who understands neither Python nor financial engineering: introduce each
   concept before its command, explain the result in plain language, and connect every checkpoint

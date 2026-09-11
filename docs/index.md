@@ -607,11 +607,13 @@ therefore declares one recurring Job beside the releases:
       schedule:
         type: crontab
         expression: '0 6 * * *'
+        timezone: UTC
 ```
 
 `description` is human-facing metadata for operators. It explains what the Job does in platform views, but it does not change the execution path, schedule, compute resources, or automatic redeployment behavior.
 
-At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and then derives the
+The explicit `timezone: UTC` keeps `06:00` tied to the same worldwide clock time instead of the
+server's local timezone. At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and then derives the
 20-session measurements. A new environment needs at least 21 adjusted-close observations per
 symbol before it can calculate a 20-session return and volatility. Until that first backfill runs,
 a chart may correctly say that it does not have enough observations.
@@ -1111,7 +1113,7 @@ agent instructions can update the helper without a separate deploy action.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
 example or invent its fields. Retrieve the current template for the exact CodeRepositoryBranch and use
-the backend's read-only validator before committing. This CodeRepository uses workflow API `2.1.0` for
+the backend's read-only validator before committing. This CodeRepository uses workflow API `2.2.0` for
 the CodeRepository Coding Agent and the FastAPI browser-origin policy.
 
 Run the local code checks and sync the repository using the same exact-revision discipline from

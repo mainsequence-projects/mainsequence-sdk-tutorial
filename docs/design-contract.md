@@ -217,7 +217,7 @@ CodeRepositoryBranch or Organization Environment. The deployed Code Repository E
 from its persisted CodeRepositoryBranch.
 
 The CodeRepository Coding Agent release is repository-managed. Each CodeRepositoryBranch's direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.1.0` and declares
+`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.2.0` and declares
 exactly one `kind: code_repository_coding_agent`. The backend derives ownership from the branch whose
 repository event applies the file, so `main` and `development` deploy independent agents even
 though both agents use the same tutorial-helper source card and display name. The spec selects the
@@ -674,7 +674,7 @@ without Gates B through F, all of which require the configured backend or deploy
 - checkpoint listing is contiguous from 0 through 10;
 - `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
-- the branch workflow passes live validation at API `2.1.0`, declares exactly one
+- the branch workflow passes live validation at API `2.2.0`, declares exactly one
   `code_repository_coding_agent`, and enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;

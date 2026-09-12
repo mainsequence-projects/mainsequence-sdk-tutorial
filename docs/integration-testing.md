@@ -205,7 +205,36 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 
 This is only the durable-inventory portion of acceptance. The complete maintenance run must still
 verify API behavior, real data and transformation values, identity/preferences, CORS, one
-API-triggered JobRun, CLI/MCP semantic parity, and the four direct A2A questions on both branches.
+API-triggered JobRun, an authenticated WebSocket cycle, CLI/MCP semantic parity, and the four direct
+A2A questions on both branches.
+
+## Verify the deployed market-refresh WebSocket
+
+First call the released branch API's `POST /market/refresh` operation and retain its public
+`job_run_uid`. Then run the repository-owned live client from a clean checkout of that same branch:
+
+```bash
+uv run --env-file .env mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
+  --origin https://<STATIC_SITE_UID>.site-dev.main-sequence.app \
+  --code-repository-root .
+```
+
+The command resolves the current Git CodeRepositoryBranch and requires exactly one branch-owned
+FastAPI release. It asks the authenticated Main Sequence API for a fresh one-time ticket bound to
+that release, exact Origin, and `/ws/market-refresh/<JOB_RUN_UID>` path. It consumes the returned
+WebSocket URL and subprotocol as opaque connection values and never prints the ticket.
+
+Passing evidence requires `connection.ready` first, the expected repository branch and JobRun UID
+on every event, at least one terminal application event, and a normal completed connection cycle.
+The route's event payload supplies the platform-authenticated viewer but contains no credential,
+ticket, CodeRepositoryBranch UID, or Organization Environment UID. A successful DeploymentRun does
+not satisfy this check because the shared gateway may still reject upgrades.
+
+Repeat the command once per branch. Also verify the negative boundaries directly against the live
+platform: a replay of the consumed ticket fails, a non-admitted Origin fails, and a JobRun UID from
+the other tutorial branch is rejected. The command deliberately does not accept a release UID,
+branch UID, Environment UID, user UID, or credential argument; those identities resolve through
+the authenticated current branch and platform session.
 
 ## Two-branch completion sequence
 

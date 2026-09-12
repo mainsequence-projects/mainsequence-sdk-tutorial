@@ -1,6 +1,6 @@
 ---
 name: code-repository-design
-description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected CodeRepository Blueprint. Use for initial CodeRepository design, organization-environment architecture, architectural changes, ontology maintenance, Blueprint review or reconciliation, and implementation handoff across MetaTables, TimeIndexMetaTables, TimeIndexTableUpdaters, jobs, APIs, CLI commands, code-repository-to-agent skills, and static sites including repository-backed navigation-mask intent.
+description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected CodeRepository Blueprint. Use for initial CodeRepository design, organization-environment architecture, architectural changes, ontology maintenance, Blueprint review or reconciliation, and implementation handoff across MetaTables, TimeIndexMetaTables, TimeIndexTableUpdaters, jobs, combined REST/WebSocket FastAPI APIs, CLI commands, code-repository-to-agent skills, and static sites including repository-backed navigation-mask intent.
 ---
 
 # Main Sequence CodeRepository Design
@@ -167,20 +167,9 @@ Keep these distinctions:
   policy evaluation and use `source=repository_event` runs. Direct
   ResourceRelease creation remains a separate ready-image-backed
   `source=create`, `operation=deploy` contract.
-- A widget extension is a `resource_release` deployment specialization, not a
-  new Blueprint design domain. Handoff uses `release_kind: widget_extension`
-  with `name`, required `entrypoint`, optional `root_directory`, and optional release-owned
-  `revision_retention_count`; automatic deployment and the
-  fixed SDK workload build are backend-owned. Never design an `extension_id`,
-  image selector, build command, environment, active deployment, or a second
-  publication-attempt system.
-  Consumption pins exact registered revisions through an environment-bound
-  workspace dependency plan, never the release's latest version. Public links
-  freeze a protected historical snapshot and recheck publisher release access;
-  ordinary workspace edits do not change the link's code dependencies.
 - Workflow APIs `2.0.0`, `2.1.0`, and `2.2.0` can carry non-secret target-owned `env_vars` for Jobs,
   runtime ResourceReleases, and CodeRepository Coding Agents. Static sites use
-  `build_environment`; widget extensions accept neither. These literals configure only the declared target or
+  `build_environment`. These literals configure only the declared target or
   its backing Job: they do not create or resolve platform Secrets/Constants,
   select an Organization Environment, write branch-wide configuration, or
   enter code-repository-image builds.
@@ -214,7 +203,12 @@ Keep these distinctions:
   context activation mechanism. Local Git selection remains repository
   navigation; the SDK derives and inserts any required local wire context
   internally.
-- An API is a consumer and composition surface, not hidden producer logic.
+- An API is a consumer and composition surface, not hidden producer logic. One
+  FastAPI API may own both ordinary HTTP/REST routes and
+  FastAPI/Starlette WebSocket routes when they share one application factory
+  and deployment lifecycle. They deploy as one existing `fastapi`
+  ResourceRelease, image, revision, stable URL, Knative Service, and Uvicorn
+  process; WebSocket is not a separate release kind or deployment target.
 - A CodeRepository CLI command is an executable CodeRepository interface, not the platform
   permission authority.
 - `code_repository_to_agent` exposes verified CodeRepository CLI workflows as truthful
@@ -549,23 +543,32 @@ Record:
 - deployment/release expectation;
 - acceptance criteria.
 
+When one FastAPI application serves both HTTP/REST and WebSocket routes, keep
+them in one `apis[]` component unless the accepted architecture requires an
+independent lifecycle, scaling, security, or failure-isolation boundary. In
+the existing operations/routes contract:
+
+- describe HTTP method, path, request, response, and side effects for REST;
+- describe WebSocket path/upgrade intent, browser versus non-browser consumer,
+  handshake authentication, client/server message shapes and direction,
+  application subprotocols, close/error behavior, and reconnect expectations;
+- record one shared FastAPI release expectation and acceptance tests for both
+  transports.
+
+Do not add a WebSocket Blueprint domain, release kind, deployment target,
+workflow resource, or parallel application merely because one route upgrades
+the connection.
+
 Do not rebuild producer logic in an API. Reference the TimeIndexTableUpdater or MetaTable
 that owns the data.
 
-When implementation produces a deployable FastAPI, agent-runtime, static-site,
-or widget-extension target, hand the accepted release intent to the
+When implementation produces a deployable FastAPI, agent-runtime, or static-site
+target, hand the accepted release intent to the
 `resource-release` execution skill. Do not copy the live ResourceRelease
 serializer into the Blueprint.
 
 Managed Streamlit deployment is not a supported implementation handoff. Record
 the requirement as unresolved until the design chooses a supported target.
-
-For a widget-extension deliverable, record only why the CodeRepository needs the
-extension and the repository-relative source ownership needed for
-implementation handoff. Do not add a `widgets` top-level Blueprint domain or
-copy SDK manifest/instance contracts into CodeRepository design. The installed
-Command Center SDK skill bundle owns the manifest and executable module; the
-`code-repository-workflows` and `resource-release` skills own deployment.
 
 For a browser-called FastAPI, record the intended exact or wildcard browser
 origins as API deployment intent when the platform default is not sufficient.
@@ -597,6 +600,16 @@ If the accepted runtime release is implemented as an automatically managed
 repository workflow, also use `code-repository-workflows`: record source and promotion
 intent, but do not design, prebuild, or select `related_image_uid`. The backend
 owns image resolution after policy eligibility.
+
+For that combined FastAPI application, hand off exactly one workflow
+`resource_release` declaration with `release_kind: fastapi` and the indexed
+`resource_uid` that loads the FastAPI instance containing both route types.
+`automatic_redeployment` promotes the complete exact-commit application; it
+does not enable WebSockets. The standard FastAPI runtime always supports the
+transport and creates connection state only for an incoming upgrade attempt.
+Do not add `websocket_enabled`, Uvicorn adapter, ping, ticket, gateway, or
+second-resource fields. Django, the Pod Deployment Orchestrator, and
+infrastructure own connection policy and gateway rollout under ADR-059.
 
 ## Design The CodeRepository CLI
 
@@ -775,6 +788,8 @@ Before handoff, verify:
 - indexes cite concrete access patterns;
 - every TimeIndexTableUpdater output and grain agree with its MetaTable;
 - API data dependencies resolve;
+- a combined HTTP/WebSocket FastAPI API has one release/deployment expectation
+  unless an independent isolation decision is recorded;
 - every CLI command maps to real components and declares side effects;
 - every CodeRepository-agent skill references at least one compatible CLI command;
 - every static-site dependency and consumer reference resolves;
@@ -837,6 +852,15 @@ This Git-driven lifecycle is deployed. A persisted signed push creates a
 missing CodeRepositoryBranch only when the Organization already owns the exact
 matching Environment. Otherwise the push is ignored and creates no branch. Do
 not design manual branch creation/import as an alternative lifecycle.
+
+Branch removal is scoped to one exact Organization Environment and requires
+edit authority on the parent CodeRepository. It always preserves the provider
+repository and provider Git branches. When a detail or bulk selection removes
+the final remaining CodeRepositoryBranch, Django atomically removes the
+exhausted logical CodeRepository and its local GitHubRepositoryBinding registry
+row as lifecycle cleanup under that branch operation. Directly selecting a
+logical CodeRepository for deletion remains a separate Organization-admin
+operation.
 
 Choose the public `code_repository_type` deliberately when the design establishes the
 primary CodeRepository scaffold: `python` or `vite_react`. The immutable value belongs

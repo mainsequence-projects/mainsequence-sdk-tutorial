@@ -291,3 +291,39 @@ def test_status_projection_excludes_internal_trigger_id(monkeypatch) -> None:
         "triggered_by": "manual",
         "commit_hash": "abc123",
     }
+
+
+def test_exact_run_inspection_accepts_only_a_run_from_the_branch_job(monkeypatch) -> None:
+    requested = _run(status="RUNNING", started_at=NOW - datetime.timedelta(minutes=2))
+    another = _run(
+        uid="00000000-0000-4000-8000-000000000902",
+        status="SUCCEEDED",
+        started_at=NOW - datetime.timedelta(hours=1),
+        ended_at=NOW - datetime.timedelta(minutes=30),
+    )
+    coordinator = _coordinator(monkeypatch, FakeGateway([another, requested]))
+
+    inspection = coordinator.inspect_run(
+        [_frame(NOW - datetime.timedelta(hours=1))],
+        job_run_uid=str(requested.uid),
+        now=NOW,
+    )
+
+    assert inspection.available is True
+    assert inspection.latest_run is not None
+    assert inspection.latest_run.uid == requested.uid
+    assert inspection.latest_run.status == "RUNNING"
+
+
+def test_exact_run_inspection_hides_a_uid_outside_the_branch_job(monkeypatch) -> None:
+    coordinator = _coordinator(monkeypatch, FakeGateway([]))
+
+    inspection = coordinator.inspect_run(
+        [_frame(NOW - datetime.timedelta(hours=1))],
+        job_run_uid="00000000-0000-4000-8000-000000000999",
+        now=NOW,
+    )
+
+    assert inspection.available is False
+    assert inspection.latest_run is None
+    assert inspection.error_code == "job_run_not_found"

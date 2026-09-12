@@ -41,6 +41,15 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "https://*.site-dev.main-sequence.app",
         "https://*.site.main-sequence.app",
     ]
+    for websocket_runtime_field in {
+        "websocket_enabled",
+        "websocket_ping_interval_seconds",
+        "websocket_ping_timeout_seconds",
+        "websocket_max_message_bytes",
+        "websocket_per_message_deflate",
+        "websocket_ticket_store",
+    }:
+        assert websocket_runtime_field not in api_releases[0]["spec"]
 
     non_fastapi_releases = [
         resource

@@ -52,7 +52,7 @@ This skill does not own:
 
 - frontend architecture or source layout;
 - framework-specific application scaffolding;
-- resource views, actions, widgets, workspaces, themes, or embeds;
+- application UI resources, actions, themes, or embeds;
 - Command Center SDK contracts or public entrypoints;
 - package selection, dependency versions, or package-manager behavior;
 - CodeRepository API design or browser authentication; or
@@ -131,8 +131,8 @@ Before implementing or changing the frontend:
 
 6. Start with the installed `use-command-center-sdk` skill and use the
    applicable installed skills for surface selection, resources, views,
-   actions, widgets, workspaces, themes, embeds, SDK extension, contract
-   evolution, and verification.
+   actions, themes, embeds, SDK extension, contract evolution, and
+   verification.
 
 The installed SDK version is authoritative for frontend behavior. Do not use
 this MCP skill as a substitute for those skills, summarize their contracts

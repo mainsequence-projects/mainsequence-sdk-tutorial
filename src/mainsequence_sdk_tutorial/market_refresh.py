@@ -45,6 +45,7 @@ class RefreshTrigger(StrEnum):
 
 ACTIVE_RUN_STATUSES = frozenset({"PENDING", "RUNNING"})
 FAILED_RUN_STATUSES = frozenset({"FAILED", "ABORTED", "UNKNOWN"})
+TERMINAL_RUN_STATUSES = frozenset({"SUCCEEDED", *FAILED_RUN_STATUSES})
 
 
 @dataclass(frozen=True)
@@ -173,6 +174,32 @@ class RefreshStatusResponse(BaseModel):
     repository_branch: str
     message: str
     error_code: str | None = None
+    stale_after_seconds: int
+
+
+class RefreshStreamEventType(StrEnum):
+    """Application-owned events sent by the market-refresh WebSocket."""
+
+    CONNECTED = "connection.ready"
+    STATUS = "market_refresh.status"
+    FINISHED = "market_refresh.finished"
+    ERROR = "market_refresh.error"
+    WATCH_WINDOW_ELAPSED = "market_refresh.watch_window_elapsed"
+
+
+class RefreshStreamEvent(BaseModel):
+    """Safe real-time projection of one branch-owned market JobRun."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    event: RefreshStreamEventType
+    viewer: RefreshRequester
+    data_state: MarketDataState
+    job_name: str
+    job_run: JobRunStatusResponse
+    latest_observation_at: str | None = None
+    repository_branch: str
+    message: str
     stale_after_seconds: int
 
 
@@ -528,4 +555,78 @@ class MarketRefreshCoordinator:
                 if latest is None
                 else "This is the latest JobRun for the tutorial market Job on this branch."
             ),
+        )
+
+    def inspect_run(
+        self,
+        frames: Sequence[pd.DataFrame],
+        *,
+        job_run_uid: str,
+        now: datetime.datetime | None = None,
+    ) -> RefreshInspection:
+        """Inspect one public JobRun only when it belongs to this runtime branch's Job."""
+
+        freshness = market_freshness(frames, now=now)
+        normalized_uid = str(job_run_uid).strip()
+        if not normalized_uid:
+            return RefreshInspection(
+                freshness=freshness,
+                latest_run=None,
+                available=False,
+                message="A public JobRun UID is required.",
+                error_code="job_run_uid_required",
+            )
+
+        branch_uid = runtime_code_repository_branch_uid()
+        if branch_uid is None:
+            return RefreshInspection(
+                freshness=freshness,
+                latest_run=None,
+                available=False,
+                message="JobRun streaming is available only from a deployed CodeRepositoryBranch API.",
+                error_code="deployed_branch_required",
+            )
+
+        try:
+            job = self.gateway.find_job(branch_uid)
+            matching_run = next(
+                (
+                    run
+                    for run in self.gateway.list_runs(str(job.uid))
+                    if str(run.uid or "") == normalized_uid
+                ),
+                None,
+            )
+        except RefreshConfigurationError as exc:
+            return RefreshInspection(
+                freshness=freshness,
+                latest_run=None,
+                available=False,
+                message=str(exc),
+                error_code=exc.code,
+            )
+        except Exception:
+            return RefreshInspection(
+                freshness=freshness,
+                latest_run=None,
+                available=False,
+                message="The platform could not inspect the requested tutorial JobRun.",
+                error_code="job_inspection_failed",
+            )
+
+        public_run = _public_job_run(matching_run)
+        if public_run is None:
+            return RefreshInspection(
+                freshness=freshness,
+                latest_run=None,
+                available=False,
+                message="That JobRun does not belong to this branch's tutorial market Job.",
+                error_code="job_run_not_found",
+            )
+
+        return RefreshInspection(
+            freshness=freshness,
+            latest_run=public_run,
+            available=True,
+            message="This is the requested JobRun for the tutorial market Job on this branch.",
         )

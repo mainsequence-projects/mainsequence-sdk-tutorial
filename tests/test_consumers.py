@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import datetime
 import json
 from types import SimpleNamespace
@@ -20,7 +21,10 @@ from mainsequence_sdk_tutorial.contracts import (
 from mainsequence_sdk_tutorial.market_metrics import build_market_metric_frame
 from mainsequence_sdk_tutorial.market_refresh import (
     MarketDataState,
+    MarketFreshness,
+    PublicJobRun,
     RefreshDecision,
+    RefreshInspection,
     RefreshState,
     RefreshTrigger,
 )
@@ -90,6 +94,49 @@ def _request_api(
         if message["type"] == "http.response.body"
     )
     return status, json.loads(response_body)
+
+
+def _request_websocket(
+    *,
+    path: str,
+    user_uid: str = USER_UID,
+    username: str | None = None,
+) -> list[dict]:
+    messages: list[dict] = []
+    connected = False
+    scope = {
+        "type": "websocket",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "scheme": "ws",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [],
+        "client": ("testclient", 50000),
+        "server": ("testserver", 80),
+        "subprotocols": [],
+        # The platform runtime supplies the same trusted identity boundary for
+        # WebSocket scopes. The application itself installs no auth middleware.
+        "state": {
+            "user": SimpleNamespace(uid=user_uid, username=username),
+            "user_uid": user_uid,
+        },
+    }
+
+    async def receive():
+        nonlocal connected
+        if not connected:
+            connected = True
+            return {"type": "websocket.connect"}
+        return {"type": "websocket.disconnect", "code": 1000}
+
+    async def send(message):
+        messages.append(message)
+
+    asyncio.run(main.app(scope, receive, send))
+    return messages
 
 
 def test_shared_consumer_serializes_recorded_bar(market_bars_frame) -> None:
@@ -243,6 +290,172 @@ def test_openapi_exposes_refresh_action_and_status() -> None:
         paths["/market/refresh/status"]["get"]["operationId"]
         == "getMarketRefreshStatus"
     )
+    assert "/ws/market-refresh/{job_run_uid}" not in paths
+
+
+def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
+    monkeypatch,
+) -> None:
+    job_run_uid = "00000000-0000-4000-8000-000000000999"
+    inspection = RefreshInspection(
+        freshness=MarketFreshness(
+            data_state=MarketDataState.FRESH,
+            latest_observation_at="2026-07-17T00:00:00+00:00",
+        ),
+        latest_run=PublicJobRun(
+            uid=job_run_uid,
+            status="SUCCEEDED",
+            execution_start="2026-09-12T20:00:00+00:00",
+            execution_end="2026-09-12T20:01:00+00:00",
+            response_status="completed",
+            triggered_by="manual",
+            commit_hash="abc123",
+        ),
+        available=True,
+        message="This is the requested branch-owned JobRun.",
+    )
+    inspected_uids: list[str] = []
+
+    def _inspect(_frames, *, job_run_uid):
+        inspected_uids.append(job_run_uid)
+        return inspection
+
+    monkeypatch.setattr(main, "_all_market_frames", lambda: (object(), object()))
+    monkeypatch.setattr(
+        main,
+        "market_refresh_coordinator",
+        SimpleNamespace(inspect_run=_inspect),
+    )
+    monkeypatch.setattr(main, "_repository_branch", lambda: "development")
+
+    messages = _request_websocket(
+        path=f"/ws/market-refresh/{job_run_uid}",
+        user_uid=USER_UID,
+        username="jose",
+    )
+
+    assert inspected_uids == [job_run_uid]
+    assert [message["type"] for message in messages] == [
+        "websocket.accept",
+        "websocket.send",
+        "websocket.send",
+        "websocket.close",
+    ]
+    payloads = [
+        json.loads(message["text"])
+        for message in messages
+        if message["type"] == "websocket.send"
+    ]
+    assert [payload["event"] for payload in payloads] == [
+        "connection.ready",
+        "market_refresh.finished",
+    ]
+    assert payloads[0]["viewer"] == {"uid": USER_UID, "username": "jose"}
+    assert payloads[0]["repository_branch"] == "development"
+    assert payloads[0]["job_run"]["uid"] == job_run_uid
+    assert messages[-1] == {"type": "websocket.close", "code": 1000, "reason": ""}
+    serialized = json.dumps(payloads)
+    assert "organization_environment_uid" not in serialized
+    assert "code_repository_branch_uid" not in serialized
+    assert "authorization" not in serialized.lower()
+    assert "ticket" not in serialized.lower()
+
+
+def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
+    monkeypatch,
+) -> None:
+    job_run_uid = "00000000-0000-4000-8000-000000000999"
+    unavailable = RefreshInspection(
+        freshness=MarketFreshness(
+            data_state=MarketDataState.EMPTY,
+            latest_observation_at=None,
+        ),
+        latest_run=None,
+        available=False,
+        message="That JobRun does not belong to this branch's tutorial market Job.",
+        error_code="job_run_not_found",
+    )
+    monkeypatch.setattr(main, "_all_market_frames", lambda: (object(), object()))
+    monkeypatch.setattr(
+        main,
+        "market_refresh_coordinator",
+        SimpleNamespace(inspect_run=lambda *_args, **_kwargs: unavailable),
+    )
+
+    messages = _request_websocket(path=f"/ws/market-refresh/{job_run_uid}")
+
+    assert messages == [{"type": "websocket.close", "code": 1008, "reason": ""}]
+
+
+def test_market_refresh_websocket_sends_only_status_changes_until_finished(
+    monkeypatch,
+) -> None:
+    job_run_uid = "00000000-0000-4000-8000-000000000999"
+    pending = RefreshInspection(
+        freshness=MarketFreshness(
+            data_state=MarketDataState.STALE,
+            latest_observation_at="2026-09-10T00:00:00+00:00",
+        ),
+        latest_run=PublicJobRun(
+            uid=job_run_uid,
+            status="PENDING",
+            execution_start=None,
+            execution_end=None,
+            response_status=None,
+            triggered_by="manual",
+            commit_hash="abc123",
+        ),
+        available=True,
+        message="The requested JobRun is pending.",
+    )
+    running = dataclasses.replace(
+        pending,
+        latest_run=dataclasses.replace(
+            pending.latest_run,
+            status="RUNNING",
+            execution_start="2026-09-12T20:00:00+00:00",
+        ),
+    )
+    succeeded = dataclasses.replace(
+        running,
+        freshness=MarketFreshness(
+            data_state=MarketDataState.FRESH,
+            latest_observation_at="2026-09-12T00:00:00+00:00",
+        ),
+        latest_run=dataclasses.replace(
+            running.latest_run,
+            status="SUCCEEDED",
+            execution_end="2026-09-12T20:01:00+00:00",
+        ),
+    )
+    inspections = iter([pending, pending, running, succeeded])
+
+    monkeypatch.setattr(main, "_all_market_frames", lambda: (object(), object()))
+    monkeypatch.setattr(
+        main,
+        "market_refresh_coordinator",
+        SimpleNamespace(inspect_run=lambda *_args, **_kwargs: next(inspections)),
+    )
+    monkeypatch.setattr(main, "_repository_branch", lambda: "development")
+    monkeypatch.setattr(main, "REFRESH_STREAM_POLL_SECONDS", 0)
+
+    messages = _request_websocket(path=f"/ws/market-refresh/{job_run_uid}")
+    payloads = [
+        json.loads(message["text"])
+        for message in messages
+        if message["type"] == "websocket.send"
+    ]
+
+    assert [payload["event"] for payload in payloads] == [
+        "connection.ready",
+        "market_refresh.status",
+        "market_refresh.finished",
+    ]
+    assert [payload["job_run"]["status"] for payload in payloads] == [
+        "PENDING",
+        "RUNNING",
+        "SUCCEEDED",
+    ]
 
 
 def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> None:

@@ -30,6 +30,7 @@ real ETF bars → published market-bar table → measured market metrics
               → trusted request user → application-owned preferences → personalized response
               → query-driven or explicit API refresh → existing branch Job → JobRun
               → authenticated WebSocket → live status for that exact branch-owned JobRun
+              → interactive WebSocket → simulated price → live graph and recent-price table
               → versioned image, scheduled Job, JobRun, and branch-owned releases
               → visible CodeRepositoryBranch and Organization Environment resolution
               → automatic FastAPI rotation across main and development
@@ -59,9 +60,10 @@ The tutorial has eleven independent obligations:
 10. **Environment truth:** the API can explain its backend-derived CodeRepository, CodeRepositoryBranch, and
     Organization Environment, while the learner can observe that profiles and market data are
     isolated by Environment without ever submitting an Environment selector.
-11. **Realtime truth:** the same FastAPI release can stream status changes for one exact
-    branch-owned JobRun, using platform-authenticated WebSocket identity and a fresh browser ticket
-    without creating a second release or exposing credentials.
+11. **Realtime truth:** the same FastAPI release can both stream status changes for one exact
+    branch-owned JobRun and run a bounded start/stop simulated-price stream, using
+    platform-authenticated WebSocket identity and a fresh browser ticket for each path without
+    creating another release or exposing credentials.
 
 Passing one obligation never implies the others pass.
 
@@ -349,6 +351,7 @@ The provider exposes:
 | `runMarketRefresh` | `POST /market/refresh` | Explicitly ask the existing branch Job to run now |
 | `getMarketRefreshStatus` | `GET /market/refresh/status` | Inspect the latest safe JobRun projection without starting work |
 | Not in OpenAPI | `WS /ws/market-refresh/{job_run_uid}` | Stream status changes for one exact branch-owned JobRun |
+| Not in OpenAPI | `WS /ws/random-walk` | Start and stop a bounded simulated-price stream for a graph and table |
 | `getMyTutorialProfile` | `GET /me/` | Trusted request identity plus saved or default application preferences |
 | `replaceMyTutorialProfile` | `PUT /me/profile` | Replace only the calling user's application preferences |
 
@@ -452,6 +455,37 @@ strips its reserved subprotocol, injects trusted identity, and then forwards the
 to the same FastAPI runtime that serves the HTTP routes. A ticket is single-use. A rollout or a
 bounded watch may disconnect an otherwise healthy client, so reconnecting always obtains a fresh
 ticket.
+
+### Interactive simulated-price contract
+
+The second WebSocket teaches bidirectional application messages. It is deliberately separate from
+the Yahoo and MetaTable pipeline: its values are simulated, have no market symbol or currency, are
+not persisted, and must never be described as real prices or financial evidence.
+
+```text
+/ws/random-walk
+```
+
+After the platform authenticates the connection, the API sends `random_walk.ready` with the
+authenticated public viewer, resolved repository branch, interval, safety limit, and an initial
+simulated price of `100.00`. The browser sends exactly one of these commands:
+
+```json
+{"action": "start"}
+{"action": "stop"}
+```
+
+`start` produces `random_walk.started` followed by `random_walk.point` events every 500
+milliseconds. Each point contains `sequence`, `simulated_price`, `change`, and `observed_at`, which
+lets the same event list drive both a line graph and a table whose newest row is the latest value.
+`stop` produces `random_walk.stopped` and a normal close. After 600 points—five minutes—the API
+sends `random_walk.completed` and closes normally. Invalid or extra command fields produce
+`random_walk.error` and close code `1003`.
+
+The route accepts no seed, symbol, user UID, branch UID, Environment UID, ticket, or credential in
+an application message. Stopping closes the connection; starting again requires a new one-time
+platform ticket because tickets cannot be replayed. This bounded demonstration is not a market
+feed, scheduling mechanism, storage layer, or general event bus.
 
 The coordinator serializes starts inside one API process and rechecks active remote runs before
 and after an ambiguous start response. Because the current public start operation exposes no
@@ -571,7 +605,7 @@ Both branch versions declare one FastAPI release with `automatic_deployment: tru
 the backend resolves or builds the image for the exact synchronized commit. These UIDs are not
 environment selectors.
 
-That one FastAPI resource contains the tutorial's HTTP and WebSocket routes. WebSocket support is a
+That one FastAPI resource contains the tutorial's HTTP and both WebSocket routes. WebSocket support is a
 standard runtime capability, not another release kind or workflow option. The workflow must not add
 a second release, `websocket_enabled`, Uvicorn settings, gateway settings, ticket configuration, or
 a WebSocket-specific deployment. One successful FastAPI DeploymentRun promotes both transports
@@ -658,9 +692,9 @@ portion required for the product and links advanced detail outside the required 
 | 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
 | 4 | Source and transformation TimeIndexTableUpdater dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
-| 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
+| 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented JobRun and simulated-price WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
-| 8 | Revision, image, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, successful API-triggered run, resources, and the single FastAPI release; authenticated ticket/upgrade/status/close cycle; automatic delivery enabled |
+| 8 | Revision, image, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, successful API-triggered run, resources, and the single FastAPI release; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; separate profile and market rows; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change; learner explanation |
 | 10 | CodeRepository-backed agent, source card, CodeRepository skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
 
@@ -695,6 +729,8 @@ without Gates B through F, all of which require the configured backend or deploy
   infrastructure identifiers;
 - the WebSocket route is deliberately absent from OpenAPI, accepts only a public JobRun UID owned by
   the runtime branch's tutorial Job, and emits the documented application events;
+- the simulated-price WebSocket is also absent from OpenAPI, accepts only strict start/stop commands,
+  emits chart-and-table points, and enforces its bounded close behavior;
 - route tests inject the same trusted WebSocket user state supplied by the platform and prove that
   CodeRepository code installs no identity middleware or credential parsing;
 - the personalization area resolves the platform request user, returns defaults without writing,
@@ -714,6 +750,8 @@ without Gates B through F, all of which require the configured backend or deploy
 - the stable FastAPI release completes one authenticated WebSocket ticket, upgrade, message, and
   close cycle for the API-triggered JobRun; local ASGI tests or a successful DeploymentRun alone do
   not satisfy this live proof;
+- the same release completes a separate authenticated `/ws/random-walk` ticket, ready/start/point/
+  stop/normal-close cycle, and the consumer renders both a graph and a recent-price table;
 - a replayed one-time ticket and an Origin outside the persisted policy are rejected;
 - main and development FastAPI releases each report `automatic_deployment=true`;
 - neither branch retains an undeclared application release;

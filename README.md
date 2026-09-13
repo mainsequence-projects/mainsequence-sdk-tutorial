@@ -12,6 +12,7 @@ DailyMarketMetric updater: returns and realized volatility
 FastAPI implementing pinned Command Center SDK contracts
         ↕ API-triggered refresh through the existing branch Job and JobRun
         ↕ authenticated WebSocket status for that exact JobRun
+        ↕ interactive simulated-price WebSocket for a live graph and table
         ↓
 Command Center and other authorized API clients
         ↓
@@ -34,10 +35,10 @@ the exact CodeRepositoryBranch that was pushed: FastAPI opts in to automatic red
 Tutorial Helper is declared as an automatically deployed CodeRepository Coding Agent. Both branches
 maintain their own Job, API, and Tutorial Helper.
 
-The one FastAPI release carries both the ordinary HTTP routes and the market-refresh WebSocket. A
-browser obtains a one-time platform ticket, then receives trusted user, branch, and JobRun status
-messages from the same deployed application. WebSocket support does not add another workflow
-resource or a second deployment.
+The one FastAPI release carries the ordinary HTTP routes and two WebSocket lessons. A browser
+obtains a one-time platform ticket for the exact path, then either observes trusted branch-owned
+JobRun status or starts and stops a bounded simulated-price stream for a live graph and recent-price
+table. WebSocket support does not add another workflow resource or a second deployment.
 
 The CodeRepository is also enriched with CodeRepository-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern MetaTables, TimeIndexTableUpdaters, FastAPI releases,

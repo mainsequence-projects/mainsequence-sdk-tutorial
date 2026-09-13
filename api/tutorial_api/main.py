@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import datetime
+import random
 from typing import Any
 from uuid import UUID
 
-from fastapi import FastAPI, Query, Request, WebSocket
+from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import ValidationError
 
 from mainsequence_sdk_tutorial.command_center_api import (
     discovery_document,
@@ -39,6 +42,15 @@ from mainsequence_sdk_tutorial.market_refresh import (
     RefreshStreamEventType,
     RefreshTrigger,
 )
+from mainsequence_sdk_tutorial.random_walk import (
+    RandomWalkAction,
+    RandomWalkCommand,
+    RandomWalkEvent,
+    RandomWalkEventType,
+    RandomWalkPoint,
+    RandomWalkViewer,
+    next_random_walk_point,
+)
 from mainsequence_sdk_tutorial.user_profiles import (
     StoredUserProfile,
     UserPreferences,
@@ -52,7 +64,7 @@ app = FastAPI(
     description=(
         "Contract-bearing consumer of the tutorial's published market bars and measurements."
     ),
-    version="1.2.0",
+    version="1.3.0",
 )
 
 # Debug Direct runs in the learner's browser, so the local Command Center origins
@@ -69,6 +81,9 @@ app.add_middleware(
 market_refresh_coordinator = MarketRefreshCoordinator()
 REFRESH_STREAM_POLL_SECONDS = 2.0
 REFRESH_STREAM_MAX_SECONDS = 240.0
+RANDOM_WALK_INTERVAL_SECONDS = 0.5
+RANDOM_WALK_MAX_POINTS = 600
+RANDOM_WALK_INITIAL_PRICE = 100.0
 
 
 def _symbols(symbol: str | None) -> list[str] | None:
@@ -374,6 +389,154 @@ async def watch_market_refresh(websocket: WebSocket, job_run_uid: UUID) -> None:
         if terminal:
             await websocket.close(code=1000)
             return
+
+
+def _random_walk_event(
+    *,
+    event: RandomWalkEventType,
+    viewer: RandomWalkViewer,
+    repository_branch: str,
+    status: str,
+    message: str,
+    point: RandomWalkPoint | None = None,
+) -> dict[str, Any]:
+    return RandomWalkEvent(
+        event=event,
+        viewer=viewer,
+        repository_branch=repository_branch,
+        status=status,
+        message=message,
+        interval_ms=round(RANDOM_WALK_INTERVAL_SECONDS * 1000),
+        max_points=RANDOM_WALK_MAX_POINTS,
+        point=point,
+    ).model_dump(mode="json")
+
+
+@app.websocket("/ws/random-walk")
+async def random_walk_stream(websocket: WebSocket) -> None:
+    """Stream a bounded simulated price after explicit start and until explicit stop."""
+
+    viewer = RandomWalkViewer(
+        uid=websocket.state.user_uid,
+        username=websocket.state.user.username,
+    )
+    repository_branch = _repository_branch()
+    current_price = RANDOM_WALK_INITIAL_PRICE
+    sequence = 0
+    random_source = random.Random()
+    command_task: asyncio.Task[dict[str, Any]] | None = None
+
+    await websocket.accept()
+    await websocket.send_json(
+        _random_walk_event(
+            event=RandomWalkEventType.READY,
+            viewer=viewer,
+            repository_branch=repository_branch,
+            status="ready",
+            message="The simulated-price stream is ready. Send {\"action\": \"start\"}.",
+            point=RandomWalkPoint(
+                sequence=0,
+                simulated_price=current_price,
+                change=0.0,
+                observed_at=datetime.datetime.now(datetime.UTC),
+            ),
+        )
+    )
+
+    try:
+        raw_command = await websocket.receive_json()
+        command = RandomWalkCommand.model_validate(raw_command)
+        if command.action is RandomWalkAction.STOP:
+            await websocket.send_json(
+                _random_walk_event(
+                    event=RandomWalkEventType.STOPPED,
+                    viewer=viewer,
+                    repository_branch=repository_branch,
+                    status="stopped",
+                    message="The simulated-price stream stopped before it started.",
+                )
+            )
+            await websocket.close(code=1000)
+            return
+
+        await websocket.send_json(
+            _random_walk_event(
+                event=RandomWalkEventType.STARTED,
+                viewer=viewer,
+                repository_branch=repository_branch,
+                status="running",
+                message="The simulated random walk is running.",
+            )
+        )
+        command_task = asyncio.create_task(websocket.receive_json())
+
+        while sequence < RANDOM_WALK_MAX_POINTS:
+            done, _ = await asyncio.wait(
+                {command_task},
+                timeout=RANDOM_WALK_INTERVAL_SECONDS,
+            )
+            if command_task in done:
+                command = RandomWalkCommand.model_validate(command_task.result())
+                if command.action is RandomWalkAction.STOP:
+                    await websocket.send_json(
+                        _random_walk_event(
+                            event=RandomWalkEventType.STOPPED,
+                            viewer=viewer,
+                            repository_branch=repository_branch,
+                            status="stopped",
+                            message="The browser stopped the simulated-price stream.",
+                        )
+                    )
+                    await websocket.close(code=1000)
+                    return
+                command_task = asyncio.create_task(websocket.receive_json())
+                continue
+
+            sequence += 1
+            point = next_random_walk_point(
+                current_price=current_price,
+                sequence=sequence,
+                random_source=random_source,
+            )
+            current_price = point.simulated_price
+            await websocket.send_json(
+                _random_walk_event(
+                    event=RandomWalkEventType.POINT,
+                    viewer=viewer,
+                    repository_branch=repository_branch,
+                    status="running",
+                    message="A new simulated price is available.",
+                    point=point,
+                )
+            )
+
+        await websocket.send_json(
+            _random_walk_event(
+                event=RandomWalkEventType.COMPLETED,
+                viewer=viewer,
+                repository_branch=repository_branch,
+                status="completed",
+                message="The five-minute safety limit was reached. Start a new connection to continue.",
+            )
+        )
+        await websocket.close(code=1000)
+    except WebSocketDisconnect:
+        return
+    except (ValidationError, ValueError, TypeError):
+        await websocket.send_json(
+            _random_walk_event(
+                event=RandomWalkEventType.ERROR,
+                viewer=viewer,
+                repository_branch=repository_branch,
+                status="error",
+                message='Send exactly {"action": "start"} or {"action": "stop"}.',
+            )
+        )
+        await websocket.close(code=1003)
+    finally:
+        if command_task is not None and not command_task.done():
+            command_task.cancel()
+            await asyncio.gather(command_task, return_exceptions=True)
 
 
 @app.get("/market/bars", operation_id="listMarketBars")

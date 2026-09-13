@@ -291,6 +291,7 @@ def test_openapi_exposes_refresh_action_and_status() -> None:
         == "getMarketRefreshStatus"
     )
     assert "/ws/market-refresh/{job_run_uid}" not in paths
+    assert "/ws/random-walk" not in paths
 
 
 def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(

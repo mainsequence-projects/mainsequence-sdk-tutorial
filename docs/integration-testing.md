@@ -205,8 +205,8 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 
 This is only the durable-inventory portion of acceptance. The complete maintenance run must still
 verify API behavior, real data and transformation values, identity/preferences, CORS, one
-API-triggered JobRun, an authenticated WebSocket cycle, CLI/MCP semantic parity, and the four direct
-A2A questions on both branches.
+API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, and the four
+direct A2A questions on both branches.
 
 ## Verify the deployed market-refresh WebSocket
 
@@ -235,6 +235,23 @@ platform: a replay of the consumed ticket fails, a non-admitted Origin fails, an
 the other tutorial branch is rejected. The command deliberately does not accept a release UID,
 branch UID, Environment UID, user UID, or credential argument; those identities resolve through
 the authenticated current branch and platform session.
+
+## Verify the deployed interactive WebSocket
+
+For each branch, request a second fresh ticket for the same FastAPI release and the exact
+`/ws/random-walk` path. Passing live evidence is:
+
+1. the upgrade succeeds from an admitted static-site Origin;
+2. `random_walk.ready` names the authenticated viewer and expected repository branch;
+3. the client sends `{"action": "start"}`;
+4. the API sends `random_walk.started` and at least one `random_walk.point` whose sequence,
+   simulated price, change, and timestamp can populate both a graph and a recent-values table;
+5. the client sends `{"action": "stop"}`;
+6. the API sends `random_walk.stopped` and closes normally.
+
+Also prove that a replayed ticket fails and an invalid command closes with the documented error.
+Do not treat local route tests as this live proof, and do not compare these simulated values with
+the real Yahoo-backed MetaTables.
 
 ## Two-branch completion sequence
 

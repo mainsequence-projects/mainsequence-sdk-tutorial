@@ -474,6 +474,71 @@ This WebSocket is an application-owned operational contract, not a Command Cente
 contract and not a general platform event bus. It sends small status messages, while the market
 rows still come from the ordinary `/market/...` HTTP queries.
 
+### Start and stop a live simulated-price view
+
+The JobRun example is server-to-browser observation: the browser watches real platform work that
+already exists. The API also exposes `/ws/random-walk` to teach the other half of WebSockets: the
+browser can send a small command while the connection is open, and the API can answer continuously.
+
+This second example is a **simulation**, not market data. It starts at `100.00`, adds a small random
+change every half-second, is not associated with SPY, QQQ, or IWM, and is never saved to a
+MetaTable. Its purpose is to make the message flow visible without pretending that an external
+market feed is producing real-time prices.
+
+The signed-in browser asks the platform for a fresh ticket bound to the same FastAPI release, its
+own exact Origin, and this path:
+
+```text
+/ws/random-walk
+```
+
+After the connection opens, `random_walk.ready` includes the trusted viewer, current repository
+branch, interval, safety limit, and initial simulated price. To begin, the browser sends:
+
+```json
+{"action": "start"}
+```
+
+The API acknowledges with `random_walk.started` and then sends `random_walk.point` events like:
+
+```json
+{
+  "event": "random_walk.point",
+  "viewer": {"uid": "<PUBLIC_USER_UID>", "username": "<OPTIONAL_USERNAME>"},
+  "repository_branch": "development",
+  "status": "running",
+  "message": "A new simulated price is available.",
+  "interval_ms": 500,
+  "max_points": 600,
+  "point": {
+    "sequence": 1,
+    "simulated_price": 100.35,
+    "change": 0.35,
+    "observed_at": "2026-09-13T12:00:00Z"
+  }
+}
+```
+
+Keep the received points in sequence order. Draw `simulated_price` against `sequence` in a line
+graph, and show the same observations in a table with the newest row first. The first table row and
+the graph's last point therefore show the same latest simulated price; they are two views of one
+event list, not two data sources.
+
+The Stop button sends:
+
+```json
+{"action": "stop"}
+```
+
+The API replies with `random_walk.stopped` and closes normally. A new Start action needs a new
+connection and a new one-time ticket. If the learner leaves it running, the server stops after 600
+points—five minutes—so one forgotten tutorial tab cannot stream forever. Only `start` and `stop` are
+valid; extra fields are rejected instead of being silently ignored.
+
+This route uses the same platform-installed `websocket.state.user` identity and the same branch
+resolution as the JobRun route. The browser never sends a user, branch, Environment, credential,
+ticket, random seed, symbol, or price in its application messages.
+
 The API never accepts a CodeRepositoryBranch or Environment selector. When Uvicorn runs inside a
 registered CodeRepository worktree, the SDK reads the Git remote, attached branch, and exact commit,
 resolves that source to its registered CodeRepositoryBranch, and derives the Environment from the branch.
@@ -593,13 +658,14 @@ request JSON, or installs its own authentication middleware.
 
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
 `latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1` with refresh metadata,
-the generated OpenAPI exposes explicit refresh and status operations while the documented
-WebSocket is deliberately absent from OpenAPI, the local deployment
+the generated OpenAPI exposes explicit refresh and status operations while both documented
+WebSockets are deliberately absent from OpenAPI, the local deployment
 diagnostic makes no false claim about a deployed Environment, the released diagnostic resolves and
 cross-checks the exact CodeRepositoryBranch and Organization Environment, and the personalized area
 derives the UID from request context, saves valid preferences, and rejects caller-supplied identity
-or Environment selection. After release, one authenticated ticket, connection, status message, and
-normal close prove the real WebSocket path; local route tests do not satisfy that live proof.
+or Environment selection. After release, separate authenticated ticket cycles prove the JobRun
+status stream and the simulated ready/start/point/stop flow; local route tests do not satisfy that
+live proof.
 
 ## Checkpoint 7 — use the API in Command Center
 
@@ -744,6 +810,10 @@ repository branch, and the same JobRun UID returned by the POST. Observe the ter
 normal close. The HTTP status route and the WebSocket describe the same platform record: polling is
 a sequence of client questions, while the WebSocket lets the API send a message when status changes.
 
+Use another fresh ticket for `/ws/random-walk`. Confirm `random_walk.ready`, send `start`, display at
+least one point in both the live line graph and recent-price table, then send `stop` and observe a
+normal close. This proves bidirectional application messages independently of the real JobRun.
+
 The daily schedule and the API action complement each other. The schedule keeps data current even
 when nobody is reading it. Query-driven refresh repairs an empty or stale experience, and the POST
 operation lets another authorized API client request the same update immediately.
@@ -787,8 +857,8 @@ In plain language:
   Main Sequence static-site UID hostname call the FastAPI release or open one of its WebSockets. It
   does not replace the release Bearer token or the one-time WebSocket ticket.
 
-There is no second WebSocket release and no `websocket_enabled` workflow field. The standard
-FastAPI runtime serves HTTP and WebSocket routes from this one resource, stable URL, image, and
+There is no separate WebSocket release and no `websocket_enabled` workflow field. The standard
+FastAPI runtime serves HTTP and both WebSocket routes from this one resource, stable URL, image, and
 Uvicorn process. One automatic DeploymentRun moves both route types to the same tested commit.
 
 The full file records the stable API resource UID. Because deployment is automatic,
@@ -846,7 +916,9 @@ would leave preference reads and writes without their governed storage.
 Checkpoint proof: one API-triggered JobRun succeeds and a following query starts no new run. It
 reports either `fresh/not_needed` or, across a closed-market gap, `stale/recently_succeeded` with
 the explanation above. A fresh ticket opens the WebSocket for that JobRun, receives the authenticated
-viewer and terminal status, and closes normally. The image, Job, and single HTTP/WebSocket FastAPI
+viewer and terminal status, and closes normally. A separate fresh ticket completes the simulated
+ready/start/point/stop cycle and shows the same last point in a graph and table. The image, Job, and
+single HTTP/WebSocket FastAPI
 release point to the intended saved commit. The workflow passes backend validation and its
 repository-event action succeeds. The API says `automatic_deployment=true`, and its successful
 DeploymentRun points to the expected commit.
@@ -1098,8 +1170,9 @@ You should now be able to explain the whole product without code:
    resources resolve only inside that exact partition while Jobs and releases remain branch-owned.
 8. Repository events rotate every release declared automatic on that exact branch and record
    exact-commit DeploymentRuns.
-9. The same FastAPI release can keep a short authenticated WebSocket open and report changes for an
-   exact branch-owned JobRun without exposing credentials or creating another deployment.
+9. The same FastAPI release can keep authenticated WebSockets open to report changes for an exact
+   branch-owned JobRun and to exchange start/stop commands for a bounded simulated-price graph and
+   table, without exposing credentials or creating another deployment.
 
 Safe repetition means rerunning migration, seed, and updaters without inventing duplicate
 identities or rows. Safe cleanup means removing only temporary permission grants and disposable

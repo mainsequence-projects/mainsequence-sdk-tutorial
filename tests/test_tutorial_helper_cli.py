@@ -3,11 +3,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from mainsequence_sdk_tutorial.tutorial_helper_cli import (
+from mainsequence_sdk_tutorial.tutorial_helper_cli import main
+from mainsequence_sdk_tutorial.tutorial_lookup import (
     checkpoint_section,
     list_checkpoints,
     load_sections,
-    main,
     parse_sections,
     search_sections,
 )

@@ -1201,22 +1201,27 @@ current.
 
 The final goal is to make this CodeRepository useful as a beginner's tutorial helper. The helper does not
 replace the tutorial and it does not receive a magical private view of the platform. It reads the
-same version-controlled explanation that you do, retrieves the relevant checkpoint through a
-small tool, and then explains that evidence in simpler language.
+same version-controlled explanation that you do, retrieves the relevant checkpoint through small,
+read-only tools, and then explains that evidence in simpler language.
 
-Meet the three new pieces:
+Meet the five pieces:
 
 | Piece | Plain-language meaning |
 |---|---|
-| Tool | A predictable command that retrieves facts without deciding what they mean |
-| Skill | Instructions that tell the agent when and how to use that tool |
+| Shared lookup service | The one Python implementation that reads and searches this tutorial |
+| CLI | A command a person or terminal automation can run directly |
+| Tau tool | A typed operation the deployed agent can call in a durable chat or A2A session |
+| Skill | Instructions that tell the agent when and how to use those operations |
 | Source card | The repository's honest label describing the agent and its CodeRepository-owned skills |
 
-This distinction is important. A tool should do one observable job. Our tool does not pretend to
-be intelligent: it lists, retrieves, and searches this tutorial. The agent supplies the teaching
-judgment after reading the result.
+The CLI and Tau tools are two doors into the same lookup service. The CLI is useful when you want
+to run a command and inspect its JSON yourself. A Tau tool is better inside the deployed agent:
+its argument schema is explicit, its result contains structured fields, the runtime can cancel the
+call, and the session records a meaningful tool name instead of hiding the action inside a generic
+shell command. Neither door is more powerful. Both only read this repository, and the agent still
+supplies the teaching judgment after reading the result.
 
-### Try the documentation tool
+### Try the documentation CLI yourself
 
 List the complete learning path:
 
@@ -1247,6 +1252,28 @@ can use the best match and then call `show` to retrieve the complete lesson befo
 Checkpoint proof: all three commands return `schema_version: "1"`, name `docs/index.md` as their
 source, and make no platform changes.
 
+### Give the deployed agent structured Tau tools
+
+The Code Repository Executor runs Tau, the agent runtime. Tau discovers repository-owned
+extensions under `.tau/extensions/`. This tutorial registers three narrow operations:
+
+| Tool name | Input | What comes back |
+|---|---|---|
+| `tutorial_list_checkpoints` | No arguments | The ordered checkpoint map |
+| `tutorial_get_checkpoint` | An integer `checkpoint` | The complete Markdown for that checkpoint |
+| `tutorial_search` | A non-empty `query` and optional `limit` | Ranked headings and short excerpts |
+
+Each tool accepts only the fields shown in the table. The agent cannot supply a different file,
+User, CodeRepositoryBranch, or Organization Environment. The tool returns readable text for the
+conversation and structured details for reliable inspection. It uses the same code as the CLI, so
+a documentation correction changes both surfaces together.
+
+These are **repository Tau extensions**, not a new MCP server. Main Sequence MCP remains the
+platform interface for authorized live resources and deployment state. The tutorial tools only
+retrieve repository documentation, run with the agent's existing identity and permissions, and
+grant no additional platform access. The source card also does not list their schemas: Tau loads
+those schemas from `.tau/extensions/tutorial_tools/extension.py` when it starts a durable session.
+
 ### Inspect the CodeRepository coding-agent definition
 
 The CodeRepository owns these source files:
@@ -1255,12 +1282,18 @@ The CodeRepository owns these source files:
 AGENTS.md
 .agents/agent_card.json
 .agents/skills/tutorial-guidance/SKILL.md
+.tau/extensions/tutorial_tools/extension.py
+src/mainsequence_sdk_tutorial/tutorial_lookup.py
+src/mainsequence_sdk_tutorial/tutorial_helper_cli.py
 ```
 
 `AGENTS.md` establishes the repository rules. The CodeRepository-owned skill tells the helper to retrieve
 the relevant checkpoint, introduce the concept before the command, explain the expected result,
-and admit when documentation is not live evidence. The source card advertises only that verified
-tutorial-guidance capability.
+and admit when documentation is not live evidence. In a durable Tau/A2A session the skill selects
+the structured tools; in a shell it selects the installed CLI. It does not call both just to read
+the same text. The source card advertises only the verified tutorial-guidance skill. Tau tool
+schemas, loaded-tool counts, diagnostics, and catalog digests belong to the runtime rather than
+the source card.
 
 The managed skills under `.agents/skills/mainsequence/` are different. They teach coding agents
 how to work with the platform, but they are not capabilities advertised by this CodeRepository's source
@@ -1294,8 +1327,10 @@ this CodeRepositoryBranch. Both `main` and `development` declare this resource i
 of the workflow. The backend therefore creates and maintains two independent branch-owned helpers,
 even though they share the same source card and display name. `automatic_deployment: true` keeps
 each durable agent eligible to follow later repository versions. Here `tag_regex: null`
-intentionally accepts every synchronized commit, so a change to the tutorial, its tool, or its
-agent instructions can update the helper without a separate deploy action.
+intentionally accepts every synchronized commit, so a change to the tutorial, its shared lookup
+service, Tau extension, or agent instructions can update the helper without a separate deploy
+action. The extension needs no extra field in this workflow: the backend and Code Repository
+Executor own Tau-tool enablement and discovery.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
 example or invent its fields. Retrieve the current template for the exact CodeRepositoryBranch and use
@@ -1334,6 +1369,9 @@ Try these questions with the deployed helper:
 5. “The tutorial says my deployment succeeded. Is it currently running?”
 
 A correct helper retrieves and cites the relevant checkpoint, then explains it for a beginner.
+In the durable session, the retrieval should appear as a semantic
+`tutorial_list_checkpoints`, `tutorial_get_checkpoint`, or `tutorial_search` call—not as a generic
+shell command. That evidence shows which repository capability the agent used.
 For question 4, it explains that the learner never supplies an Environment UID. For question 5,
 it explains that documentation alone cannot prove current state, resolves the current
 CodeRepositoryBranch without asking you for UIDs, and performs a read-only branch-scoped release and
@@ -1352,12 +1390,14 @@ You can now describe the whole product, including its agent surface:
 4. Command Center and other authorized clients consume the same API.
 5. CodeRepositoryBranches keep production and development execution separate.
 6. Versioned workflows make every declared application surface update automatically.
-7. The Tutorial Helper retrieves this canonical learning path through a small read-only tool and
-   explains it without confusing documentation with live evidence.
+7. The Tutorial Helper retrieves this canonical learning path through structured read-only Tau
+   tools, while the CLI gives people direct access to the same lookup service.
 
-Checkpoint proof: the CLI retrieves canonical checkpoint text, the repository source card and
-CodeRepository-owned skill agree with that behavior, and the deployed helper answers the boundary
-questions truthfully through its runtime Agent surface.
+Checkpoint proof: the CLI and all three Tau tools retrieve equivalent canonical evidence; runtime
+diagnostics report one loaded tutorial extension, three project tools, and no loading errors; the
+repository source card and CodeRepository-owned skill agree with that behavior; and the deployed
+helper uses the semantic tools while answering the boundary questions truthfully through its
+runtime Agent surface.
 
 Maintainers who need to reset and re-verify the deployed product use the separate
 [integration-testing and clean-rebuild procedure](integration-testing.md). It is intentionally

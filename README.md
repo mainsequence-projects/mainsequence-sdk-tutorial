@@ -18,7 +18,7 @@ Command Center and other authorized API clients
         ↓
 main and development CodeRepositoryBranches with automatic application delivery
         ↓
-MainSequence Tutorial Helper backed by the same canonical documentation
+MainSequence Tutorial Helper with CLI and Tau tools backed by one documentation service
 ```
 
 Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.
@@ -45,11 +45,15 @@ agent which current platform and SDK contracts govern MetaTables, TimeIndexTable
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters
 before asking an agent to change the product.
 
-The final CodeRepository surface is the MainSequence Tutorial Helper. Its CodeRepository-owned skill uses the
-read-only `mainsequence-tutorial-helper` CLI to list, retrieve, and search sections of the single
-tutorial. The command returns documentation evidence; the agent turns that evidence into a clear
-beginner explanation. Its release is maintained in the same branch-owned workflow file rather
-than through a separate manual build-and-deploy recipe.
+The final CodeRepository surface is the MainSequence Tutorial Helper. Its
+CodeRepository-owned skill uses structured, read-only Tau tools in a durable
+agent session and the `mainsequence-tutorial-helper` CLI in a shell. Both
+interfaces call one shared service that lists, retrieves, and searches sections
+of the single tutorial. The CLI gives people a directly runnable command; Tau
+gives the deployed agent typed inputs, structured results, and observable tool
+calls. Neither interface proves live platform state or grants additional
+permissions. The helper's release is maintained in the same branch-owned
+workflow file rather than through a separate manual build-and-deploy recipe.
 
 Start with the [single tutorial](docs/index.md). The
 [maintainer design contract](docs/design-contract.md) defines what the same tutorial must continue

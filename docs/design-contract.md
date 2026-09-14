@@ -199,27 +199,59 @@ The repository-owned source artifacts are:
 - `.agents/agent_card.json`, containing the stable human-facing definition;
 - `.agents/skills/tutorial-guidance/SKILL.md`, containing the teaching and retrieval workflow;
 - the exact `## CodeRepository-Specific Instructions` section in `AGENTS.md`; and
+- `.tau/extensions/tutorial_tools/extension.py`, registering the deployed
+  agent's structured repository tools;
+- `src/mainsequence_sdk_tutorial/tutorial_lookup.py`, containing the shared
+  deterministic lookup behavior; and
 - the `mainsequence-tutorial-helper` executable interface.
 
-The executable interface is a deterministic documentation tool:
+The lookup service has two adapters. They expose the same read-only behavior to
+different callers rather than maintaining two implementations:
 
-| Command | Reads | Machine-readable result | Side effect |
+| Surface | Intended caller | Interface | Result | Side effect |
 |---|---|---|---|
-| `mainsequence-tutorial-helper checkpoints --json` | Tutorial headings | Ordered checkpoint identities, titles, and anchors | None |
-| `mainsequence-tutorial-helper show <NUMBER> --json` | One checkpoint | Complete checkpoint Markdown plus its identity and anchor | None |
-| `mainsequence-tutorial-helper search "<TERMS>" --json` | Tutorial sections | Ranked headings and bounded excerpts | None |
+| CLI | Learner, maintainer, shell automation | `mainsequence-tutorial-helper checkpoints/show/search --json` | JSON written to the terminal | None |
+| Tau project tools | Deployed agent in a durable Tau/A2A session | `tutorial_list_checkpoints`, `tutorial_get_checkpoint`, `tutorial_search` | Human-readable content plus structured tool details | None |
+
+The CLI exists because a person can run and inspect a command directly. The
+Tau adapter exists because an agent should receive typed arguments, strict JSON
+schemas, structured results, cancellation, an explicit execution mode, and a
+semantically visible tool call. Making the agent run a generic shell command
+would hide that contract inside command text. The Tau tools are not more
+privileged than the CLI; both call the same repository-owned lookup service and
+neither may access live platform state.
+
+The extension exposes three narrow operations instead of one action selector:
+
+| Tau tool | Input | Structured result |
+|---|---|---|
+| `tutorial_list_checkpoints` | No arguments | Ordered checkpoint identities, titles, and anchors |
+| `tutorial_get_checkpoint` | Non-negative integer `checkpoint` | Complete checkpoint Markdown plus its identity and anchor |
+| `tutorial_search` | Non-empty `query`; optional `limit` from 1 through 10 | Ranked headings and bounded excerpts |
+
+Every input object rejects additional properties. The tools accept no tutorial
+path, credential, User, branch, or Organization Environment selector. The
+adapter imports the shared service by package name and must not mutate
+`sys.path` or encode a workstation path. The runtime owns
+`PYTHONPATH=/workspace/src:/workspace` and discovers the extension from
+`.tau/extensions`.
 
 `docs/index.md` remains the learner source of truth. The tool retrieves text from it without
 inventing answers, executing tutorial commands, reading credentials, or calling the platform. The
-agent interprets that retrieved evidence in beginner language. When a learner asks whether data,
+agent interprets that retrieved evidence in beginner language. In a durable
+agent session, the repository skill prefers the Tau tools; in a shell or manual
+workflow it uses the installed CLI. One answer does not invoke both unless the
+requested work genuinely needs cross-verification. When a learner asks whether data,
 authentication, a Job, release, or deployment is working now, the helper must say that lookup is
 not live proof. Any separately authorized live inspection is routed through the applicable
 managed Main Sequence skill.
 
 The source card contains only stable repository-authored name, description, version, and
 CodeRepository-owned skill metadata. The deployed runtime owns A2A interfaces, protocol and security
-declarations, and concrete runtime capabilities. Neither the source card nor the CLI selects a
-CodeRepositoryBranch or Organization Environment. The deployed Code Repository Executor derives that context
+declarations, concrete runtime capabilities, Tau tool schemas, extension diagnostics, loaded-tool
+counts, and the tool-catalog digest. Tau tools are discovered from repository
+source; they are not listed as source-card skills and are not a second MCP
+server. Neither the source card, CLI, nor Tau tools select a CodeRepositoryBranch or Organization Environment. The deployed Code Repository Executor derives that context
 from its persisted CodeRepositoryBranch.
 
 The CodeRepository Coding Agent release is repository-managed. Each CodeRepositoryBranch's direct workflow file,
@@ -696,7 +728,7 @@ portion required for the product and links advanced detail outside the required 
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
 | 8 | Revision, image, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, successful API-triggered run, resources, and the single FastAPI release; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; separate profile and market rows; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change; learner explanation |
-| 10 | CodeRepository-backed agent, source card, CodeRepository skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
+| 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and Tau tool use | CLI and three strict Tau tools return equivalent canonical evidence; runtime loads the extension without diagnostics; deployed helper answers through semantic tool calls without claiming documentation is live state |
 
 ## Verification gates
 
@@ -779,22 +811,34 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate F — CodeRepository coding-agent surface
 
 - the source card parses and references only existing CodeRepository-owned skills;
-- every advertised capability is supported by the tutorial-guidance skill and lookup CLI;
+- every advertised capability is supported by the tutorial-guidance skill, shared lookup service,
+  lookup CLI, and Tau extension;
 - checkpoint listing is contiguous from 0 through 10;
-- `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
+- CLI `show` and Tau `tutorial_get_checkpoint` return the complete requested checkpoint, while CLI
+  `search` and Tau `tutorial_search` return bounded source excerpts with equivalent structured
+  fields;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
+- `.tau/extensions/tutorial_tools/extension.py` imports shared application logic by package name,
+  never mutates `sys.path`, and registers exactly `tutorial_list_checkpoints`,
+  `tutorial_get_checkpoint`, and `tutorial_search` with strict schemas and parallel execution;
 - the branch workflow passes live validation at API `2.2.0`, declares exactly one
   `code_repository_coding_agent`, and enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
+- runtime diagnostics report extensions enabled, exactly one loaded repository extension, exactly
+  three project tools, zero extension diagnostics and errors, and a recorded deterministic
+  tool-catalog digest;
 - one fresh branch-owned AgentSession is the shared conversation context for the branch's
   representative learner questions;
 - each question uses direct A2A session communication and returns a direct, non-empty answer from
-  the relevant retrieved checkpoint; caller-managed asynchronous task handles, task polling, and
-  task completion alone are not accepted as answer evidence, even if the runtime keeps internal
-  durable execution records;
+  the relevant retrieved checkpoint, with semantic `tutorial_*` tool-call evidence rather than a
+  generic shell command; caller-managed asynchronous task handles, task polling, and task
+  completion alone are not accepted as answer evidence, even if the runtime keeps internal durable
+  execution records;
+- invalid negative checkpoint numbers, empty search queries, out-of-range limits, and additional
+  input fields are rejected;
 - the helper clearly distinguishes documented behavior, a completed DeploymentRun, and separately
   verified current service availability;
 - every branch-owned live lookup first resolves the current CodeRepositoryBranch and uses its exact UID

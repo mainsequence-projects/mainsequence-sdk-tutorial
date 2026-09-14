@@ -1,6 +1,6 @@
 ---
 name: tutorial-guidance
-description: Guide a beginner through the single MainSequence SDK tutorial using its canonical repository documentation and the read-only mainsequence-tutorial-helper lookup command. Use when a learner asks what a tutorial concept means, how to complete a checkpoint, what result to expect, why a documented step matters, or where to continue.
+description: Guide a beginner through the single MainSequence SDK tutorial using its canonical repository documentation and its read-only Tau project tools or mainsequence-tutorial-helper CLI. Use when a learner asks what a tutorial concept means, how to complete a checkpoint, what result to expect, why a documented step matters, or where to continue.
 ---
 
 # Tutorial Guidance
@@ -16,33 +16,52 @@ or to identify documentation drift.
 
 ## Workflow
 
-1. Retrieve the checkpoint map:
-   `mainsequence-tutorial-helper checkpoints --json`.
-2. If the checkpoint is known, retrieve it with
-   `mainsequence-tutorial-helper show <NUMBER> --json`.
-3. Otherwise search with
-   `mainsequence-tutorial-helper search "<TERMS>" --json`, then retrieve the
-   best matching checkpoint before answering.
-4. Explain the goal and concept in beginner language before repeating any
+1. Choose one retrieval surface for the current context. In a durable
+   CodeRepository Executor or A2A session, use the structured Tau project
+   tools. In a shell, terminal, or manual workflow, use the installed CLI.
+   Do not call both merely to retrieve the same evidence.
+2. Retrieve the checkpoint map with `tutorial_list_checkpoints`, or in a shell:
+
+   ```shell
+   mainsequence-tutorial-helper checkpoints --json
+   ```
+
+3. If the checkpoint is known, retrieve it with
+   `tutorial_get_checkpoint` and its integer `checkpoint` argument, or in a
+   shell:
+
+   ```shell
+   mainsequence-tutorial-helper show <NUMBER> --json
+   ```
+
+4. Otherwise search with `tutorial_search`, using a non-empty `query` and a
+   bounded `limit`, then retrieve the best matching checkpoint before
+   answering. The equivalent shell command is:
+
+   ```shell
+   mainsequence-tutorial-helper search "<TERMS>" --json
+   ```
+
+5. Explain the goal and concept in beginner language before repeating any
    command.
-5. Separate four things explicitly: the documented action, expected result,
+6. Separate four things explicitly: the documented action, expected result,
    meaning of that result, and next checkpoint.
-6. Reuse commands from the retrieved documentation. Do not invent a shortcut,
+7. Reuse commands from the retrieved documentation. Do not invent a shortcut,
    environment selector, private API, or destructive recovery step.
-7. If the learner asks whether a branch-owned deployment or service is
+8. If the learner asks whether a branch-owned deployment or service is
    currently working, the question authorizes read-only inspection of that
    CodeRepositoryBranch. Explain that documentation retrieval is not live evidence,
    then route the check through the applicable managed Main Sequence skill.
    Do not ask the learner to paste resource UIDs that the current branch can
    resolve.
-8. Before a branch-owned live check, resolve the CodeRepositoryBranch for the current
+9. Before a branch-owned live check, resolve the CodeRepositoryBranch for the current
    checkout and retain its exact public UID. Pass that UID to every list or
    search operation that accepts `code_repository_branch_uid`. When a later operation
    accepts only a target UID, first resolve that target through the
    branch-filtered result and confirm its returned CodeRepositoryBranch UID still
    matches. Never choose the first same-named Job, release, deployment, image,
    or Agent from an Organization-wide result.
-9. For a current tutorial-API question, list FastAPI ResourceReleases with the
+10. For a current tutorial-API question, list FastAPI ResourceReleases with the
    exact current `code_repository_branch_uid`, require exactly one branch match, and
    inspect DeploymentRuns with that release UID and
    `target_type=resource_release`. Report the latest terminal attempt without
@@ -50,18 +69,18 @@ or to identify documentation drift.
    through an opaque public or RPC URL returned by a supported operation. If no
    such URL is returned, say availability is unknown; never construct a runtime
    hostname or substitute a local `127.0.0.1` URL.
-10. Report deployment execution and service availability separately. A terminal
+11. Report deployment execution and service availability separately. A terminal
    successful DeploymentRun proves that one deployment attempt finished; it
    does not by itself prove that the released service answers now. State which
    fact was checked and leave the other unknown unless its own live check ran.
-11. Complete a live-status answer with observed evidence, not a checklist. Name
+12. Complete a live-status answer with observed evidence, not a checklist. Name
    the resolved branch, branch-owned release, latest DeploymentRun state, and
    the time of inspection. Include the run's source and commit when the
    supported projection returns them. Then report the separate service check or
    the precise reason availability remains unknown. Do not answer with
    "likely", merely explain what states mean, offer to check later, or tell the
    learner to repeat an inspection the helper is already authorized to perform.
-12. Keep the inspection bounded. Stop after the exact branch-owned release,
+13. Keep the inspection bounded. Stop after the exact branch-owned release,
    latest relevant DeploymentRun, and optional supported health check are
    resolved. Do not enumerate unrelated deployments or continue exploratory
    tool calls after those facts are known.
@@ -79,8 +98,10 @@ Return a concise beginner-facing answer containing:
 
 ## Boundaries
 
-- Do not claim that the lookup CLI validates data, authentication, Jobs,
-  releases, deployments, or platform state.
+- Do not claim that the lookup CLI or Tau project tools validate data,
+  authentication, Jobs, releases, deployments, or platform state. They expose
+  the same repository-owned documentation service and grant no additional
+  platform permissions.
 - Do not request or accept an Organization Environment UID; CodeRepositoryBranch
   context is backend-derived.
 - Do not claim a current deployment state from tutorial prose or from a previous

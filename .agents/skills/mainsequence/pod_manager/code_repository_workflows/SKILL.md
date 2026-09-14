@@ -1,6 +1,6 @@
 ---
 name: code-repository-workflows
-description: Create and validate backend-managed API 2.2.0 deployment declarations under .mainsequence/workflows, including combined REST/WebSocket FastAPI releases, explicit IANA-timezone Job crontabs, target-owned environment variables, FastAPI browser origins, and authenticated-repository-action-authorized Static Site navigation placement with repository-backed icons.
+description: Create and validate backend-managed API 2.2.0 deployment declarations under .mainsequence/workflows, including scheduled Job argument vectors and IANA-timezone crontabs, combined REST/WebSocket FastAPI releases, target-owned environment variables, FastAPI browser origins, and authenticated-repository-action-authorized Static Site navigation placement with repository-backed icons.
 ---
 
 # Main Sequence CodeRepository Workflows
@@ -254,6 +254,9 @@ Every workflow Job declaration must include explicit future-promotion intent:
     cpu_request: "1"
     memory_request: "2"
     max_runtime_seconds: 3600
+    scheduled_command_args:
+      - sync
+      - --scheduled
     automatic_redeployment:
       enabled: true
       tag_regex: null
@@ -266,6 +269,18 @@ launch format and workflow validation rejects it without conversion.
 `description` is optional human-readable metadata. Omission preserves an
 existing Job description during reconciliation, and an explicit empty string
 clears it. It never affects runtime or deployment identity.
+
+`scheduled_command_args` is optional persisted Job configuration. Omission
+preserves the existing list, an explicit empty list clears it, and a non-empty
+list replaces it. Every item is one exact string argument. Do not trim,
+deduplicate, split, merge, or parse the values; empty and whitespace-only
+strings, repeated flags, leading hyphens, and embedded spaces are preserved.
+Raw strings, null, and non-string items are invalid.
+
+Each scheduler-created JobRun snapshots the current list into its own
+`command_args`; later workflow changes affect only future scheduled runs.
+Manual starts do not inherit this list. Their omitted `command_args` remain
+empty and an explicit manual list remains authoritative for that run.
 
 During the one-way lean-Python ABI cutover, the backend maintenance lock may
 temporarily reject workflow-owned Python image preparation or deployment. Do

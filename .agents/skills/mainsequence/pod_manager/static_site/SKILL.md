@@ -263,6 +263,12 @@ Follow the general Resource Release skill for explicit deployment, ambiguous
 result handling, and `deployment_run.list/get` observation. Static deployment
 history uses `target_type=static_site`.
 
+When run state alone does not explain a failed build or activation, use
+`mainsequence://platform/skills/log-exploration` with the exact
+`deployment_run.logs` tool or a bounded `deployment_run.search_logs` query in
+the release's exact Organization Environment. Do not query build providers or
+storage directly, and do not copy transient log rows into static-site design.
+
 Static build attempts expose the complete declared build pipeline under
 `pipeline.steps`; explicit activation/rollback attempts use the shorter
 `static_site.deploy` pipeline. Determine which workflow ran from

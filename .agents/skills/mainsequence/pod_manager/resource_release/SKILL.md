@@ -211,7 +211,15 @@ body: {"origin": "https://app.example.com", "path": "/ws/orders"}
 
 The no-store response supplies `websocket_url`, expiry, and the reserved
 `mainsequence.ws-ticket.<ticket>` subprotocol. The browser sends that value
-first in `Sec-WebSocket-Protocol`, followed by any application subprotocols.
+first in `Sec-WebSocket-Protocol`, the fixed non-secret
+`mainsequence.ws-bridge.v1` acknowledgement second, and any application
+subprotocols after them. The acknowledgement is hard-coded in the browser SDK,
+gateway, and runtime; it is not a Django response or storage field. The gateway
+removes both platform values before the request reaches the application. On a
+successful upgrade, `socket.protocol` is the upstream-selected offered
+application protocol, or the bridge acknowledgement when the application
+selects none.
+
 Ticket acquisition is application runtime behavior, not a deployment-time MCP
 operation; no browser-ticket MCP tool exists, and an MCP agent must not invoke
 the unregistered route through a generic proxy. Django mints and validates the
@@ -538,8 +546,9 @@ as final. A priced live amount is the current persisted cost, not a forecast.
 Priced amounts are JSON numbers with up to six decimal places, while unresolved
 amounts are null. These reads never materialize or refresh billing state.
 
-The current MCP catalog exposes run list and detail but no log-read tool. A
-logs URL in the run projection does not authorize a generic endpoint call.
+Use `mainsequence://platform/skills/log-exploration` for authorized
+ResourceRelease application logs and DeploymentRun build/orchestration logs.
+Do not fetch a logs URL generically or reproduce the log-query contract here.
 
 ## Delete Releases And Images
 

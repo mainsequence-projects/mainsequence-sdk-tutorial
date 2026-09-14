@@ -41,8 +41,9 @@ accept a CodeRepositoryBranch or Organization Environment selector. To test both
 checkout or worktree for each branch and run the same procedure independently.
 
 The maintenance task still owns checks that require its external integrations: live MCP parity,
-GitHub issue coordination, direct A2A messages, browser execution, and editorial beginner review.
-The generated JSON makes those checks smaller; it does not falsely replace them.
+GitHub issue coordination, deployed Tau-extension diagnostics, semantic project-tool calls, direct
+A2A messages, browser execution, and editorial beginner review. The generated JSON makes those
+checks smaller; it does not falsely replace them.
 
 ## Profiles
 
@@ -205,8 +206,9 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 
 This is only the durable-inventory portion of acceptance. The complete maintenance run must still
 verify API behavior, real data and transformation values, identity/preferences, CORS, one
-API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, and the four
-direct A2A questions on both branches.
+API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, the loaded
+tutorial Tau extension and three-tool catalog, and the four direct A2A questions with semantic
+project-tool evidence on both branches.
 
 ## Verify the deployed market-refresh WebSocket
 
@@ -262,7 +264,8 @@ Use clean independent worktrees when practical:
 3. Inventory and fully tear down `main`.
 4. Rebuild and accept `main` at one exact commit.
 5. Run the cross-branch isolation checks.
-6. Run the direct A2A suite independently in one fresh session per branch.
+6. Record the Tau extension diagnostics and tool-catalog digest, then run the direct A2A suite
+   independently in one fresh session per branch and require semantic `tutorial_*` tool calls.
 7. Record Gates A through F and the cold-rebuild evidence.
 
 Evidence from one branch never satisfies the other.

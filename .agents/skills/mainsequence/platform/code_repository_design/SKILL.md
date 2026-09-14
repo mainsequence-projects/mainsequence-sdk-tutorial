@@ -1,6 +1,6 @@
 ---
 name: code-repository-design
-description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected CodeRepository Blueprint. Use for initial CodeRepository design, organization-environment architecture, architectural changes, ontology maintenance, Blueprint review or reconciliation, and implementation handoff across MetaTables, TimeIndexMetaTables, TimeIndexTableUpdaters, jobs, combined REST/WebSocket FastAPI APIs, CLI commands, code-repository-to-agent skills, and static sites including repository-backed navigation-mask intent.
+description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected CodeRepository Blueprint. Use for initial CodeRepository design, organization-environment architecture, architectural changes, ontology maintenance, Blueprint review or reconciliation, and implementation handoff across MetaTables, TimeIndexMetaTables, TimeIndexTableUpdaters, jobs, combined REST/WebSocket FastAPI APIs, CLI commands, Tau project tools, code-repository-to-agent skills, and static sites including repository-backed navigation-mask intent.
 ---
 
 # Main Sequence CodeRepository Design
@@ -211,8 +211,10 @@ Keep these distinctions:
   process; WebSocket is not a separate release kind or deployment target.
 - A CodeRepository CLI command is an executable CodeRepository interface, not the platform
   permission authority.
-- `code_repository_to_agent` exposes verified CodeRepository CLI workflows as truthful
-  CodeRepository-agent skills; it is not generic Agent administration.
+- `code_repository_to_agent` exposes verified CodeRepository behavior as truthful
+  CodeRepository-agent skills. A skill may be backed by CLI commands, Tau
+  project tools registered from `.tau/extensions`, or both; it is not generic
+  Agent administration.
 - `AutomaticRedeploymentPolicy` is target-owned and CodeRepositoryBranch-scoped. It
   refines the automatic-deployment master switch for one standalone Job,
   ResourceRelease, or CodeRepository Coding Agent; it is never a shared
@@ -487,6 +489,8 @@ Record:
 - optional `gpu_request` and `gpu_type`;
 - `spot`;
 - positive `max_runtime_seconds`;
+- optional `scheduled_command_args`, with one exact string per argument for
+  future scheduler-created JobRuns;
 - optional `task_schedule` using the existing interval or crontab schedule
   shape, including start-time or one-off intent when needed;
 - for every crontab, the canonical IANA timezone in which its wall-clock fields
@@ -496,6 +500,13 @@ Do not translate a calendar schedule to the designer's current UTC offset. The
 Job snapshots its chosen timezone and does not follow later Command Center
 preference changes. Treat an omitted legacy timezone as UTC-compatible but not
 as confirmed user intent; new designs should always state the zone.
+
+When scheduled execution needs arguments, record an exact ordered
+`scheduled_command_args` list. Do not collapse it into a shell string or trim,
+deduplicate, split, or otherwise normalize its items. The backend snapshots the
+current Job list into each future scheduler-created JobRun. Manual Job starts
+remain independent: omission still means an empty per-run list and an explicit
+manual `command_args` list is never merged with the scheduled configuration.
 
 The canonical creation flow infers the Job type from `execution_path`. Do not
 declare an independent type or command contract in the Blueprint. A `.ipynb`
@@ -525,6 +536,12 @@ graphs, output schemas, or completion callbacks. A Job invocation creates a
 JobRun whose existing runtime status is observed separately. The Blueprint's
 cross-component references and acceptance criteria do not become Job model
 fields.
+
+When implementation verification or diagnosis needs execution evidence, hand
+off to `mainsequence://platform/skills/log-exploration`: use the exact JobRun
+tool when its UID is known or bounded `job_run.search_logs` in one exact
+Organization Environment. Log filters, cursors, retention state, and returned
+rows are operational evidence and never Blueprint fields.
 
 ## Design APIs
 
@@ -566,6 +583,13 @@ When implementation produces a deployable FastAPI, agent-runtime, or static-site
 target, hand the accepted release intent to the
 `resource-release` execution skill. Do not copy the live ResourceRelease
 serializer into the Blueprint.
+
+API acceptance criteria may require observable runtime behavior, but
+implementation diagnosis belongs to
+`mainsequence://platform/skills/log-exploration`. Use bounded
+`resource_release.search_logs` or the exact release/deployment-run log tool;
+do not copy the public log query vocabulary, cursors, or transient rows into
+the Blueprint.
 
 Managed Streamlit deployment is not a supported implementation handoff. Record
 the requirement as unresolved until the design chooses a supported target.
@@ -650,17 +674,20 @@ Record:
 For every CodeRepository-agent skill, record:
 
 - key, name, factual description, and rationale;
-- one or more exact `cli` command references;
+- one or more verified executable references through `cli_commands[]`,
+  `tau_tools[]`, or both;
 - when-to-use guidance and workflow;
 - inputs, outputs, constraints, examples, and acceptance criteria.
 
-Require every skill to reference at least one declared CLI command. A skill may
-compose several commands into a user workflow, but it must not duplicate the
-command contract, hide a mutation, or invent CodeRepository behavior.
+Require every skill to reference at least one declared CLI command or one
+declared Tau project tool. A skill may compose several executable references
+into a user workflow, but it must not duplicate the executable contract, hide a
+mutation, or invent CodeRepository behavior.
 
 Use the separate `code-repository-to-agent` platform skill to prepare repository
-instructions, CodeRepository-owned skill files, and the source card after the
-Blueprint is accepted and the referenced CLI behavior exists.
+instructions, CodeRepository-owned skill files, optional Tau extension tool
+adapters, and the source card after the Blueprint is accepted and the
+referenced executable behavior exists.
 
 CodeRepository Coding Agent deployment intent never includes a caller-built CodeRepository
 image or Code Repository Executor image. The backend owns both builds; its server-side
@@ -791,7 +818,8 @@ Before handoff, verify:
 - a combined HTTP/WebSocket FastAPI API has one release/deployment expectation
   unless an independent isolation decision is recorded;
 - every CLI command maps to real components and declares side effects;
-- every CodeRepository-agent skill references at least one compatible CLI command;
+- every CodeRepository-agent skill references at least one compatible CLI
+  command or Tau project tool;
 - every static-site dependency and consumer reference resolves;
 - every delegated static-site-to-FastAPI composition records exact deployed
   source and target release identity resolution, whether the platform CORS

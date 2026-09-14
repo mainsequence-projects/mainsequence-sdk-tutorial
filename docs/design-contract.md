@@ -5,9 +5,9 @@
 **Implemented in the canonical tutorial CodeRepository. Every maintenance run must re-verify the code,
 live platform flow, external data source, Command Center integration, and beginner experience.**
 
-The current implementation baseline was checked on 2026-08-31 against:
+The current repository implementation baseline was checked on 2026-09-12 against:
 
-- `mainsequence` SDK `8.0.6` and the managed skills recorded in
+- `mainsequence` SDK `8.1.12` and the managed skills recorded in
   `.agents/skills/mainsequence/PINNED_FROM.txt`;
 - the deployed platform ontology whose strict Organization Environment normalization supersedes
   Organization-global operational-resource fallback and whose signed-push CodeRepositoryBranch creation
@@ -29,13 +29,15 @@ real ETF bars → published market-bar table → measured market metrics
               → contract-bearing FastAPI → Command Center and other authorized API clients
               → trusted request user → application-owned preferences → personalized response
               → query-driven or explicit API refresh → existing branch Job → JobRun
+              → authenticated WebSocket → live status for that exact branch-owned JobRun
+              → interactive WebSocket → simulated price → live graph and recent-price table
               → versioned image, scheduled Job, JobRun, and branch-owned releases
               → visible CodeRepositoryBranch and Organization Environment resolution
               → automatic FastAPI rotation across main and development
               → CodeRepository-backed Tutorial Helper over the canonical documentation
 ```
 
-The tutorial has ten independent obligations:
+The tutorial has eleven independent obligations:
 
 1. **Data truth:** source observations are real, attributable, and never random.
 2. **Analytical truth:** the transformation has an understandable real-world meaning and is
@@ -58,6 +60,10 @@ The tutorial has ten independent obligations:
 10. **Environment truth:** the API can explain its backend-derived CodeRepository, CodeRepositoryBranch, and
     Organization Environment, while the learner can observe that profiles and market data are
     isolated by Environment without ever submitting an Environment selector.
+11. **Realtime truth:** the same FastAPI release can both stream status changes for one exact
+    branch-owned JobRun and run a bounded start/stop simulated-price stream, using
+    platform-authenticated WebSocket identity and a fresh browser ticket for each path without
+    creating another release or exposing credentials.
 
 Passing one obligation never implies the others pass.
 
@@ -193,31 +199,63 @@ The repository-owned source artifacts are:
 - `.agents/agent_card.json`, containing the stable human-facing definition;
 - `.agents/skills/tutorial-guidance/SKILL.md`, containing the teaching and retrieval workflow;
 - the exact `## CodeRepository-Specific Instructions` section in `AGENTS.md`; and
+- `.tau/extensions/tutorial_tools/extension.py`, registering the deployed
+  agent's structured repository tools;
+- `src/mainsequence_sdk_tutorial/tutorial_lookup.py`, containing the shared
+  deterministic lookup behavior; and
 - the `mainsequence-tutorial-helper` executable interface.
 
-The executable interface is a deterministic documentation tool:
+The lookup service has two adapters. They expose the same read-only behavior to
+different callers rather than maintaining two implementations:
 
-| Command | Reads | Machine-readable result | Side effect |
+| Surface | Intended caller | Interface | Result | Side effect |
 |---|---|---|---|
-| `mainsequence-tutorial-helper checkpoints --json` | Tutorial headings | Ordered checkpoint identities, titles, and anchors | None |
-| `mainsequence-tutorial-helper show <NUMBER> --json` | One checkpoint | Complete checkpoint Markdown plus its identity and anchor | None |
-| `mainsequence-tutorial-helper search "<TERMS>" --json` | Tutorial sections | Ranked headings and bounded excerpts | None |
+| CLI | Learner, maintainer, shell automation | `mainsequence-tutorial-helper checkpoints/show/search --json` | JSON written to the terminal | None |
+| Tau project tools | Deployed agent in a durable Tau/A2A session | `tutorial_list_checkpoints`, `tutorial_get_checkpoint`, `tutorial_search` | Human-readable content plus structured tool details | None |
+
+The CLI exists because a person can run and inspect a command directly. The
+Tau adapter exists because an agent should receive typed arguments, strict JSON
+schemas, structured results, cancellation, an explicit execution mode, and a
+semantically visible tool call. Making the agent run a generic shell command
+would hide that contract inside command text. The Tau tools are not more
+privileged than the CLI; both call the same repository-owned lookup service and
+neither may access live platform state.
+
+The extension exposes three narrow operations instead of one action selector:
+
+| Tau tool | Input | Structured result |
+|---|---|---|
+| `tutorial_list_checkpoints` | No arguments | Ordered checkpoint identities, titles, and anchors |
+| `tutorial_get_checkpoint` | Non-negative integer `checkpoint` | Complete checkpoint Markdown plus its identity and anchor |
+| `tutorial_search` | Non-empty `query`; optional `limit` from 1 through 10 | Ranked headings and bounded excerpts |
+
+Every input object rejects additional properties. The tools accept no tutorial
+path, credential, User, branch, or Organization Environment selector. The
+adapter imports the shared service by package name and must not mutate
+`sys.path` or encode a workstation path. The runtime owns
+`PYTHONPATH=/workspace/src:/workspace` and discovers the extension from
+`.tau/extensions`.
 
 `docs/index.md` remains the learner source of truth. The tool retrieves text from it without
 inventing answers, executing tutorial commands, reading credentials, or calling the platform. The
-agent interprets that retrieved evidence in beginner language. When a learner asks whether data,
+agent interprets that retrieved evidence in beginner language. In a durable
+agent session, the repository skill prefers the Tau tools; in a shell or manual
+workflow it uses the installed CLI. One answer does not invoke both unless the
+requested work genuinely needs cross-verification. When a learner asks whether data,
 authentication, a Job, release, or deployment is working now, the helper must say that lookup is
 not live proof. Any separately authorized live inspection is routed through the applicable
 managed Main Sequence skill.
 
 The source card contains only stable repository-authored name, description, version, and
 CodeRepository-owned skill metadata. The deployed runtime owns A2A interfaces, protocol and security
-declarations, and concrete runtime capabilities. Neither the source card nor the CLI selects a
-CodeRepositoryBranch or Organization Environment. The deployed Code Repository Executor derives that context
+declarations, concrete runtime capabilities, Tau tool schemas, extension diagnostics, loaded-tool
+counts, and the tool-catalog digest. Tau tools are discovered from repository
+source; they are not listed as source-card skills and are not a second MCP
+server. Neither the source card, CLI, nor Tau tools select a CodeRepositoryBranch or Organization Environment. The deployed Code Repository Executor derives that context
 from its persisted CodeRepositoryBranch.
 
 The CodeRepository Coding Agent release is repository-managed. Each CodeRepositoryBranch's direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.1.0` and declares
+`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.2.0` and declares
 exactly one `kind: code_repository_coding_agent`. The backend derives ownership from the branch whose
 repository event applies the file, so `main` and `development` deploy independent agents even
 though both agents use the same tutorial-helper source card and display name. The spec selects the
@@ -344,6 +382,8 @@ The provider exposes:
 | `latestMarketSnapshot` | `GET /market/latest` | Latest bar joined to latest measurements by symbol |
 | `runMarketRefresh` | `POST /market/refresh` | Explicitly ask the existing branch Job to run now |
 | `getMarketRefreshStatus` | `GET /market/refresh/status` | Inspect the latest safe JobRun projection without starting work |
+| Not in OpenAPI | `WS /ws/market-refresh/{job_run_uid}` | Stream status changes for one exact branch-owned JobRun |
+| Not in OpenAPI | `WS /ws/random-walk` | Start and stop a bounded simulated-price stream for a graph and table |
 | `getMyTutorialProfile` | `GET /me/` | Trusted request identity plus saved or default application preferences |
 | `replaceMyTutorialProfile` | `PUT /me/profile` | Replace only the calling user's application preferences |
 
@@ -352,10 +392,12 @@ The well-known discovery route is
 `core.tabular_frame@v1`; neither direct nor backend transport may extract, infer, coerce, or repair
 arbitrary provider JSON.
 
-The two refresh operations are application-owned operational API contracts. They appear in the
-generated OpenAPI document and FastAPI `/docs`, but they are not mislabeled as Command Center
-tabular query contracts. This lets any authorized API client request and observe work without
-forcing an operational action into an unrelated frontend wire schema.
+The two HTTP refresh operations are application-owned operational API contracts. They appear in
+the generated OpenAPI document and FastAPI `/docs`, but they are not mislabeled as Command Center
+tabular query contracts. The WebSocket is also application-owned, but FastAPI WebSocket routes do
+not appear in OpenAPI. Its path and event bodies are therefore documented explicitly below. These
+surfaces let an authorized client request and observe work without forcing an operational action
+into an unrelated frontend wire schema.
 
 ### API-driven market refresh contract
 
@@ -398,6 +440,84 @@ tutorial API may request its refresh.
 `GET /market/refresh/status` returns the latest JobRun public UID, status, start/end times,
 response status, trigger label, and commit hash. It omits numeric trigger IDs, captured error text,
 credentials, and runtime-only objects. It never starts a run.
+
+### Realtime market-refresh contract
+
+The WebSocket makes the existing refresh example easier to understand; it does not create another
+producer or another deployment. The learner first calls `POST /market/refresh`, takes the returned
+public `job_run_uid`, and then watches:
+
+```text
+/ws/market-refresh/{job_run_uid}
+```
+
+The route resolves the tutorial market Job from the deployed runtime's CodeRepositoryBranch and
+accepts the connection only when that exact JobRun belongs to the resolved branch-owned Job. A
+caller may supply the public JobRun UID returned by the API, but never supplies a Job UID,
+CodeRepositoryBranch UID, Organization Environment UID, user UID, credential, or ticket in an
+application message.
+
+Main Sequence authenticates the WebSocket before CodeRepository code runs. The runtime places the
+human on `websocket.state.user` and `websocket.state.user_uid`, just as it places HTTP identity on
+request state. The application installs no authentication middleware and parses no identity or
+authorization header. Browser clients obtain a short-lived, one-time ticket from the platform for
+the exact FastAPI release, browser Origin, and WebSocket path. The ticket travels as the reserved
+WebSocket subprotocol and must never be placed in a URL, query string, event body, log, or tutorial
+example.
+
+After acceptance, the API sends application-owned JSON events:
+
+| Event | Meaning |
+|---|---|
+| `connection.ready` | The authenticated viewer, branch name, exact JobRun, and current data state are ready |
+| `market_refresh.status` | The exact JobRun changed between active states such as `PENDING` and `RUNNING` |
+| `market_refresh.finished` | The JobRun reached `SUCCEEDED`, `FAILED`, `ABORTED`, or `UNKNOWN` and the API closes normally |
+| `market_refresh.error` | The accepted connection can no longer inspect its JobRun and closes with a server error |
+| `market_refresh.watch_window_elapsed` | The four-minute tutorial watch ended while work remained active; reconnect with a new ticket |
+
+Every event includes only the viewer's public UID and optional username, the repository branch,
+data freshness, the public JobRun projection, and a beginner-readable message. The stream does not
+contain credentials, internal IDs, Environment selectors, captured error text, or market rows.
+It polls the existing JobRun API only for this bounded educational example; it is not presented as
+a general event bus.
+
+The browser Origin must match the FastAPI release's persisted `cors_allowed_origins`. HTTP CORS
+middleware is not WebSocket authorization. The platform gateway validates and consumes the ticket,
+strips its reserved subprotocol, injects trusted identity, and then forwards the upgraded connection
+to the same FastAPI runtime that serves the HTTP routes. A ticket is single-use. A rollout or a
+bounded watch may disconnect an otherwise healthy client, so reconnecting always obtains a fresh
+ticket.
+
+### Interactive simulated-price contract
+
+The second WebSocket teaches bidirectional application messages. It is deliberately separate from
+the Yahoo and MetaTable pipeline: its values are simulated, have no market symbol or currency, are
+not persisted, and must never be described as real prices or financial evidence.
+
+```text
+/ws/random-walk
+```
+
+After the platform authenticates the connection, the API sends `random_walk.ready` with the
+authenticated public viewer, resolved repository branch, interval, safety limit, and an initial
+simulated price of `100.00`. The browser sends exactly one of these commands:
+
+```json
+{"action": "start"}
+{"action": "stop"}
+```
+
+`start` produces `random_walk.started` followed by `random_walk.point` events every 500
+milliseconds. Each point contains `sequence`, `simulated_price`, `change`, and `observed_at`, which
+lets the same event list drive both a line graph and a table whose newest row is the latest value.
+`stop` produces `random_walk.stopped` and a normal close. After 600 points—five minutes—the API
+sends `random_walk.completed` and closes normally. Invalid or extra command fields produce
+`random_walk.error` and close code `1003`.
+
+The route accepts no seed, symbol, user UID, branch UID, Environment UID, ticket, or credential in
+an application message. Stopping closes the connection; starting again requires a new one-time
+platform ticket because tickets cannot be replayed. This bounded demonstration is not a market
+feed, scheduling mechanism, storage layer, or general event bus.
 
 The coordinator serializes starts inside one API process and rechecks active remote runs before
 and after an ambiguous start response. Because the current public start operation exposes no
@@ -517,12 +637,19 @@ Both branch versions declare one FastAPI release with `automatic_deployment: tru
 the backend resolves or builds the image for the exact synchronized commit. These UIDs are not
 environment selectors.
 
+That one FastAPI resource contains the tutorial's HTTP and both WebSocket routes. WebSocket support is a
+standard runtime capability, not another release kind or workflow option. The workflow must not add
+a second release, `websocket_enabled`, Uvicorn settings, gateway settings, ticket configuration, or
+a WebSocket-specific deployment. One successful FastAPI DeploymentRun promotes both transports
+atomically behind the same stable release URL.
+
 Each automatically managed FastAPI declaration also records the browser origins permitted to
 call it: `https://*.site-dev.main-sequence.app` and
 `https://*.site.main-sequence.app`. The backend validates those one-label wildcards, persists the
 policy on the durable release, and supplies the reserved `FASTAPI_CORS_ALLOW_ORIGINS` launcher
-setting on deployment. The policy admits every development and production static-site UID
-hostname, and it does not replace the FastAPI Bearer token.
+setting on deployment. The same policy governs browser HTTP requests and WebSocket Origins. It
+admits every development and production static-site UID hostname, and it does not replace the
+FastAPI Bearer token or the one-time WebSocket ticket.
 CodeRepository workflow `env_vars` must never reproduce that reserved setting.
 
 Before either branch version is committed, the maintainer or CodeRepository coding agent retrieves the
@@ -597,11 +724,11 @@ portion required for the product and links advanced detail outside the required 
 | 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
 | 4 | Source and transformation TimeIndexTableUpdater dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
-| 6 | FastAPI, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; identity-derived profile read/update; resolved context with no selector; schema validation |
+| 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented JobRun and simulated-price WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
-| 8 | Revision, image, scheduled/on-demand JobRun, release policy | One commit across image, successful API-triggered run, resources, and the FastAPI release; automatic delivery enabled |
-| 9 | Two CodeRepositoryBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; separate profile and market rows; repository-event DeploymentRun; visible experience change; learner explanation |
-| 10 | CodeRepository-backed agent, source card, CodeRepository skill, and tool use | Lookup CLI returns canonical sections; card and skill validate; deployed helper answers from the retrieved tutorial without claiming live state |
+| 8 | Revision, image, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, successful API-triggered run, resources, and the single FastAPI release; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
+| 9 | Two CodeRepositoryBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; separate profile and market rows; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change; learner explanation |
+| 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and Tau tool use | CLI and three strict Tau tools return equivalent canonical evidence; runtime loads the extension without diagnostics; deployed helper answers through semantic tool calls without claiming documentation is live state |
 
 ## Verification gates
 
@@ -632,6 +759,12 @@ without Gates B through F, all of which require the configured backend or deploy
   start or reuse the branch Job as designed;
 - explicit refresh and status calls work through generated OpenAPI without caller-supplied
   infrastructure identifiers;
+- the WebSocket route is deliberately absent from OpenAPI, accepts only a public JobRun UID owned by
+  the runtime branch's tutorial Job, and emits the documented application events;
+- the simulated-price WebSocket is also absent from OpenAPI, accepts only strict start/stop commands,
+  emits chart-and-table points, and enforces its bounded close behavior;
+- route tests inject the same trusted WebSocket user state supplied by the platform and prove that
+  CodeRepository code installs no identity middleware or credential parsing;
 - the personalization area resolves the platform request user, returns defaults without writing,
   persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
 - `/deployment-context` resolves the current CodeRepositoryBranch from Git, derives the Environment from
@@ -646,6 +779,12 @@ without Gates B through F, all of which require the configured backend or deploy
   no new run: it is either `fresh/not_needed` or, across a closed-market gap,
   `stale/recently_succeeded`;
 - released API discovery and responses still validate;
+- the stable FastAPI release completes one authenticated WebSocket ticket, upgrade, message, and
+  close cycle for the API-triggered JobRun; local ASGI tests or a successful DeploymentRun alone do
+  not satisfy this live proof;
+- the same release completes a separate authenticated `/ws/random-walk` ticket, ready/start/point/
+  stop/normal-close cycle, and the consumer renders both a graph and a recent-price table;
+- a replayed one-time ticket and an Origin outside the persisted policy are rejected;
 - main and development FastAPI releases each report `automatic_deployment=true`;
 - neither branch retains an undeclared application release;
 - both branch versions of `.mainsequence/workflows/tutorial-releases.yaml` pass the live backend
@@ -655,7 +794,9 @@ without Gates B through F, all of which require the configured backend or deploy
 - the two API URLs display the same logical CodeRepository UID but distinct CodeRepositoryBranch and Organization
   Environment identities without accepting an Environment selector;
 - the same authenticated human can save different application preferences in main and development,
-  and refreshing development market data does not modify production rows.
+  and refreshing development market data does not modify production rows;
+- main and development WebSockets each report their own repository branch and cannot observe a
+  JobRun owned by the other branch.
 - the final maintenance acceptance includes one journaled full teardown and cold rebuild for each
   canonical branch; partial rebuild evidence alone does not satisfy this final proof.
 
@@ -670,22 +811,34 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate F — CodeRepository coding-agent surface
 
 - the source card parses and references only existing CodeRepository-owned skills;
-- every advertised capability is supported by the tutorial-guidance skill and lookup CLI;
+- every advertised capability is supported by the tutorial-guidance skill, shared lookup service,
+  lookup CLI, and Tau extension;
 - checkpoint listing is contiguous from 0 through 10;
-- `show` returns the complete requested checkpoint and `search` returns bounded source excerpts;
+- CLI `show` and Tau `tutorial_get_checkpoint` return the complete requested checkpoint, while CLI
+  `search` and Tau `tutorial_search` return bounded source excerpts with equivalent structured
+  fields;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
-- the branch workflow passes live validation at API `2.1.0`, declares exactly one
+- `.tau/extensions/tutorial_tools/extension.py` imports shared application logic by package name,
+  never mutates `sys.path`, and registers exactly `tutorial_list_checkpoints`,
+  `tutorial_get_checkpoint`, and `tutorial_search` with strict schemas and parallel execution;
+- the branch workflow passes live validation at API `2.2.0`, declares exactly one
   `code_repository_coding_agent`, and enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
+- runtime diagnostics report extensions enabled, exactly one loaded repository extension, exactly
+  three project tools, zero extension diagnostics and errors, and a recorded deterministic
+  tool-catalog digest;
 - one fresh branch-owned AgentSession is the shared conversation context for the branch's
   representative learner questions;
 - each question uses direct A2A session communication and returns a direct, non-empty answer from
-  the relevant retrieved checkpoint; caller-managed asynchronous task handles, task polling, and
-  task completion alone are not accepted as answer evidence, even if the runtime keeps internal
-  durable execution records;
+  the relevant retrieved checkpoint, with semantic `tutorial_*` tool-call evidence rather than a
+  generic shell command; caller-managed asynchronous task handles, task polling, and task
+  completion alone are not accepted as answer evidence, even if the runtime keeps internal durable
+  execution records;
+- invalid negative checkpoint numbers, empty search queries, out-of-range limits, and additional
+  input fields are rejected;
 - the helper clearly distinguishes documented behavior, a completed DeploymentRun, and separately
   verified current service availability;
 - every branch-owned live lookup first resolves the current CodeRepositoryBranch and uses its exact UID

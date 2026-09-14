@@ -383,6 +383,162 @@ The status route reads the latest JobRun and never starts one. Together, these r
 the platform's open API architecture: FastAPI's generated documentation, `curl`, Command Center,
 or another authorized program can invoke the same CodeRepository capability.
 
+### Watch that JobRun through a WebSocket
+
+An HTTP request is like asking one question and receiving one answer. A WebSocket keeps one line
+open so the server can send another message when something changes. The tutorial uses that line to
+follow the real JobRun you just started; it does not invent a stream of random prices.
+
+Take the public `job_run_uid` returned by `POST /market/refresh`. The same FastAPI application also
+has this route:
+
+```text
+/ws/market-refresh/<JOB_RUN_UID>
+```
+
+This route is not shown in `/docs`. OpenAPI describes HTTP requests and responses, but it does not
+describe FastAPI WebSocket routes or their message sequence. That is why the event contract is
+written here.
+
+A browser cannot put its normal platform credential in a WebSocket header. Before connecting, the
+signed-in application asks Main Sequence for a short-lived, one-time ticket:
+
+```text
+POST /api/v1/resource-releases/<FASTAPI_RELEASE_UID>/websocket-ticket/
+
+{
+  "origin": "https://<STATIC_SITE_UID>.site-dev.main-sequence.app",
+  "path": "/ws/market-refresh/<JOB_RUN_UID>"
+}
+```
+
+The platform response supplies the complete `websocket_url` and a `subprotocol`. Use both returned
+values exactly; do not build the release hostname yourself. The browser opens the WebSocket with
+that subprotocol. The ticket is bound to this release, Origin, path, signed-in user, and session,
+and it works only once. It never belongs in the URL, query string, application event, or log.
+
+The tutorial includes a small client that performs that exchange without exposing the ticket. Run
+it from the checkout for the branch you are testing, using the JobRun UID returned by the refresh
+POST and the exact deployed static-site Origin allowed by the workflow:
+
+```bash
+uv run --env-file .env mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
+  --origin https://<STATIC_SITE_UID>.site-dev.main-sequence.app
+```
+
+The client discovers this branch's FastAPI release, asks the control plane for the one-time ticket,
+opens the returned URL with the returned subprotocol, and prints only the application events. It
+does not accept a release UID, branch UID, Environment UID, user UID, ticket, or credential from
+the learner.
+
+When the connection is accepted, the first message looks like this:
+
+```json
+{
+  "event": "connection.ready",
+  "viewer": {
+    "uid": "<PUBLIC_USER_UID>",
+    "username": "<OPTIONAL_USERNAME>"
+  },
+  "data_state": "stale",
+  "job_name": "MainSequence SDK Tutorial - Market Pipeline Update",
+  "job_run": {
+    "uid": "<JOB_RUN_UID>",
+    "status": "PENDING",
+    "execution_start": null,
+    "execution_end": null,
+    "response_status": null,
+    "triggered_by": "manual",
+    "commit_hash": "<EXACT_COMMIT>"
+  },
+  "latest_observation_at": "<LATEST_MARKET_TIME_OR_NULL>",
+  "repository_branch": "development",
+  "message": "The WebSocket is connected and is watching this branch-owned market JobRun.",
+  "stale_after_seconds": 86400
+}
+```
+
+The API then sends `market_refresh.status` only when the run changes between active states. It
+sends `market_refresh.finished` and closes normally when the run becomes `SUCCEEDED`, `FAILED`,
+`ABORTED`, or `UNKNOWN`. The tutorial watch is deliberately bounded to four minutes. If work is
+still active, `market_refresh.watch_window_elapsed` explains that the client should reconnect with
+a new ticket. Deployments can also disconnect a healthy WebSocket, so reconnecting is normal
+client behavior rather than evidence that the Job failed.
+
+Main Sequence authenticates the connection and places the same trusted human identity on
+`websocket.state.user` and `websocket.state.user_uid` before the tutorial route runs. The route
+does not parse credentials or install middleware. It also verifies that the requested public
+JobRun belongs to this API's branch-owned tutorial Job; a JobRun from another branch is rejected.
+
+This WebSocket is an application-owned operational contract, not a Command Center tabular-frame
+contract and not a general platform event bus. It sends small status messages, while the market
+rows still come from the ordinary `/market/...` HTTP queries.
+
+### Start and stop a live simulated-price view
+
+The JobRun example is server-to-browser observation: the browser watches real platform work that
+already exists. The API also exposes `/ws/random-walk` to teach the other half of WebSockets: the
+browser can send a small command while the connection is open, and the API can answer continuously.
+
+This second example is a **simulation**, not market data. It starts at `100.00`, adds a small random
+change every half-second, is not associated with SPY, QQQ, or IWM, and is never saved to a
+MetaTable. Its purpose is to make the message flow visible without pretending that an external
+market feed is producing real-time prices.
+
+The signed-in browser asks the platform for a fresh ticket bound to the same FastAPI release, its
+own exact Origin, and this path:
+
+```text
+/ws/random-walk
+```
+
+After the connection opens, `random_walk.ready` includes the trusted viewer, current repository
+branch, interval, safety limit, and initial simulated price. To begin, the browser sends:
+
+```json
+{"action": "start"}
+```
+
+The API acknowledges with `random_walk.started` and then sends `random_walk.point` events like:
+
+```json
+{
+  "event": "random_walk.point",
+  "viewer": {"uid": "<PUBLIC_USER_UID>", "username": "<OPTIONAL_USERNAME>"},
+  "repository_branch": "development",
+  "status": "running",
+  "message": "A new simulated price is available.",
+  "interval_ms": 500,
+  "max_points": 600,
+  "point": {
+    "sequence": 1,
+    "simulated_price": 100.35,
+    "change": 0.35,
+    "observed_at": "2026-09-13T12:00:00Z"
+  }
+}
+```
+
+Keep the received points in sequence order. Draw `simulated_price` against `sequence` in a line
+graph, and show the same observations in a table with the newest row first. The first table row and
+the graph's last point therefore show the same latest simulated price; they are two views of one
+event list, not two data sources.
+
+The Stop button sends:
+
+```json
+{"action": "stop"}
+```
+
+The API replies with `random_walk.stopped` and closes normally. A new Start action needs a new
+connection and a new one-time ticket. If the learner leaves it running, the server stops after 600
+points—five minutes—so one forgotten tutorial tab cannot stream forever. Only `start` and `stop` are
+valid; extra fields are rejected instead of being silently ignored.
+
+This route uses the same platform-installed `websocket.state.user` identity and the same branch
+resolution as the JobRun route. The browser never sends a user, branch, Environment, credential,
+ticket, random seed, symbol, or price in its application messages.
+
 The API never accepts a CodeRepositoryBranch or Environment selector. When Uvicorn runs inside a
 registered CodeRepository worktree, the SDK reads the Git remote, attached branch, and exact commit,
 resolves that source to its registered CodeRepositoryBranch, and derives the Environment from the branch.
@@ -502,11 +658,14 @@ request JSON, or installs its own authentication middleware.
 
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
 `latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1` with refresh metadata,
-the generated OpenAPI exposes explicit refresh and status operations, the local deployment
+the generated OpenAPI exposes explicit refresh and status operations while both documented
+WebSockets are deliberately absent from OpenAPI, the local deployment
 diagnostic makes no false claim about a deployed Environment, the released diagnostic resolves and
 cross-checks the exact CodeRepositoryBranch and Organization Environment, and the personalized area
 derives the UID from request context, saves valid preferences, and rejects caller-supplied identity
-or Environment selection.
+or Environment selection. After release, separate authenticated ticket cycles prove the JobRun
+status stream and the simulated ready/start/point/stop flow; local route tests do not satisfy that
+live proof.
 
 ## Checkpoint 7 — use the API in Command Center
 
@@ -607,11 +766,13 @@ therefore declares one recurring Job beside the releases:
       schedule:
         type: crontab
         expression: '0 6 * * *'
+        timezone: UTC
 ```
 
 `description` is human-facing metadata for operators. It explains what the Job does in platform views, but it does not change the execution path, schedule, compute resources, or automatic redeployment behavior.
 
-At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and then derives the
+The explicit `timezone: UTC` keeps `06:00` tied to the same worldwide clock time instead of the
+server's local timezone. At 06:00 UTC each day, the Job asks Yahoo Finance for completed daily bars and then derives the
 20-session measurements. A new environment needs at least 21 adjusted-close observations per
 symbol before it can calculate a 20-session return and volatility. Until that first backfill runs,
 a chart may correctly say that it does not have enough observations.
@@ -642,6 +803,16 @@ runtime context limits Job discovery to its own CodeRepositoryBranch. A later ma
 `refresh_state: "not_needed"` when the newest observation is recent, or
 `refresh_state: "recently_succeeded"` when the market is closed and the newest completed session
 is still old. In both cases it must reuse the successful run instead of starting another one.
+
+Now repeat the observation through `/ws/market-refresh/<JOB_RUN_UID>` using a fresh platform ticket
+for that exact path and browser Origin. The first event must name the signed-in viewer, the expected
+repository branch, and the same JobRun UID returned by the POST. Observe the terminal event and
+normal close. The HTTP status route and the WebSocket describe the same platform record: polling is
+a sequence of client questions, while the WebSocket lets the API send a message when status changes.
+
+Use another fresh ticket for `/ws/random-walk`. Confirm `random_walk.ready`, send `start`, display at
+least one point in both the live line graph and recent-price table, then send `stop` and observe a
+normal close. This proves bidirectional application messages independently of the real JobRun.
 
 The daily schedule and the API action complement each other. The schedule keeps data current even
 when nobody is reading it. Query-driven refresh repairs an empty or stale experience, and the POST
@@ -683,8 +854,12 @@ In plain language:
 - `enabled: true` opts the API release into repository-driven deployment.
 - `tag_regex: null` means every synchronized commit on that exact CodeRepositoryBranch is eligible.
 - `cors_allowed_origins` lets browser JavaScript from any deployed development or production
-  Main Sequence static-site UID hostname call the FastAPI release. It does not replace the release
-  Bearer token.
+  Main Sequence static-site UID hostname call the FastAPI release or open one of its WebSockets. It
+  does not replace the release Bearer token or the one-time WebSocket ticket.
+
+There is no separate WebSocket release and no `websocket_enabled` workflow field. The standard
+FastAPI runtime serves HTTP and both WebSocket routes from this one resource, stable URL, image, and
+Uvicorn process. One automatic DeploymentRun moves both route types to the same tested commit.
 
 The full file records the stable API resource UID. Because deployment is automatic,
 the backend resolves or builds the image for the synchronized commit. These identifiers do not
@@ -740,9 +915,13 @@ would leave preference reads and writes without their governed storage.
 
 Checkpoint proof: one API-triggered JobRun succeeds and a following query starts no new run. It
 reports either `fresh/not_needed` or, across a closed-market gap, `stale/recently_succeeded` with
-the explanation above. The image, Job, and API point to the intended saved commit. The workflow
-passes backend validation and its repository-event action succeeds. The API says
-`automatic_deployment=true`, and its successful DeploymentRun points to the expected commit.
+the explanation above. A fresh ticket opens the WebSocket for that JobRun, receives the authenticated
+viewer and terminal status, and closes normally. A separate fresh ticket completes the simulated
+ready/start/point/stop cycle and shows the same last point in a graph and table. The image, Job, and
+single HTTP/WebSocket FastAPI
+release point to the intended saved commit. The workflow passes backend validation and its
+repository-event action succeeds. The API says `automatic_deployment=true`, and its successful
+DeploymentRun points to the expected commit.
 
 ## Checkpoint 9 — see the same CodeRepository in development and production
 
@@ -920,6 +1099,12 @@ Next call `POST /market/refresh` only on development and wait for its JobRun to 
 without changing production. The updater formulas remain identical in both branches—changing what
 `realized_volatility_20d` means by branch would make the API contract dishonest.
 
+Use the development JobRun UID with the development WebSocket and confirm that its events say
+`repository_branch: "development"`. Then try that same public UID in the main WebSocket path. Main
+must reject it because each API resolves and authorizes only the tutorial Job owned by its own
+CodeRepositoryBranch. The learner still never submits an Environment UID: branch ownership is
+derived by the deployed runtime.
+
 ### Prove that automatic deployment really happened
 
 Turning on a setting is not proof that the behavior works. We need a later saved version and a
@@ -985,6 +1170,9 @@ You should now be able to explain the whole product without code:
    resources resolve only inside that exact partition while Jobs and releases remain branch-owned.
 8. Repository events rotate every release declared automatic on that exact branch and record
    exact-commit DeploymentRuns.
+9. The same FastAPI release can keep authenticated WebSockets open to report changes for an exact
+   branch-owned JobRun and to exchange start/stop commands for a bounded simulated-price graph and
+   table, without exposing credentials or creating another deployment.
 
 Safe repetition means rerunning migration, seed, and updaters without inventing duplicate
 identities or rows. Safe cleanup means removing only temporary permission grants and disposable
@@ -1013,22 +1201,27 @@ current.
 
 The final goal is to make this CodeRepository useful as a beginner's tutorial helper. The helper does not
 replace the tutorial and it does not receive a magical private view of the platform. It reads the
-same version-controlled explanation that you do, retrieves the relevant checkpoint through a
-small tool, and then explains that evidence in simpler language.
+same version-controlled explanation that you do, retrieves the relevant checkpoint through small,
+read-only tools, and then explains that evidence in simpler language.
 
-Meet the three new pieces:
+Meet the five pieces:
 
 | Piece | Plain-language meaning |
 |---|---|
-| Tool | A predictable command that retrieves facts without deciding what they mean |
-| Skill | Instructions that tell the agent when and how to use that tool |
+| Shared lookup service | The one Python implementation that reads and searches this tutorial |
+| CLI | A command a person or terminal automation can run directly |
+| Tau tool | A typed operation the deployed agent can call in a durable chat or A2A session |
+| Skill | Instructions that tell the agent when and how to use those operations |
 | Source card | The repository's honest label describing the agent and its CodeRepository-owned skills |
 
-This distinction is important. A tool should do one observable job. Our tool does not pretend to
-be intelligent: it lists, retrieves, and searches this tutorial. The agent supplies the teaching
-judgment after reading the result.
+The CLI and Tau tools are two doors into the same lookup service. The CLI is useful when you want
+to run a command and inspect its JSON yourself. A Tau tool is better inside the deployed agent:
+its argument schema is explicit, its result contains structured fields, the runtime can cancel the
+call, and the session records a meaningful tool name instead of hiding the action inside a generic
+shell command. Neither door is more powerful. Both only read this repository, and the agent still
+supplies the teaching judgment after reading the result.
 
-### Try the documentation tool
+### Try the documentation CLI yourself
 
 List the complete learning path:
 
@@ -1059,6 +1252,28 @@ can use the best match and then call `show` to retrieve the complete lesson befo
 Checkpoint proof: all three commands return `schema_version: "1"`, name `docs/index.md` as their
 source, and make no platform changes.
 
+### Give the deployed agent structured Tau tools
+
+The Code Repository Executor runs Tau, the agent runtime. Tau discovers repository-owned
+extensions under `.tau/extensions/`. This tutorial registers three narrow operations:
+
+| Tool name | Input | What comes back |
+|---|---|---|
+| `tutorial_list_checkpoints` | No arguments | The ordered checkpoint map |
+| `tutorial_get_checkpoint` | An integer `checkpoint` | The complete Markdown for that checkpoint |
+| `tutorial_search` | A non-empty `query` and optional `limit` | Ranked headings and short excerpts |
+
+Each tool accepts only the fields shown in the table. The agent cannot supply a different file,
+User, CodeRepositoryBranch, or Organization Environment. The tool returns readable text for the
+conversation and structured details for reliable inspection. It uses the same code as the CLI, so
+a documentation correction changes both surfaces together.
+
+These are **repository Tau extensions**, not a new MCP server. Main Sequence MCP remains the
+platform interface for authorized live resources and deployment state. The tutorial tools only
+retrieve repository documentation, run with the agent's existing identity and permissions, and
+grant no additional platform access. The source card also does not list their schemas: Tau loads
+those schemas from `.tau/extensions/tutorial_tools/extension.py` when it starts a durable session.
+
 ### Inspect the CodeRepository coding-agent definition
 
 The CodeRepository owns these source files:
@@ -1067,12 +1282,18 @@ The CodeRepository owns these source files:
 AGENTS.md
 .agents/agent_card.json
 .agents/skills/tutorial-guidance/SKILL.md
+.tau/extensions/tutorial_tools/extension.py
+src/mainsequence_sdk_tutorial/tutorial_lookup.py
+src/mainsequence_sdk_tutorial/tutorial_helper_cli.py
 ```
 
 `AGENTS.md` establishes the repository rules. The CodeRepository-owned skill tells the helper to retrieve
 the relevant checkpoint, introduce the concept before the command, explain the expected result,
-and admit when documentation is not live evidence. The source card advertises only that verified
-tutorial-guidance capability.
+and admit when documentation is not live evidence. In a durable Tau/A2A session the skill selects
+the structured tools; in a shell it selects the installed CLI. It does not call both just to read
+the same text. The source card advertises only the verified tutorial-guidance skill. Tau tool
+schemas, loaded-tool counts, diagnostics, and catalog digests belong to the runtime rather than
+the source card.
 
 The managed skills under `.agents/skills/mainsequence/` are different. They teach coding agents
 how to work with the platform, but they are not capabilities advertised by this CodeRepository's source
@@ -1106,12 +1327,14 @@ this CodeRepositoryBranch. Both `main` and `development` declare this resource i
 of the workflow. The backend therefore creates and maintains two independent branch-owned helpers,
 even though they share the same source card and display name. `automatic_deployment: true` keeps
 each durable agent eligible to follow later repository versions. Here `tag_regex: null`
-intentionally accepts every synchronized commit, so a change to the tutorial, its tool, or its
-agent instructions can update the helper without a separate deploy action.
+intentionally accepts every synchronized commit, so a change to the tutorial, its shared lookup
+service, Tau extension, or agent instructions can update the helper without a separate deploy
+action. The extension needs no extra field in this workflow: the backend and Code Repository
+Executor own Tau-tool enablement and discovery.
 
 The complete workflow also records the supported compute limits. Do not copy an old workflow
 example or invent its fields. Retrieve the current template for the exact CodeRepositoryBranch and use
-the backend's read-only validator before committing. This CodeRepository uses workflow API `2.1.0` for
+the backend's read-only validator before committing. This CodeRepository uses workflow API `2.2.0` for
 the CodeRepository Coding Agent and the FastAPI browser-origin policy.
 
 Run the local code checks and sync the repository using the same exact-revision discipline from
@@ -1146,6 +1369,9 @@ Try these questions with the deployed helper:
 5. “The tutorial says my deployment succeeded. Is it currently running?”
 
 A correct helper retrieves and cites the relevant checkpoint, then explains it for a beginner.
+In the durable session, the retrieval should appear as a semantic
+`tutorial_list_checkpoints`, `tutorial_get_checkpoint`, or `tutorial_search` call—not as a generic
+shell command. That evidence shows which repository capability the agent used.
 For question 4, it explains that the learner never supplies an Environment UID. For question 5,
 it explains that documentation alone cannot prove current state, resolves the current
 CodeRepositoryBranch without asking you for UIDs, and performs a read-only branch-scoped release and
@@ -1164,12 +1390,14 @@ You can now describe the whole product, including its agent surface:
 4. Command Center and other authorized clients consume the same API.
 5. CodeRepositoryBranches keep production and development execution separate.
 6. Versioned workflows make every declared application surface update automatically.
-7. The Tutorial Helper retrieves this canonical learning path through a small read-only tool and
-   explains it without confusing documentation with live evidence.
+7. The Tutorial Helper retrieves this canonical learning path through structured read-only Tau
+   tools, while the CLI gives people direct access to the same lookup service.
 
-Checkpoint proof: the CLI retrieves canonical checkpoint text, the repository source card and
-CodeRepository-owned skill agree with that behavior, and the deployed helper answers the boundary
-questions truthfully through its runtime Agent surface.
+Checkpoint proof: the CLI and all three Tau tools retrieve equivalent canonical evidence; runtime
+diagnostics report one loaded tutorial extension, three project tools, and no loading errors; the
+repository source card and CodeRepository-owned skill agree with that behavior; and the deployed
+helper uses the semantic tools while answering the boundary questions truthfully through its
+runtime Agent surface.
 
 Maintainers who need to reset and re-verify the deployed product use the separate
 [integration-testing and clean-rebuild procedure](integration-testing.md). It is intentionally

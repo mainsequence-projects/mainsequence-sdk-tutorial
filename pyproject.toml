@@ -13,12 +13,14 @@ dependencies = [
   "mainsequence",
   "pandas>=2.2,<3",
   "uvicorn>=0.34,<1",
+  "websockets>=16,<17",
   "yfinance>=1.5.1,<2",
 ]
 
 [project.scripts]
 mainsequence-tutorial-helper = "mainsequence_sdk_tutorial.tutorial_helper_cli:main"
 mainsequence-tutorial-test = "mainsequence_sdk_tutorial.integration_testing.cli:main"
+mainsequence-tutorial-watch-refresh = "mainsequence_sdk_tutorial.watch_market_refresh:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -41,8 +41,9 @@ accept a CodeRepositoryBranch or Organization Environment selector. To test both
 checkout or worktree for each branch and run the same procedure independently.
 
 The maintenance task still owns checks that require its external integrations: live MCP parity,
-GitHub issue coordination, direct A2A messages, browser execution, and editorial beginner review.
-The generated JSON makes those checks smaller; it does not falsely replace them.
+GitHub issue coordination, deployed Tau-extension diagnostics, semantic project-tool calls, direct
+A2A messages, browser execution, and editorial beginner review. The generated JSON makes those
+checks smaller; it does not falsely replace them.
 
 ## Profiles
 
@@ -205,7 +206,54 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 
 This is only the durable-inventory portion of acceptance. The complete maintenance run must still
 verify API behavior, real data and transformation values, identity/preferences, CORS, one
-API-triggered JobRun, CLI/MCP semantic parity, and the four direct A2A questions on both branches.
+API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, the loaded
+tutorial Tau extension and three-tool catalog, and the four direct A2A questions with semantic
+project-tool evidence on both branches.
+
+## Verify the deployed market-refresh WebSocket
+
+First call the released branch API's `POST /market/refresh` operation and retain its public
+`job_run_uid`. Then run the repository-owned live client from a clean checkout of that same branch:
+
+```bash
+uv run --env-file .env mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
+  --origin https://<STATIC_SITE_UID>.site-dev.main-sequence.app \
+  --code-repository-root .
+```
+
+The command resolves the current Git CodeRepositoryBranch and requires exactly one branch-owned
+FastAPI release. It asks the authenticated Main Sequence API for a fresh one-time ticket bound to
+that release, exact Origin, and `/ws/market-refresh/<JOB_RUN_UID>` path. It consumes the returned
+WebSocket URL and subprotocol as opaque connection values and never prints the ticket.
+
+Passing evidence requires `connection.ready` first, the expected repository branch and JobRun UID
+on every event, at least one terminal application event, and a normal completed connection cycle.
+The route's event payload supplies the platform-authenticated viewer but contains no credential,
+ticket, CodeRepositoryBranch UID, or Organization Environment UID. A successful DeploymentRun does
+not satisfy this check because the shared gateway may still reject upgrades.
+
+Repeat the command once per branch. Also verify the negative boundaries directly against the live
+platform: a replay of the consumed ticket fails, a non-admitted Origin fails, and a JobRun UID from
+the other tutorial branch is rejected. The command deliberately does not accept a release UID,
+branch UID, Environment UID, user UID, or credential argument; those identities resolve through
+the authenticated current branch and platform session.
+
+## Verify the deployed interactive WebSocket
+
+For each branch, request a second fresh ticket for the same FastAPI release and the exact
+`/ws/random-walk` path. Passing live evidence is:
+
+1. the upgrade succeeds from an admitted static-site Origin;
+2. `random_walk.ready` names the authenticated viewer and expected repository branch;
+3. the client sends `{"action": "start"}`;
+4. the API sends `random_walk.started` and at least one `random_walk.point` whose sequence,
+   simulated price, change, and timestamp can populate both a graph and a recent-values table;
+5. the client sends `{"action": "stop"}`;
+6. the API sends `random_walk.stopped` and closes normally.
+
+Also prove that a replayed ticket fails and an invalid command closes with the documented error.
+Do not treat local route tests as this live proof, and do not compare these simulated values with
+the real Yahoo-backed MetaTables.
 
 ## Two-branch completion sequence
 
@@ -216,7 +264,8 @@ Use clean independent worktrees when practical:
 3. Inventory and fully tear down `main`.
 4. Rebuild and accept `main` at one exact commit.
 5. Run the cross-branch isolation checks.
-6. Run the direct A2A suite independently in one fresh session per branch.
+6. Record the Tau extension diagnostics and tool-catalog digest, then run the direct A2A suite
+   independently in one fresh session per branch and require semantic `tutorial_*` tool calls.
 7. Record Gates A through F and the cold-rebuild evidence.
 
 Evidence from one branch never satisfies the other.

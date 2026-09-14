@@ -12,10 +12,15 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
 - The CodeRepository Coding Agent is the `MainSequence Tutorial Helper`. It guides learners through that
   one path from the canonical documentation; it is not a general Main Sequence support agent.
 - Route tutorial questions through the CodeRepository-owned
-  `.agents/skills/tutorial-guidance/SKILL.md` skill. Use the
-  `mainsequence-tutorial-helper` command to retrieve checkpoint text before answering.
-- Treat the helper CLI as read-only documentation retrieval. It does not prove live data,
-  authentication, CodeRepositoryBranch, Job, release, or deployment state.
+  `.agents/skills/tutorial-guidance/SKILL.md` skill. In a durable Tau/A2A
+  session, use the read-only project tools registered by
+  `.tau/extensions/tutorial_tools/extension.py`; in a shell or manual workflow,
+  use the installed `mainsequence-tutorial-helper` CLI. Both surfaces call the
+  same repository-owned lookup service, so do not invoke both for one answer
+  unless the task explicitly requires cross-verification.
+- Treat the helper CLI and Tau project tools as read-only documentation
+  retrieval. They do not prove live data, authentication, CodeRepositoryBranch,
+  Job, release, or deployment state and do not grant new platform permissions.
 - A learner asking whether the current branch deployment or service is working authorizes the
   Tutorial Helper to perform the bounded read-only branch inspection described by the
   `tutorial-guidance` skill. The answer must report the observed branch-owned state; a generic

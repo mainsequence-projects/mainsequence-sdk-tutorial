@@ -5,6 +5,9 @@ from pathlib import Path
 
 CODE_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 AGENT_CARD_PATH = CODE_REPOSITORY_ROOT / ".agents" / "agent_card.json"
+TAU_EXTENSION_PATH = (
+    CODE_REPOSITORY_ROOT / ".tau" / "extensions" / "tutorial_tools" / "extension.py"
+)
 
 
 def test_code_repository_agent_card_references_only_owned_skills() -> None:
@@ -40,7 +43,14 @@ def test_code_repository_agent_card_references_only_owned_skills() -> None:
         }
     ]
 
-    runtime_owned_fields = {"supportedInterfaces", "securitySchemes", "security"}
+    runtime_owned_fields = {
+        "supportedInterfaces",
+        "securitySchemes",
+        "security",
+        "tools",
+        "toolCatalog",
+        "extensionDiagnostics",
+    }
     assert runtime_owned_fields.isdisjoint(card)
 
 
@@ -49,23 +59,35 @@ def test_agent_card_examples_match_the_current_tutorial() -> None:
     examples = [example for skill in card["skills"] for example in skill["examples"]]
     joined_examples = "\n".join(examples)
 
-    assert card["version"] == "1.0.4"
+    assert card["version"] == "1.1.0"
     assert "two updaters" in joined_examples
     assert "each branch deploy its own FastAPI release" in joined_examples
     assert "Is it currently running?" in joined_examples
     assert "DataNode" not in joined_examples
 
 
-def test_agent_instructions_skill_cli_and_tutorial_stay_connected() -> None:
+def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> None:
     agents = (CODE_REPOSITORY_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     skill = (
         CODE_REPOSITORY_ROOT / ".agents" / "skills" / "tutorial-guidance" / "SKILL.md"
     ).read_text(encoding="utf-8")
     tutorial = (CODE_REPOSITORY_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     pyproject = (CODE_REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    extension = TAU_EXTENSION_PATH.read_text(encoding="utf-8")
 
     for text in (agents, skill, tutorial, pyproject):
         assert "mainsequence-tutorial-helper" in text
+    for tool_name in (
+        "tutorial_list_checkpoints",
+        "tutorial_get_checkpoint",
+        "tutorial_search",
+    ):
+        assert tool_name in skill
+        assert tool_name in tutorial
+        assert tool_name in extension
+    assert TAU_EXTENSION_PATH.is_file()
+    assert "sys.path" not in extension
+    assert ".tau/extensions/tutorial_tools/extension.py" in agents
     assert "## Checkpoint 10 — turn the CodeRepository into your helper" in tutorial
     assert "kind: code_repository_coding_agent" in tutorial
     assert "key: tutorial-code-repository-agent" in tutorial

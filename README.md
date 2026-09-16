@@ -27,13 +27,13 @@ the learner never enters an Environment identifier. The API explains that owners
 shows how the same human can have separate Environment-scoped application preferences. After a
 tested code update, each branch-owned FastAPI release can move to the new version automatically.
 The learner compares the two APIs directly and sees that branch identity, data, user preferences,
-Jobs, releases, and agents stay in their own Environment.
+Jobs, releases, and Harness Agents stay in their own Environment.
 
 That release policy is versioned with the CodeRepository under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
 the exact CodeRepositoryBranch that was pushed: FastAPI opts in to automatic redeployment, and the
-Tutorial Helper is declared as an automatically deployed CodeRepository Coding Agent. Both branches
-maintain their own Job, API, and Tutorial Helper.
+Tutorial Helper is declared as an automatically deployed Harness Agent. Both branches maintain
+their own Job, API, and Tutorial Helper.
 
 The one FastAPI release carries the ordinary HTTP routes and two WebSocket lessons. A browser
 obtains a one-time platform ticket for the exact path, then either observes trusted branch-owned

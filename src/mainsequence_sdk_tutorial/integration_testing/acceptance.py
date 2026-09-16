@@ -71,9 +71,9 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             "The branch must own exactly one scheduled market-pipeline Job.",
         ),
         _check(
-            "exact-code-repository-agent",
-            counts[(ResourceKind.AGENT, Component.AGENT)] == 1,
-            "The branch must own exactly one MainSequence Tutorial Helper.",
+            "exact-harness-agent-release",
+            counts[(ResourceKind.RESOURCE_RELEASE, Component.AGENT)] == 1,
+            "The branch must own exactly one MainSequence Tutorial Helper Harness Agent release.",
         ),
     ]
 
@@ -117,12 +117,20 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
         )
     )
 
-    agents = [resource for resource in resources if resource.kind is ResourceKind.AGENT]
+    agents = [
+        resource
+        for resource in resources
+        if resource.kind is ResourceKind.RESOURCE_RELEASE
+        and resource.component is Component.AGENT
+    ]
     checks.append(
         _check(
             "agent-automatic",
-            len(agents) == 1 and agents[0].metadata.get("automatic_deployment") is True,
-            "The Tutorial Helper must have automatic deployment enabled.",
+            len(agents) == 1
+            and agents[0].metadata.get("release_kind") == "harness_agent"
+            and agents[0].metadata.get("automatic_deployment") is True
+            and agents[0].metadata.get("automatic_redeployment_tag_regex") is None,
+            "The Tutorial Helper Harness Agent release must follow every synchronized commit.",
         )
     )
 
@@ -163,8 +171,8 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             "current-images-ready-with-retained-history",
             bool(images)
             and all(image.metadata.get("is_ready") is True for image in images)
-            and {"code_repository_runtime", "code_repository_executor"}.issubset(current_image_roles),
-            "Current runtime and Code Repository Executor images must be ready at the synchronized commit; retained historical images must remain ready.",
+            and "project" in current_image_roles,
+            "The current project image must be ready at the synchronized commit; retained historical images must remain ready.",
         )
     )
     return tuple(checks)

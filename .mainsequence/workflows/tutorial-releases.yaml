@@ -35,3 +35,15 @@ resources:
       enabled: true
       tag_regex: null
     revision_retention_count: 3
+- key: tutorial-harness-agent
+  kind: harness_agent
+  spec:
+    resource_uid: 570980b9-71ac-4e42-bba2-bba35f257d39
+    cpu_request: 250m
+    memory_request: 512Mi
+    spot: false
+    automatic_deployment: true
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
+    revision_retention_count: 3

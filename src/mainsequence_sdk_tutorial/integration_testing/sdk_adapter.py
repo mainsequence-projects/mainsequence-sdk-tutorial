@@ -8,7 +8,6 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import yaml
-from mainsequence.client.agent_runtime_models import Agent
 from mainsequence.client.exceptions import NotFoundError
 from mainsequence.client.metatables.core import MetaTable
 from mainsequence.client.models_foundry import CodeRepository, CodeRepositoryImage
@@ -23,7 +22,6 @@ from mainsequence.client.utils import API_ENDPOINT
 from mainsequence.code_repository_context import get_code_repository_context
 
 from mainsequence_sdk_tutorial.contracts import (
-    CODE_REPOSITORY_AGENT_NAME,
     CODE_REPOSITORY_NAME,
     EXPECTED_CODE_REPOSITORY_UID,
     EXPECTED_REPOSITORY,
@@ -73,10 +71,15 @@ def _workflow_release_sources(code_repository_root: Path) -> dict[tuple[str, str
     document = yaml.safe_load((code_repository_root / WORKFLOW_PATH).read_text(encoding="utf-8"))
     sources: dict[tuple[str, str], str] = {}
     for resource in document.get("resources", []):
-        if resource.get("kind") != "resource_release":
+        resource_kind = str(resource.get("kind") or "")
+        if resource_kind not in {"resource_release", "harness_agent"}:
             continue
         spec = resource.get("spec") or {}
-        release_kind = str(spec.get("release_kind") or "")
+        release_kind = (
+            "harness_agent"
+            if resource_kind == "harness_agent"
+            else str(spec.get("release_kind") or "")
+        )
         resource_uid = str(spec.get("resource_uid") or "")
         key = str(resource.get("key") or "")
         if not release_kind or not resource_uid or not key:
@@ -198,12 +201,13 @@ class SDKIntegrationAdapter:
         for release_summary, release, current_source, is_declared in releases:
             release_uid = _required_uid(release, "ResourceRelease")
             release_kind = _string_value(release.release_kind)
-            component = (
-                Component.API
-                if release_kind == "fastapi" and is_declared
-                else Component.UNDECLARED_RELEASE
-            )
-            related_job_uid = str(release.related_job_uid or "").strip()
+            if is_declared and release_kind == "fastapi":
+                component = Component.API
+            elif is_declared and release_kind == "harness_agent":
+                component = Component.AGENT
+            else:
+                component = Component.UNDECLARED_RELEASE
+            related_job_uid = str(getattr(release, "related_job_uid", "") or "").strip()
             if related_job_uid:
                 release_job_components[related_job_uid] = component
             resources.append(
@@ -217,7 +221,7 @@ class SDKIntegrationAdapter:
                     depends_on_uids=(related_job_uid,) if related_job_uid else (),
                     metadata={
                         "release_kind": release_kind,
-                        "resource_uid": str(release.resource_uid),
+                        "resource_uid": str(getattr(release, "resource_uid", "") or ""),
                         "resource_path": str(current_source.path or ""),
                         "automatic_deployment": bool(release.automatic_deployment),
                         "automatic_redeployment_tag_regex": (
@@ -225,7 +229,9 @@ class SDKIntegrationAdapter:
                             if release.automatic_redeployment_policy
                             else None
                         ),
-                        "cors_allowed_origins": list(release.cors_allowed_origins or []),
+                        "cors_allowed_origins": list(
+                            getattr(release, "cors_allowed_origins", None) or []
+                        ),
                         "workflow_key": workflow_sources.get(
                             (release_kind, str(current_source.path or ""))
                         ),
@@ -269,33 +275,6 @@ class SDKIntegrationAdapter:
                 )
             )
 
-        visible_agents = Agent.filter(
-            organization_environment_uid=environment_uid,
-            agent_type="code-repository-executor",
-        )
-        for agent in visible_agents:
-            if agent.code_repository_branch_uid != branch_uid or agent.name != CODE_REPOSITORY_AGENT_NAME:
-                continue
-            resources.append(
-                InventoryResource(
-                    uid=_required_uid(agent, "Agent"),
-                    kind=ResourceKind.AGENT,
-                    component=Component.AGENT,
-                    name=str(agent.name),
-                    code_repository_branch_uid=branch_uid,
-                    organization_environment_uid=environment_uid,
-                    metadata={
-                        "agent_type": str(agent.agent_type),
-                        "agent_service_uid": agent.agent_service_uid,
-                        "automatic_deployment": bool(
-                            agent.agent_service_automatic_deployment
-                        ),
-                        "llm_provider": str(agent.llm_provider),
-                        "llm_model": str(agent.llm_model),
-                    },
-                )
-            )
-
         images = list(CodeRepositoryImage.filter(related_code_repository_branch_uid=branch_uid))
         for image in images:
             base_image_uid = _optional_uid(image.base_image)
@@ -303,10 +282,10 @@ class SDKIntegrationAdapter:
             base_image_catalog_role = str(
                 getattr(image.base_image, "catalog_role", "") or ""
             )
-            if base_image_uid and not base_image_catalog_role:
-                image_role = "code_repository_executor"
-            elif base_image_catalog_role == "code_repository_base":
-                image_role = "code_repository_runtime"
+            if base_image_catalog_role == "code_repository_base":
+                image_role = "project"
+            elif base_image_uid:
+                image_role = "derived"
             else:
                 image_role = "other"
             resources.append(
@@ -399,10 +378,6 @@ class SDKIntegrationAdapter:
     def _model_and_kwargs(self, resource: InventoryResource):
         if resource.kind is ResourceKind.RESOURCE_RELEASE:
             return ResourceRelease, {}
-        if resource.kind is ResourceKind.AGENT:
-            return Agent, {
-                "organization_environment_uid": resource.organization_environment_uid
-            }
         if resource.kind is ResourceKind.JOB:
             return Job, {}
         if resource.kind is ResourceKind.CODE_REPOSITORY_IMAGE:

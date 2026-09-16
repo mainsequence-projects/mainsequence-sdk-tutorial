@@ -1,6 +1,6 @@
 ---
 name: a2a-communication
-description: Discover an Environment-authorized Main Sequence Agent and use the canonical MCP A2A sender, with exact active caller-session proof for deployed Agent runtimes and a fully documented direct-runtime fallback.
+description: Discover an Environment-authorized Main Sequence Agent and intentionally use the canonical MCP Message-or-Task A2A tool family, with exact active caller-session proof for deployed Agent runtimes and a documented direct-runtime fallback.
 ---
 
 # A2A Communication
@@ -10,19 +10,21 @@ bounded request or when a request explicitly arrives through an A2A channel.
 The workflow is language-neutral and does not require Python or the Main
 Sequence CLI.
 
-Main Sequence MCP advertises the canonical message-only `a2a.send_message`
-sender. It resolves platform objects and runtime access, calls the target
-runtime, and returns the validated response without exposing transport
-credentials to the model. A harness may project the canonical name into its
-local tool namespace; Astro exposes it as `mainsequence__a2a_send_message`.
+Main Sequence MCP advertises the canonical `a2a.send_message`,
+`a2a.get_task`, `a2a.cancel_task`, and `a2a.wait_task` family. The sender
+resolves platform objects and runtime access, calls the target runtime, and
+returns a validated Message or durable Task without exposing transport
+credentials to the model. A harness may project canonical names into its local
+tool namespace; Astro exposes `a2a.send_message` as
+`mainsequence__a2a_send_message`.
 Agent discovery also advertises the fixed `agent.update_runtime` operation
 when persisted evidence proves that the selected Agent needs replacement.
 
-Streaming and durable Task execution remain direct-runtime concerns. The
-explicit direct-runtime construction below remains the complete fallback for
-trusted A2A-capable hosts that do not expose the MCP tool or another
-constrained sender. That fallback follows the runtime contract documented by
-`docs/agents/adr/adr-016-direct-runtime-a2a-communication.md`.
+Streaming remains a direct-runtime concern. Durable Task state and dispatch are
+Django-owned while Astro executes under canonical runtime authorization and the
+existing AgentSession lease. The explicit direct-runtime construction below is
+the fallback for trusted A2A-capable hosts that do not expose the MCP family or
+another constrained sender. It follows ADR-016 and ADR-034.
 
 ## Preferred constrained sender
 
@@ -35,7 +37,8 @@ target conversation uses:
   "agent_uid": "<selected-Agent.uid>",
   "handle_unique_id": "<stable-task-handle>",
   "message": "<bounded request>",
-  "message_id": "<stable-message-id>"
+  "message_id": "<stable-message-id>",
+  "response_kind": "message"
 }
 ```
 
@@ -46,18 +49,48 @@ An existing target conversation uses:
   "agent_uid": "<selected-Agent.uid>",
   "agent_session_uid": "<existing-target-AgentSession.uid>",
   "message": "<bounded request>",
-  "message_id": "<stable-message-id>"
+  "message_id": "<stable-message-id>",
+  "response_kind": "message"
 }
 ```
 
-`agent_uid` is required and is copied from the selected `Agent.uid`. Exactly one session selector
-is present: `handle_unique_id` for a new conversation or `agent_session_uid` for a continuation.
-The host tool owns session resolution and constructs the A2A transport envelope shown under
-Request Construction.
+For durable asynchronous work, use:
+
+```json
+{
+  "agent_uid": "<selected-Agent.uid>",
+  "handle_unique_id": "<stable-task-handle>",
+  "message": "<bounded request>",
+  "message_id": "<stable-message-id>",
+  "response_kind": "task",
+  "completion_policy": "poll"
+}
+```
+
+`response_kind` is required for every controlled MCP call and has no default.
+Message mode forbids `completion_policy`. Task mode requires
+`completion_policy` equal to `poll` or `resume_caller`; `resume_caller`
+requires verified active caller-session proof. For an initial send,
+`agent_uid` is required and exactly one target-session selector is present:
+`handle_unique_id` for a new conversation or `agent_session_uid` for an
+existing one. The host tool owns session resolution and constructs the A2A
+envelope shown under Request Construction.
+
+Continue an interrupted Task without respecifying its fixed target:
+
+```json
+{
+  "task_uid": "<AgentTask.uid>",
+  "message": "<requested input or authorization result>",
+  "message_id": "<stable-message-id>",
+  "response_kind": "task",
+  "completion_policy": "poll"
+}
+```
 
 For an Agent-originated call, trusted harness code privately injects the exact active caller
 session's UID, lease holder, and lease token through MCP request metadata. Django validates that
-proof against the authenticated coding-agent service and the current unexpired `runtime_run`
+proof against the authenticated Harness Agent release and the current unexpired `runtime_run`
 lease. Caller-session identity is not a model-visible tool argument. A human MCP caller needs no
 Agent caller-session proof; Django creates or reuses a root target session for the authenticated
 User.
@@ -65,8 +98,8 @@ User.
 The MCP catalog identifies protected operations with Tool `_meta`
 `mainsequence.ai/requires-caller-session-proof/v1: true`. A trusted host uses that marker to attach
 the proof under request `_meta` key `mainsequence.ai/caller-session-proof/v1`; it does not infer
-the behavior from a hard-coded tool name. This same host behavior applies to `a2a.send_message`
-and `agent.update_runtime`.
+the behavior from a hard-coded tool name. This same host behavior applies to
+every `a2a.*` operation in this family and to `agent.update_runtime`.
 
 `caller_session_proof_required` means the trusted runtime host failed to attach that private
 provenance. The protected operation has not reached its target authorization or deployment logic.
@@ -112,8 +145,10 @@ authenticates a deployed Agent caller but never selects the deployment target.
 9. Consume the returned `message` directly or follow the returned `task` using
    its documented lifecycle operations.
 
-For the canonical MCP sender or a constrained host sender, steps 5 through 9 are one tool operation
-after candidate selection. The detailed steps remain the fallback implementation contract.
+For the canonical MCP sender or a constrained host sender, steps 5 through 9
+are one `a2a.send_message` operation after candidate selection. Durable Task
+state is then read, waited on, or canceled through the corresponding Task tool.
+The detailed steps remain the fallback implementation contract.
 
 The `AgentSession.uid` is the durable conversation context. Runtime locations
 and credentials are ephemeral and must be resolved again when they expire or
@@ -121,13 +156,13 @@ the runtime changes.
 
 Treat the returned `rpc_url` as an opaque location. Do not construct it from a
 service name, tenancy, environment, numeric identifier, or remembered
-subdomain; the platform binds runtime access to the canonical coding-agent
-service UID.
+subdomain; the platform binds runtime access to the canonical `harness_agent`
+ResourceRelease UID.
 
 Treat each runtime-access result as one atomic bundle:
-`{rpc_url, token, coding_agent_service_uid}`. Never combine a remembered URL,
+`{rpc_url, token, resource_release_uid}`. Never combine a remembered URL,
 token, or service UID with any field from another resolution. Cache/group
-identities must include Organization Environment UID, Agent UID, and service
+identities must include Organization Environment UID, Agent UID, and release
 or session UID; an `Astro` display label or handle string is not an identity.
 If the active Environment changes, resolve the Environment-owned Agent/session
 and the entire runtime-access bundle again.
@@ -136,8 +171,8 @@ and the entire runtime-access bundle again.
 
 Agent discovery always has one Organization Environment boundary. Human/local
 `agent.list` and `agent.search` calls require
-`organization_environment_uid`; authenticated deployed coding-agent runtimes
-omit it because Django derives the Environment from the exact service target.
+`organization_environment_uid`; authenticated deployed Harness Agent runtimes
+omit it because Django derives the Environment from the exact release target.
 Both paths return only Code Repository Coding Agents
 whose persisted CodeRepositoryBranches belong to that environment. For a human or
 local MCP caller, call `organization_environment.list`, present each visible
@@ -306,9 +341,12 @@ URI:
 A2A-Extensions: https://mainsequence.ai/a2a/extensions/response-kind/v1
 ```
 
-Do not send the removed `returnImmediately` Boolean. Do not send
-`responseKind` on `message:stream`, because streaming already selects a
-different result contract.
+For Task mode, set `configuration.responseKind` to `task` and independently set
+the standard `configuration.returnImmediately` field to `true` for the
+controlled asynchronous flow. `returnImmediately` does not select Task mode;
+the response-kind v1 field does. Do not send `responseKind` on
+`message:stream`, because streaming already selects a different result
+contract.
 
 ### Requester and responder direction
 
@@ -336,9 +374,9 @@ or Task objects.
   response parts. The result must have the responder direction (`ROLE_RESPONDER`),
   and its `contextId` must equal the target AgentSession UID.
   An empty successful answer is a runtime contract failure.
-- For `task`, require a valid `task` result, preserve its ID and context ID, and
-  use task get/wait/cancel operations until a terminal state when the caller
-  needs completion.
+- For `task`, require a valid `task` result and preserve its ID, context ID, and
+  backend Task UID. Use `a2a.get_task`, `a2a.wait_task`, or
+  `a2a.cancel_task`; the UID is an authorized selector, never bearer authority.
 - Treat a response whose kind differs from the requested kind as a protocol
   error; never reinterpret it silently.
 - Validate strict JSON before using it as structured input.

@@ -8,7 +8,7 @@ WORKFLOW_PATH = Path(".mainsequence/workflows/tutorial-releases.yaml")
 def test_release_workflow_keeps_all_releases_automatic() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 
-    assert document["api_version"] == "2.2.0"
+    assert document["api_version"] == "2.3.0"
     resources = document["resources"]
 
     pipeline_jobs = [resource for resource in resources if resource["kind"] == "job"]
@@ -63,19 +63,8 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         assert "related_image_uid" not in release["spec"]
 
 
-def test_workflow_declares_automatically_deployed_tutorial_agent() -> None:
+def test_workflow_contains_no_retired_resource_kinds() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
-    agent_resources = [
-        resource
-        for resource in document["resources"]
-        if resource["kind"] == "code_repository_coding_agent"
-    ]
+    resource_kinds = {resource["kind"] for resource in document["resources"]}
 
-    assert len(agent_resources) == 1
-    assert agent_resources[0]["key"] == "tutorial-code-repository-agent"
-    agent_spec = agent_resources[0]["spec"]
-    assert agent_spec["automatic_deployment"] is True
-    assert agent_spec["automatic_redeployment_policy"]["tag_regex"] is None
-    assert "code_repository_branch_uid" not in agent_spec
-    assert "code_repository_image_uid" not in agent_spec
-    assert "code_repository_executor_image_uid" not in agent_spec
+    assert resource_kinds <= {"job", "resource_release", "harness_agent"}

@@ -51,6 +51,12 @@ values with a cursor; do not edit the opaque cursor or change bound filters.
 When `truncation_reason` is `result_limit` or `candidate_limit`, narrow or split
 the time range instead of restarting the same broad search repeatedly.
 
+`job_run.search_logs` rows also include the current `job_uid`,
+`code_repository_uid`, `code_repository_name`, `code_repository_branch_uid`,
+and `code_repository_branch_name`. Repository fields can be null for
+BaseJob-only runs. Use these fields for navigation, not as snapshot provenance;
+use `revision_context` for claims about the producing revision.
+
 For example, search all authorized JobRuns for exact error-level records in
 one Environment with:
 

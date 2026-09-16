@@ -1,6 +1,6 @@
 ---
 name: resource-release
-description: Create, configure, deploy, inspect, and delete Main Sequence ResourceReleases through the canonical MCP operations, including combined REST/WebSocket FastAPI applications, browser-origin preflight, and the platform static-site wildcard default. Use for runtime or static-site release discovery, creation, deployment, DeploymentRun observation, and explicit cleanup.
+description: Create, configure, deploy, inspect, and delete Main Sequence ResourceReleases through canonical MCP operations, including ordinary FastAPI applications and Static Sites, while recognizing workflow-owned Harness Agent releases.
 ---
 
 # Main Sequence Resource Release
@@ -70,15 +70,23 @@ lookup, or ownership inference. The release operation accepts only the
 canonical code-repository-image UID where documented; backend catalog selection never
 asks the caller for a public-image UID.
 
-The public release kinds are:
+The public direct-create release kinds are:
 
-- `agent`, meaning a runtime ResourceRelease and not a CodeRepository Coding Agent;
 - `fastapi`; and
 - `static_site`.
 
-Main Sequence-managed Streamlit dashboard deployment is retired. Stop if a
-request or repository workflow declares `streamlit_dashboard`; do not translate
-it to another release kind, infer a replacement, or use a legacy launcher.
+Main Sequence-managed Streamlit dashboard deployment and the Google ADK
+`agent` ResourceRelease are retired. Stop if a request or repository workflow
+declares `streamlit_dashboard`, `agent`, or `code_repository_coding_agent`; do
+not translate an existing release, infer a replacement, or use a legacy
+launcher.
+
+`harness_agent` is a third persisted release kind, but it is created only from
+the repository workflow `kind: harness_agent`. It is not selectable through
+public `resource_release.create`. The workflow backend creates the Agent
+identity, persists `release_kind=harness_agent`, and binds the two. The caller
+never supplies `agent_uid`, `release_kind`, or a FastAPI declaration for that
+workflow intent.
 
 Every ResourceRelease belongs to one exact CodeRepositoryBranch. Use the public
 CodeRepositoryBranch UID for branch-scoped discovery and never substitute a logical
@@ -123,7 +131,7 @@ and code revision:
    state establishes whether it is ready or failed.
 4. Verify the source kind, image CodeRepositoryBranch, frozen commit, digest-pinned
    output, and read-only verified source provenance are compatible with the
-   intended `agent` or `fastapi` release.
+   intended `fastapi` release.
 
 The backend admits code-repository source only after proving that the full commit is
 reachable from the exact CodeRepositoryBranch ref, then supplies every provider one
@@ -273,9 +281,12 @@ change it.
 
 Call `resource_release.create` once with the exact discriminated request:
 
-- runtime kinds use `resource_uid` and `related_image_uid`;
+- the `fastapi` runtime kind uses `resource_uid` and `related_image_uid`;
 - `static_site` uses `code_repository_branch_uid`, `name`, and only currently
   advertised static configuration.
+
+Do not use direct create for a Harness Agent. Use the
+`code-repository-workflows` skill and one `kind: harness_agent` declaration.
 
 Creation uses the canonical authorization, credit, validation, persistence,
 and asynchronous initial-deployment behavior. A successful create response
@@ -293,13 +304,12 @@ determine the image requirement:
 | Workflow declaration for a runtime release | Disabled | `related_image_uid` is required and selects the explicit verified code-repository image. |
 | Static-site release | Either | No caller-supplied runtime image UID is needed. The backend owns the static-site build. |
 
-Runtime releases are `fastapi` and runtime `agent` ResourceReleases. For the
-workflow path, effective automatic deployment is
+The runtime release is `fastapi`. For the workflow path, effective automatic deployment is
 enabled by either `automatic_deployment: true` or
 `automatic_redeployment.enabled: true`. Policy eligibility is decided before
 the backend builds or reuses the exact-commit image.
 
-Workflow APIs `2.0.0`, `2.1.0`, and `2.2.0` also accept target-owned non-secret `env_vars` for these
+Workflow APIs `2.0.0`, `2.1.0`, `2.2.0`, and `2.3.0` also accept target-owned non-secret `env_vars` for these
 runtime releases. The backend persists the normalized mapping on the release's
 generated Job before deployment. Omission preserves, an empty list clears, and
 a present list replaces the mapping. This workflow-only adapter does not add a
@@ -310,7 +320,7 @@ Workflow environment values never create, resolve, or mutate platform Secrets,
 Constants, or Organization Environments, and never enter the
 code-repository-image build. Deployment context contains only names, count, and a keyed
 HMAC digest; it never exposes values. Read the `code-repository-workflows` skill and
-use the backend-provided API `2.2.0` template for the exact YAML shape.
+use the backend-provided current API `2.3.0` template for the exact YAML shape.
 
 ## Configure FastAPI Browser Origins
 
@@ -329,7 +339,7 @@ not derive the value from a CodeRepositoryBranch or
 `OrganizationEnvironment`. Retrieve the backend workflow template when
 authoring a workflow; do not copy the development value into production.
 
-Pass the canonical field on create, partial update, or an API `2.2.0`
+Pass the canonical field on create, partial update, or an API `2.2.0` or `2.3.0`
 code-repository workflow declaration only when an explicit override is intended.
 Creation omission uses the platform default. Update or workflow-reconciliation
 omission preserves the stored policy. An explicitly submitted `[]` denies all

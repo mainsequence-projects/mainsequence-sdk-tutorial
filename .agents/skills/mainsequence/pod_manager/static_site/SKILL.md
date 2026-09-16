@@ -13,7 +13,7 @@ Use the complete, version-matched skill bundle shipped by the CodeRepository's
 installed Command Center SDK for frontend implementation.
 
 The MCP server delivers this guidance and approved platform operations. The
-calling coding agent owns local repository inspection, dependency management,
+calling repository agent owns local repository inspection, dependency management,
 source edits, builds, and tests.
 
 ## Preserve The Ownership Boundary
@@ -61,7 +61,7 @@ This skill does not own:
 ## Optional Command Center Navigation Placement
 
 When deployment intent includes a Command Center link, use workflow API
-`2.2.0` and the backend template's nested `navigation_link` shape. Do not add a
+`2.2.0` or `2.3.0` and the backend template's nested `navigation_link` shape. Do not add a
 top-level link resource or create a personal link. The exact declaration must
 be triggered by an active human User resolved from authenticated repository
 action provenance: exact signed provider identity for an ordinary push, or the
@@ -74,7 +74,7 @@ There is no navigation-grant registry or `navigation_link_grant.*` MCP contract.
 The Organization automation identity applies workflow state but is not the
 authorization principal. The tag correlation is identity evidence, not a grant.
 Commit authorship, email, username, uncorrelated bot or deploy-key identity, and
-coding-agent identity are not accepted substitutes for authenticated causal evidence.
+Harness Agent identity is not an accepted substitute for authenticated causal evidence.
 Placement does not grant target access.
 
 The optional `navigation_link.icon_mask_path` points to the exact event-commit
@@ -137,7 +137,7 @@ Before implementing or changing the frontend:
 The installed SDK version is authoritative for frontend behavior. Do not use
 this MCP skill as a substitute for those skills, summarize their contracts
 here, or assume that every static site uses every SDK capability. The local
-coding agent, not MCP, installs dependencies and refreshes CodeRepository skills.
+repository agent, not MCP, installs dependencies and refreshes CodeRepository skills.
 
 ## Use Narrow FastAPI Delegation When The Site Calls An API
 

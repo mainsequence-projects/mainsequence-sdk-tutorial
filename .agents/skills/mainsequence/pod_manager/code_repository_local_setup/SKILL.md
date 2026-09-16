@@ -6,7 +6,7 @@ description: Set up a newly created or existing initialized Main Sequence CodeRe
 # Main Sequence CodeRepository Local Setup
 
 Use this skill after creating a Main Sequence CodeRepository or when a user asks
-to set up an existing CodeRepository on the calling coding agent's machine.
+to set up an existing CodeRepository in the caller's local workspace.
 
 The MCP server supplies authenticated platform state and repository-access
 operations. The calling host owns the local filesystem, Git, SSH private keys,
@@ -232,7 +232,7 @@ MAINSEQUENCE_REFRESH_TOKEN
 MAINSEQUENCE_ENDPOINT
 ```
 
-For a Main Sequence coding-agent runtime, do not use the handoff to convert its
+For a deployed Main Sequence Harness Agent runtime, do not use the handoff to convert its
 access-only principal into a refresh-backed user session. Its deployment
 already injects the existing runtime-credential environment. The user never
 authors that auth mode, credential, CodeRepositoryBranch UID, repository branch, or

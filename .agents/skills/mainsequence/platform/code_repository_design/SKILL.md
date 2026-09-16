@@ -1,6 +1,6 @@
 ---
 name: code-repository-design
-description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected CodeRepository Blueprint. Use for initial CodeRepository design, organization-environment architecture, architectural changes, ontology maintenance, Blueprint review or reconciliation, and implementation handoff across MetaTables, TimeIndexMetaTables, TimeIndexTableUpdaters, jobs, combined REST/WebSocket FastAPI APIs, CLI commands, Tau project tools, code-repository-to-agent skills, and static sites including repository-backed navigation-mask intent.
+description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected Blueprint, including the one branch-owned workspace-installed TAU Harness Agent and standard deployment handoff.
 ---
 
 # Main Sequence CodeRepository Design
@@ -39,6 +39,14 @@ frontend implementation. The MCP `resource-release` skill owns shared release
 creation, configuration, deployment, and state observation; the `static-site`
 skill owns only the static-specific capability and frontend handoff.
 
+For ordinary image inspection, use the MCP `image-local-debugging` skill. A
+Harness Agent is debugged directly from its repository workspace and dependency
+lock, normally with `uv sync` and `uv run ms-tau`; there is no SDK, Astro, or
+executor image to discover or pull. When local execution needs authenticated
+backend access, that skill owns creation of a short-lived development runtime
+grant for the already-created Harness Agent and exact branch. MCP never receives
+the redeemed secret.
+
 When accepted CodeRepository intent requires financial-markets functionality, select
 `ms-markets`, record the selection and rationale in `decisions` and the
 affected components' `depends_on` entries, and defer all financial-market
@@ -64,19 +72,15 @@ Keep these distinctions:
   Environment partitions without duplicating the CodeRepository.
 - Never model a branch-owned object against `CodeRepository` alone and then infer an
   active, default, main, or current branch. Resolve the exact persisted
-  `CodeRepositoryBranch`; all of its Jobs, images, releases, runtimes, CodeRepository Coding
-  Agents, and repository-derived resources stay in that branch's Environment.
+  `CodeRepositoryBranch`; all of its Jobs, images, releases, runtimes, Harness
+  Agent, and repository-derived resources stay in that branch's Environment.
   A commit SHA shared by several branches does not merge their partitions.
-- A CodeRepository Coding `Agent` derives its CodeRepositoryBranch and Organization
-  Environment from the typed Code Repository Executor policy. Agent list/search always
-  selects one Organization Environment and returns only CodeRepository Coding Agents
-  in that boundary. Human and local callers resolve the visible environments
-  with `organization_environment.list` and ask the user to select one before
-  discovery; deployed Astro Orchestrator and Code Repository Executor runtimes
-  use the Environment Django derives from their exact authenticated service
-  target and never ask. They may delegate only to same-Environment typed Code
-  Repository Executors, with persisted parent-session provenance; environment
-  membership is not blanket session or task authorization.
+- A branch can own at most one Harness Agent. Django creates its `Agent`
+  identity, derives the Organization Environment from the exact branch, and
+  binds it to one `harness_agent` ResourceRelease. The user does not provide an
+  Agent UID or select an Environment in deployment intent. Runtime callers use
+  the Environment derived from the authenticated Agent/release binding;
+  environment membership is not blanket session or task authorization.
 - `code_repository.create` establishes the logical CodeRepository and canonical
   production `main` CodeRepositoryBranch and never accepts a branch name. It may accept
   one visible `bootstrap_organization_environment_uid`; the backend derives that
@@ -121,12 +125,14 @@ Keep these distinctions:
   identity through the exclusive public/Organization relation pair, an exact
   full commit for CodeRepository code, optional future exact-event image promotion,
   and an optional schedule. `JobRun` is one execution and freezes that image,
-  digest, and commit before launch. A branch-owned Job,
-  Code Repository Executor, or runtime ResourceRelease may execute only a
+  digest, and commit before launch. A branch-owned Job, Harness Agent, or
+  runtime ResourceRelease may execute only a
   digest-pinned CodeRepository image whose verified source provenance matches the
-  exact CodeRepositoryBranch and commit. The backend admits source only after proving
-  the full commit is reachable from that branch's exact remote ref and then
-  stages one normalized checksummed compressed context in the output tenancy.
+  exact CodeRepositoryBranch and commit. A create request first persists a stable
+  pending image and typed build run without remote repository access. Celery then
+  admits source by cloning once, resolving and proving the full commit is reachable
+  from that branch's exact remote ref, deriving SDK metadata from the same admitted
+  archive, and staging one normalized checksummed compressed context in the output tenancy.
   Every image-build run protects that immutable relational artifact; GCP and
   Azure derive request locations from it, and retries never reclone Git,
   reinterpret provider strings, or choose branch state. CodeRepository authors and
@@ -145,10 +151,16 @@ Keep these distinctions:
   shared images remain preserved. One complete
   `CodeRepositoryImageBuildRun` owns immutable build identity, provider request and
   operation state, a protected exact build-context artifact, reconciliation
-  deadlines, and failure. Preparation commits before provider submission;
+  deadlines, and failure. The run commits before remote preparation, becomes complete
+  before provider submission, and records preparation failure durably;
   database state is the durable queue and Celery is only a wake-up. Generic
   JSON never owns image UIDs, build-context artifact identities, source URIs,
   digests, provider handles, or readiness.
+- A failed CodeRepository Executor DeploymentRun may be retried only by creating
+  a separate correlated manual DeploymentRun from its retained exact commit,
+  configuration identity/snapshot, and verified input-image relations. Never
+  reset the failed row or substitute current branch/default state. The retry
+  mutation is DRF-owned; this skill does not imply an MCP retry tool.
 - Concurrent target services requesting the same exact image build converge on
   one canonical attempt and attach independent parent dependencies. Ambiguous
   submission remains on that attempt during a bounded reconciliation window
@@ -167,8 +179,9 @@ Keep these distinctions:
   policy evaluation and use `source=repository_event` runs. Direct
   ResourceRelease creation remains a separate ready-image-backed
   `source=create`, `operation=deploy` contract.
-- Workflow APIs `2.0.0`, `2.1.0`, and `2.2.0` can carry non-secret target-owned `env_vars` for Jobs,
-  runtime ResourceReleases, and CodeRepository Coding Agents. Static sites use
+- Workflow APIs `2.0.0`, `2.1.0`, `2.2.0`, and `2.3.0` can carry non-secret target-owned `env_vars` for Jobs
+  and ordinary runtime ResourceReleases. Current API `2.3.0` also accepts them
+  for `harness_agent`. Static sites use
   `build_environment`. These literals configure only the declared target or
   its backing Job: they do not create or resolve platform Secrets/Constants,
   select an Organization Environment, write branch-wide configuration, or
@@ -217,7 +230,7 @@ Keep these distinctions:
   Agent administration.
 - `AutomaticRedeploymentPolicy` is target-owned and CodeRepositoryBranch-scoped. It
   refines the automatic-deployment master switch for one standalone Job,
-  ResourceRelease, or CodeRepository Coding Agent; it is never a shared
+  ResourceRelease, or Harness Agent release; it is never a shared
   CodeRepositoryBranch-wide rule. A Job policy controls only future qualifying exact
   repository-event promotions and never means a mutable latest image.
 
@@ -406,7 +419,7 @@ consumer.
 When a component requires process configuration, record the required variable
 names, non-secret value intent, target ownership, and secret exclusions in its
 existing constraints, decisions, dependencies, and acceptance criteria. The
-implementation handoff uses the live `code-repository-workflows` API `2.2.0` template.
+implementation handoff uses the live `code-repository-workflows` API `2.3.0` template.
 Do not add a second Blueprint environment-variable domain or represent a
 workflow literal as a platform Secret/Constant resource.
 
@@ -579,10 +592,11 @@ the connection.
 Do not rebuild producer logic in an API. Reference the TimeIndexTableUpdater or MetaTable
 that owns the data.
 
-When implementation produces a deployable FastAPI, agent-runtime, or static-site
-target, hand the accepted release intent to the
-`resource-release` execution skill. Do not copy the live ResourceRelease
-serializer into the Blueprint.
+When implementation produces an ordinary FastAPI or Static Site target, hand
+the accepted release intent to the `resource-release` execution skill. For a
+Harness Agent, hand the accepted intent to `code-repository-workflows`; its
+`kind: harness_agent` adapter is the only creation path. Do not copy the live
+ResourceRelease serializer into the Blueprint.
 
 API acceptance criteria may require observable runtime behavior, but
 implementation diagnosis belongs to
@@ -669,7 +683,15 @@ Record:
 - optional accepted deployment intent using `automatic_deployment` and the
   nested `automatic_redeployment_policy.tag_regex`; omit the policy to request
   the generated branch-specific SemVer rule, and use explicit null only when
-  every synchronized commit is intended.
+  every synchronized commit is intended; and
+- the project ASGI resource that composes the workspace-installed
+  `ms-tau-sdk`.
+
+The deployment handoff is exactly one workflow resource with
+`kind: harness_agent`. `harness_agent` is also the persisted release kind and
+DeploymentRun target kind. Do not declare FastAPI, `release_kind`, `agent_uid`,
+`agent_type`, a harness selector, or a special runtime image. Django creates
+the Agent identity and binds it to the standard project release.
 
 For every CodeRepository-agent skill, record:
 
@@ -689,9 +711,10 @@ instructions, CodeRepository-owned skill files, optional Tau extension tool
 adapters, and the source card after the Blueprint is accepted and the
 referenced executable behavior exists.
 
-CodeRepository Coding Agent deployment intent never includes a caller-built CodeRepository
-image or Code Repository Executor image. The backend owns both builds; its server-side
-target policy owns later automatic-redeployment eligibility.
+Harness Agent deployment intent never includes a caller-built SDK, Astro, or
+executor image. The backend selects/builds the ordinary project image after
+policy eligibility. A CodeRepositoryBranch can own only one Harness Agent,
+across all workflow files.
 
 ## Design Static Sites
 
@@ -730,11 +753,11 @@ short-lived exact branch/tag/commit correlation for one delivery. A later
 delivery cannot reuse it, and the request must predate delivery receipt. That correlation is causal
 identity evidence, not authorization persistence. Do not treat commit
 authorship, email, username, uncorrelated bot or deploy-key identity,
-coding-agent identity, or the automation identity as audience approval, and do
+Harness Agent identity, or the automation identity as audience approval, and do
 not claim placement grants target access.
 
 When repository-backed mask intent is accepted, the implementation handoff
-uses workflow API `2.2.0` `navigation_link.icon_mask_path`; the Blueprint does
+uses workflow APIs `2.2.0` and `2.3.0` `navigation_link.icon_mask_path`; the Blueprint does
 not copy the path as a deployment field. The only supported asset is at most
 512 KiB and is either a sanitized basic-geometry SVG with a finite positive
 square `viewBox`, or a static square transparent PNG/WebP from 32 x 32 through

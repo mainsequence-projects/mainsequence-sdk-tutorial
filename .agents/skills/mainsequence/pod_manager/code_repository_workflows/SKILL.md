@@ -1,399 +1,156 @@
 ---
 name: code-repository-workflows
-description: Create and validate backend-managed API 2.2.0 deployment declarations under .mainsequence/workflows, including scheduled Job argument vectors and IANA-timezone crontabs, combined REST/WebSocket FastAPI releases, target-owned environment variables, FastAPI browser origins, and authenticated-repository-action-authorized Static Site navigation placement with repository-backed icons.
+description: Create and validate backend-managed API 2.3.0 deployment declarations under .mainsequence/workflows for Jobs, ResourceReleases, Static Sites, and the one branch-owned Harness Agent.
 ---
 
 # Main Sequence CodeRepository Workflows
 
-Code repository workflow files are repository-authored deployment configuration. The
-backend owns parsing, validation, defaults, permissions, and application.
-Clients must not implement a second parser or construct a separate interpreted
-deployment payload.
+Repository workflow files are repository-authored deployment intent. Django owns
+parsing, validation, permissions, exact-commit resolution, image orchestration,
+deployment, and reconciliation. Clients must not implement another parser or
+construct a second interpreted deployment payload.
 
 ## Procedure
 
 1. Identify the exact `CodeRepositoryBranch` public UID.
 2. GET `/api/v1/code-repository-branches/{uid}/workflow-template/`.
-3. Copy and edit the returned YAML using its advertised `api_version`.
-4. POST the proposed `path` and `content` to
+3. Edit the returned YAML using its advertised `api_version`.
+4. POST `path` and `content` to
    `/api/v1/code-repository-branches/{uid}/validate-workflow/`.
-5. Fix every backend validation error before committing.
+5. Fix every validation error before committing.
 6. Save the file as a direct `.yaml` or `.yml` child of
    `.mainsequence/workflows/` and commit it.
-7. Inspect the repository-event action result and any resulting deployment
-   runs. A successful Git commit alone does not prove deployment succeeded.
+7. Inspect the repository-event action and resulting DeploymentRuns. A Git
+   commit alone does not prove that deployment succeeded.
 
-Repository processing is branch-specific. The event repository, exact
-`refs/heads/...` ref, matched CodeRepositoryBranch, and full pushed commit must agree.
-Code-repository-source images are admitted only after the backend proves that full commit
-is reachable from the exact CodeRepositoryBranch ref and builds one normalized,
-checksummed source archive. A provider build must consume that archive; it does
-not clone the repository or choose a branch tip. Any Job or runtime release
-deployed from the workflow may attach only a digest-pinned verified image for
-the same CodeRepositoryBranch and commit. For an automatically managed runtime release,
-the backend—not the workflow author—resolves that image after policy eligibility.
-
-Always retrieve a fresh template when the backend's current or supported
-versions differ from the document version.
-
-The template also carries the active platform FastAPI browser-origin default.
-Development returns `https://*.site-dev.main-sequence.app`; production returns
-`https://*.site.main-sequence.app`. Copy the backend-provided value instead of
-hard-coding development. This platform deployment environment is not an
-`OrganizationEnvironment`.
-
-## Backend-Owned Image Orchestration
-
-The persisted image model is ownership-typed. Platform bases, build tools, and
-executor bundles are `PublicCatalogImage` inputs. Code repository build outputs are
-Organization-owned `CodeRepositoryJobImage` rows. There is no generic persisted
-`Image` resource, manager, UID resolver, or cross-root search. Jobs and
-JobRuns use exclusive public/Organization relations while preserving their
-documented read-only response projections.
-
-Workflow authors never create build attempts, choose provider operations,
-select transient tags, or retry ambiguous submissions. For every image-backed
-target, the backend attaches a typed `DeploymentRunImageDependency` to the
-parent run and prepares one complete `CodeRepositoryImageBuildRun` before contacting
-the provider. The database row is the durable queue; Celery only wakes
-submission or reconciliation. Concurrent Jobs, ResourceReleases, and Code
-Repository Coding Agent stages requesting the same exact build converge on one canonical
-attempt while retaining independent parent dependencies.
-
-Active build, deployment, and JobRun relations block image deletion. Every
-retained runtime `ResourceReleaseRevision` also pins its exact image, including
-rollback revisions that are no longer active or desired. Terminal run history
-retains immutable typed image snapshots and may detach its live relation, so
-run evidence alone never forces an image row to exist forever.
-
-An image UID, URI, digest, provider handle, or readiness value in generic run
-JSON is never authoritative. A build uses an attempt-specific transient tag,
-not `latest`, and becomes executable only after its relational dependency is
-verified with a digest-pinned output. If submission is ambiguous, inspect the
-same DeploymentRun; do not call image creation again.
+Repository processing is branch-specific. The event repository, exact branch
+ref, persisted CodeRepositoryBranch, and full pushed commit must agree. Image
+builds consume one backend-materialized, checksummed archive for that commit;
+providers do not select branch HEAD. Automatically managed targets receive only
+the verified digest-pinned project image selected by the backend.
 
 ## File Contract
 
-- Every file is independent and requires `api_version`, `name`, and
-  `resources`.
-- Version `2.2.0` is current; `2.1.0` and `2.0.0` remain supported. All support `job`,
-  `resource_release`, and
-  `code_repository_coding_agent`. Runtime targets may use target-owned `env_vars`.
-  Versions `2.1.0` and `2.2.0` accept approved Static Site
-  `navigation_link` placement; `2.2.0` adds repository-backed
-  `navigation_link.icon_mask_path`. Pre-`2.0.0` versions are rejected.
-- Each resource has a stable `key`, a supported `kind`, and a typed `spec`.
-- `spec` fields follow the canonical backend create/update endpoint contract.
-- Every runtime or static-site `resource_release` spec may
-  set positive `revision_retention_count`; omission defaults to `3`. Keep it
-  beside `automatic_redeployment`, never inside the tag-promotion policy.
-- The validation endpoint is read-only and uses the same validator as
-  repository processing.
-- Only direct `.yaml` and `.yml` children are processed; nested files and other
-  extensions are ignored.
+- Every file requires `api_version`, `name`, and `resources`.
+- `2.3.0` is current. It accepts `job`, `resource_release`, and
+  `harness_agent`.
+- Older supported versions accept only their backend-advertised kinds. They do
+  not accept `harness_agent`.
+- Every resource requires a stable `key`, supported `kind`, and typed `spec`.
+- Only direct `.yaml` and `.yml` children are processed.
+- Validation is read-only and uses the same validator as event application.
+- Unknown fields are errors. Do not use `scheduled_jobs.yaml`.
 
-Do not maintain `scheduled_jobs.yaml`; it is not a supported input.
-
-For example:
-
-```yaml
-spec:
-  release_kind: static_site
-  name: Markets
-  automatic_redeployment:
-    enabled: true
-    tag_regex: null
-  revision_retention_count: 3
-```
-
-The static frontend accesses an API through its stable release URL and the
-target's backend-selected `active_revision`; do not add API binding syntax,
-revision-selection values, or browser-build release-identity configuration.
-An API promotion does not rebuild a consuming static site.
-
-## Runtime Environment Variables
-
-The current API `2.2.0` template returned by
-`/api/v1/code-repository-branches/{uid}/workflow-template/` includes `env_vars`
-examples. Always preserve that list-of-items shape:
+Target-owned non-secret `env_vars` use this shape:
 
 ```yaml
 env_vars:
-  - name: LOG_LEVEL
-    value: INFO
-  - name: POLL_INTERVAL_SECONDS
-    value: "30"
+  - name: FEATURE_MODE
+    value: conservative
 ```
 
-`env_vars` is accepted for `job`, runtime `resource_release` kinds, and
-`code_repository_coding_agent`. Omission preserves an existing target mapping, an
-empty list clears it, and a present non-empty list replaces it. Static sites
-reject this field because `build_environment` is their separate build-time
-contract.
+Omission preserves existing values, an empty list clears them, and a present
+list replaces them. Static sites use `build_environment` instead. Reserved
+platform credential, runtime, deployment-control, and transport variables are
+rejected.
 
-These are non-secret literals committed to Git. Never place passwords, API
-keys, access tokens, private keys, provider credentials, or signing material
-in `env_vars`. The backend rejects reserved runtime identity/authentication
-names and warns about suspicious names without echoing values.
+## Harness Agent
 
-The mapping belongs only to the declared Job or to the ResourceRelease/Code
-Repository Coding Agent backing Job. Workflow application does not create, resolve,
-shadow, update, or delete platform Secrets, Constants, or Organization Environments,
-and it does not write CodeRepositoryBranch-wide
-configuration. Runtime values never become code-repository-image build inputs.
-The former CodeRepository-create and CodeRepositoryBranch-wide `env_vars` contract is
-retired; this exact target-owned workflow contract is intentionally unchanged.
+Use exactly one `harness_agent` declaration when the branch's project should
+run the workspace-installed `ms-tau-sdk` coding harness.
 
-## Static Site Navigation Placement
+`harness_agent` is the single concept throughout the deployment contract:
 
-A `2.2.0` Static Site declaration may propose a managed Command Center link
-and a repository-backed custom monochrome mask:
+- public workflow kind: `harness_agent`;
+- persisted ResourceRelease kind: `harness_agent`;
+- DeploymentRun target kind: `harness_agent`;
+- runtime label and observability kind: `harness_agent`.
+
+The user does not declare FastAPI. The runtime may reuse the shared ASGI/FastAPI
+deployer internally, but that is not the product kind. The user also does not
+supply an Agent identity. Django creates the `Agent`, derives its Organization
+Environment from the branch, creates the `harness_agent` release, binds both,
+and returns `agent_uid` and `resource_release_uid` as results.
+
+Example:
 
 ```yaml
-navigation_link:
-  label: Markets
-  icon_key: line-chart
-  icon_mask_path: public/navigation-icon.svg
-  is_enabled: true
-  audiences:
-    organization_wide: false
-    team_uids:
-      - "11111111-1111-4111-8111-111111111111"
-    user_uids: []
+api_version: "2.3.0"
+name: repository-runtime
+resources:
+  - key: repository-harness-agent
+    kind: harness_agent
+    spec:
+      resource_uid: "00000000-0000-4000-8000-000000000000"
+      automatic_deployment: true
+      automatic_redeployment:
+        enabled: true
+        tag_regex: null
+      revision_retention_count: 3
+      cpu_request: "1"
+      memory_request: 2Gi
+      spot: false
+      env_vars:
+        - name: TAU_PROFILE
+          value: default
 ```
 
-`icon_key` is always required as the loading/error fallback. `icon_mask_path` is optional
-and has one exact contract:
+Supported `harness_agent.spec` fields are:
 
-- it is a non-empty repository-root-relative POSIX path of at most 1024 UTF-8
-  bytes;
-- it uses `/`, is not absolute, and contains no empty, `.`, `..`, `.git`,
-  backslash, or NUL component;
-- every parent in the exact event-commit checkout is a real directory, and the
-  target is a regular file; no symbolic link is allowed anywhere in the path;
-- the file is at most 512 KiB and contains either a sanitized basic-geometry
-  SVG with a finite positive square `viewBox`, at most 256 elements, and at
-  most 16 nesting levels; or one static square transparent PNG/WebP frame from
-  32 x 32 through 512 x 512 pixels inclusive;
-- raster input contains both fully transparent and visible pixels; and
-- scripts, event handlers, text, style, external references, embedded data,
-  advanced SVG elements, JPEG, opaque raster, and animation are rejected.
+- `resource_uid`;
+- optional `related_image_uid` only for a non-automatic path;
+- `automatic_deployment`;
+- `automatic_redeployment`;
+- `revision_retention_count`;
+- `cpu_request`, `memory_request`, `gpu_request`, `gpu_type`, and `spot`; and
+- `env_vars`.
 
-These are the only accepted formats, dimensions, frame behavior, and file
-size. Do not rely on filename extensions or declared media types. Read-only
-workflow validation checks the path shape; exact file
-existence and content validation occur during repository-event application
-against the immutable event checkout.
+Never put any of the following in that spec:
 
-The Organization automation identity applies workflow state but does not
-authorize its audience. On an ordinary authenticated GitHub push, the backend
-resolves signed numeric `sender.id` through the User's existing GitHub account
-binding. In the canonical default-tag flow, the authenticated branch editor is
-recorded when the backend renders the tag and recovered only by the matching
-short-lived exact branch/tag/commit webhook correlation for one delivery. A
-later delivery cannot reuse it, and the request must predate delivery receipt.
-That record is causal
-identity evidence, not a grant. In either path the backend evaluates the active
-human's current permissions. A navigation
-mutation requires edit access to the exact CodeRepositoryBranch. Organization-wide
-or other-User placement requires Organization administrator access; Team placement
-requires edit access to every affected Team; a branch editor may place a self-only
-link. No grant registry or `navigation_link_grant.*` MCP operation exists.
+- `agent_uid`;
+- `release_kind`;
+- `harness`;
+- `agent_type`;
+- a branch UID;
+- an SDK, executor, or Astro image; or
+- provider/model selection as deployment identity.
 
-Commit authors, emails, usernames, uncorrelated bots or deploy-key pushes, the
-automation identity, and coding-agent identity are not navigation authority.
-Placement never grants Static Site access.
+A CodeRepositoryBranch owns at most one Harness Agent across all workflow
+files. Two declarations are invalid even when their keys, resources, or files
+differ. The backend enforces this during per-file validation, cross-file event
+validation, branch locking, and the database one-to-one relationship.
 
-Omitting `navigation_link` preserves the existing workflow-owned link and
-`navigation_link: null` removes it. Within a present object, omitting
-`icon_mask_path` preserves the stored mask, `icon_mask_path: null` removes
-it, and a path replaces it only when the sanitized content digest differs. An
-exact mask digest no-op neither writes storage nor requires mutation
-authorization. An unresolved push actor, insufficient
-permission, or conflicting ownership blocks only link reconciliation; inspect the
-resource result and correlated DeploymentRun for a sanitized
-`blocks_deployment=false` warning. Malformed fields are blocking workflow
-validation errors. A syntactically valid but missing, unreadable, symlinked,
-non-regular, oversized, or invalid mask preserves the previous navigation
-state and emits a non-blocking warning while Static Site deployment continues.
-A later valid push or redeployment re-resolves the exact-commit mask and
-restores it after the legacy-image hard cut.
-
-## When An Image Is Needed
-
-The workflow target and its effective automatic-deployment setting determine
-whether the declaration needs an image:
-
-| Workflow target | Effective automatic deployment | Image requirement |
-| --- | --- | --- |
-| Job | Either | The workflow never accepts an image or commit selector. The backend creates or reuses the exact image identity for the immutable repository-event commit and keeps the Job non-runnable until it is verified and digest-pinned. |
-| Static site | Either | No runtime image UID is needed. The backend owns the static-site build. Optional `navigation_link.icon_mask_path` is a bounded monochrome presentation asset, not a runtime image selector. |
-| CodeRepository Coding Agent | Either | No code-repository-image or CodeRepository Executor image UID is needed. The backend builds the verified image chain. |
-| Runtime ResourceRelease (`fastapi` or runtime `agent`) | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it. |
-| Runtime ResourceRelease (`fastapi` or runtime `agent`) | Disabled | `related_image_uid` is required and selects the explicit verified code repository image. |
-
-For a workflow runtime release, effective automatic deployment is enabled by
-either `automatic_deployment: true` or `automatic_redeployment.enabled: true`.
-The direct `resource_release.create` MCP operation has a different initial
-deployment contract; read the `resource-release` skill before using it.
-
-Stop if a workflow declares `release_kind: streamlit_dashboard`. Managed
-Streamlit deployment is retired and must not be translated to another target.
+Automatic deployment builds/selects the ordinary project image for the exact
+event commit, creates an immutable ResourceReleaseRevision, and deploys it
+through the standard DeploymentRun and Knative lifecycle. It never bootstraps
+or overlays a separate coding-agent image.
 
 ## Jobs
 
-Every workflow Job declaration must include explicit future-promotion intent:
+A Job spec may identify an existing Job by `uid`, or declare its name,
+description, execution path, schedule, command arguments, compute, timeout,
+placement, and automatic-redeployment intent. Do not submit an image UID or
+commit selector for a workflow-managed Job. Django resolves the exact project
+image after policy eligibility.
+
+`scheduled_command_args` is an argument vector, not a shell string:
 
 ```yaml
-- key: daily-prices
-  kind: job
-  spec:
-    name: Daily Prices
-    description: Refresh the daily prices dataset.
-    execution_path: jobs/daily_prices.py
-    cpu_request: "1"
-    memory_request: "2"
-    max_runtime_seconds: 3600
-    scheduled_command_args:
-      - sync
-      - --scheduled
-    automatic_redeployment:
-      enabled: true
-      tag_regex: null
+scheduled_command_args:
+  - python
+  - -m
+  - project.jobs.refresh
 ```
 
-`execution_path` must be repository-relative and end in `.py` or `.yaml`.
-Notebook files may remain CodeRepository resources, but `.ipynb` is not a Job
-launch format and workflow validation rejects it without conversion.
+`task_schedule` uses the backend-advertised crontab fields and an IANA timezone.
+Validate it through Django rather than reproducing cron rules locally.
 
-`description` is optional human-readable metadata. Omission preserves an
-existing Job description during reconciliation, and an explicit empty string
-clears it. It never affects runtime or deployment identity.
+## Resource Releases
 
-`scheduled_command_args` is optional persisted Job configuration. Omission
-preserves the existing list, an explicit empty list clears it, and a non-empty
-list replaces it. Every item is one exact string argument. Do not trim,
-deduplicate, split, merge, or parse the values; empty and whitespace-only
-strings, repeated flags, leading hyphens, and embedded spaces are preserved.
-Raw strings, null, and non-string items are invalid.
+Use `resource_release` for ordinary API or Static Site products. The user must
+declare the product discriminator for this generic kind.
 
-Each scheduler-created JobRun snapshots the current list into its own
-`command_args`; later workflow changes affect only future scheduled runs.
-Manual starts do not inherit this list. Their omitted `command_args` remain
-empty and an explicit manual list remains authoritative for that run.
-
-During the one-way lean-Python ABI cutover, the backend maintenance lock may
-temporarily reject workflow-owned Python image preparation or deployment. Do
-not change the declaration, select a legacy image, or retry through a different
-launcher; inspect the durable deployment state and wait for the lock to clear.
-
-Do not add a client-selected image UID, commit hash, or
-`code_repository_branch_uid`. The backend owns the exact CodeRepositoryBranch and immutable
-repository-event commit. On first application it creates or reuses the exact
-`CodeRepositoryJobImage`, persists the Job pointing to that identity, disables any
-schedule until the artifact is ready, and activates only after verified
-digest-pinned readiness. This exact initial image is required whether future
-automatic redeployment is enabled or disabled.
-
-`automatic_redeployment.enabled` controls only later qualifying immutable
-repository events. `tag_regex: null` admits every otherwise-valid event while
-enabled; a non-null regex full-matches an exact tag snapshot. It never means
-branch HEAD, a registry `latest` tag, an omitted image, or client-side Git
-selection. Each JobRun freezes the selected image UID, digest, and commit
-before launch and is unaffected by later promotions.
-
-## CodeRepository Coding Agent
-
-Use one `code_repository_coding_agent` declaration when the current CodeRepositoryBranch
-itself must be deployed as a CodeRepository Executor coding agent. The backend derives
-the CodeRepositoryBranch and `agent_type=code-repository-executor`; do not put either selector
-in the spec. A CodeRepositoryBranch can have only one such declaration across all
-workflow files.
-
-The spec accepts the canonical CodeRepository Executor LLM, compute,
-`automatic_deployment`, and `automatic_redeployment_policy` fields. Never add
-`harness`. Harness is registered by the selected backend deployment and exposed
-later as read-only service metadata; it is not user-selectable deployment
-input.
-
-```yaml
-- key: code-repository-agent
-  kind: code_repository_coding_agent
-  spec:
-    llm_provider: openai
-    llm_model: gpt-5.4
-    llm_thinking: medium
-    cpu_request: 250m
-    cpu_limit: "1"
-    memory_request: 512Mi
-    memory_limit: 2Gi
-    automatic_deployment: true
-    automatic_redeployment_policy:
-      tag_regex: null
-    env_vars:
-      - name: CODE_REPOSITORY_OPERATING_MODE
-        value: review
-```
-
-Prepare `.agents/agent_card.json`, repository-owned skills, and repository
-instructions through the separate `code-repository-to-agent` skill before declaring
-deployment. Repository preparation and runtime deployment remain separate
-validation steps.
-
-A CodeRepository Coding Agent workflow declaration does not need a CodeRepositoryBranch
-code-repository-image UID, a CodeRepository Executor image UID, or a prebuilt image. The
-deployment service builds the verified code-repository-image and executor-image chain,
-so `code_repository_image.create` is not a prerequisite.
-
-For Job `task_schedule` declarations, include `schedule.timezone` on every
-crontab using a canonical IANA identifier such as `UTC` or `Europe/Vienna`.
-Cron fields are wall-clock values in that zone; do not pre-convert them to a
-fixed UTC offset. Interval schedules must omit timezone. Reconciliation of a
-historical declaration that omits timezone preserves the existing Job's
-effective zone, but new workflow declarations should be explicit.
-
-## Application Semantics
-
-A valid file creates or updates only the resources it declares. Removing a
-resource declaration or deleting a file does not delete an existing backend
-resource. Use that resource's explicit delete operation when deletion is
-intended. There is no prune or strict-delete mode.
-
-Files are processed independently. An invalid file is not applied and does not
-block another valid file. Git commit SHA, file path, and blob hash identify the
-document version; repository-event action results record processing status.
-A successful workflow parse or source commit is not build or deployment
-success. Inspect the code-repository-image provenance/build state and resulting
-DeploymentRun independently.
-
-Workflow files never declare build-context storage or provider source
-locations. For every backend-derived code repository or executor image, the platform
-freezes the exact compressed context as a checksum-verified relational artifact
-before it commits the build attempt. GCP and Azure derive their request source
-from that artifact; a retry never re-reads branch HEAD or asks the workflow
-author for a bucket, URI, credential, or image selector.
-
-## ResourceRelease Automatic Redeployment
-
-A FastAPI application may expose ordinary HTTP/REST routes and
-FastAPI/Starlette WebSocket routes from the same application factory. Declare
-that combined application once as one `resource_release` with
-`release_kind: fastapi`. The indexed `resource_uid` identifies the source that
-loads the one FastAPI instance; both transports use the same exact-event image,
-immutable release revision, stable release URL, Knative Service, Uvicorn
-process, and DeploymentRun.
-
-Do not add another resource, release kind, `websocket_enabled` field, gateway
-field, protocol-adapter field, ping/message/compression fields, or ticket
-settings. WebSocket protocol support is an unconditional property of the
-standard FastAPI runtime; Django, Pod Deployment Orchestrator, and
-infrastructure own its connection policy and gateway rollout.
-`automatic_redeployment.enabled`
-and `tag_regex` decide whether later exact repository events promote the whole
-FastAPI application; they do not enable WebSocket transport.
-
-One automatic declaration therefore looks the same whether it contains only
-REST routes, only WebSocket routes, or both:
+FastAPI example:
 
 ```yaml
 - key: orders-api
@@ -401,91 +158,87 @@ REST routes, only WebSocket routes, or both:
   spec:
     release_kind: fastapi
     resource_uid: "00000000-0000-4000-8000-000000000002"
+    automatic_deployment: true
     automatic_redeployment:
       enabled: true
       tag_regex: null
-    cors_allowed_origins:
-      - "https://*.site-dev.main-sequence.app"
+    revision_retention_count: 3
 ```
 
-The first eligible application creates the existing `source=create`,
-`operation=build_and_deploy` run; later eligible commits create the existing
-`source=repository_event` run. Both reuse the public
-`resource_release.fastapi.build_and_deploy` pipeline and deploy the combined
-application atomically. A failed candidate leaves the previous active
-revision serving. Revision promotion may drain or disconnect existing sockets;
-clients reconnect through the stable release URL, and browser clients obtain a
-new one-time ticket for every connection.
+A single FastAPI application factory may expose both HTTP and WebSocket routes.
+Do not create a second release or add a `websocket_enabled` field. Platform
+transport, gateway, ticket, and timeout policy remains backend-owned.
 
-Use the file-only `automatic_redeployment` block when future repository events
-should redeploy a ResourceRelease:
+Static Site example:
+
+```yaml
+- key: command-center
+  kind: resource_release
+  spec:
+    release_kind: static_site
+    name: Command Center
+    root_directory: web
+    framework: vite
+    output_directory: dist
+    routing_mode: spa
+    automatic_deployment: true
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
+    revision_retention_count: 3
+```
+
+Static sites do not accept `env_vars` or a runtime image. Use the declared
+`build_environment` contract. Navigation placement and repository-backed icon
+mask fields are accepted only for the workflow versions advertised by the
+fresh backend template.
+
+The retired `agent`, `streamlit_dashboard`, and
+`code_repository_coding_agent` discriminators are invalid and must not be
+translated.
+
+## Automatic Redeployment
+
+`automatic_deployment` is the target's master switch.
+`automatic_redeployment` controls later repository-event eligibility:
 
 ```yaml
 automatic_redeployment:
   enabled: true
-  tag_regex: null
+  tag_regex: "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
 ```
 
-`enabled` maps to the canonical automatic-deployment switch. `tag_regex`
-configures the automatic-redeployment target policy; `null` accepts every
-commit while enabled. Omitting the block preserves the existing configuration.
+Omit the nested policy to use the backend-generated branch-specific SemVer
+rule. Use explicit `tag_regex: null` only when every synchronized commit should
+be eligible. Matching uses exact short tag names and full-match semantics.
+Manual deployment does not silently enable automatic deployment.
 
-For a runtime `resource_release` with effective automatic deployment enabled,
-`related_image_uid` is not needed:
+For an automatically managed Job, FastAPI release, or Harness Agent, omit
+`related_image_uid`; the backend resolves the exact project image. A disabled
+ordinary FastAPI release requires its explicitly selected verified project
+image. Static sites have their own build path.
 
-- provide `resource_uid` without waiting for an image;
-- if a legacy file supplies `related_image_uid`, the backend ignores it before
-  UUID parsing or image lookup, so even a stale or invalid value has no effect;
-- workflow application creates or reuses the exact event image identity and
-  never materializes an image-less executable backing Job; and
-- initial application creates one canonical `source=create`,
-  `operation=build_and_deploy` run and waits for that image when necessary.
+## Runtime Environment And Secrets
 
-The later generic ResourceRelease repository handler evaluates policy and
-deploys only for later immutable repository events.
-An ineligible event performs no image work.
-The exact image already attached during initial creation makes the same event
-commit idempotent rather than creating a second run. An exact pending image
-identity is desired state, not proof of deployment;
-only an attached verified digest-pinned image establishes the deployed commit.
+Workflow YAML can contain only non-secret target configuration. Never place API
+keys, tokens, passwords, private keys, runtime credentials, registry grants, or
+secret references in it. Use the platform-owned secret and credential flows.
 
-When automatic deployment is disabled, use the existing explicit image-backed
-runtime contract and provide `related_image_uid`.
+Harness Agent local debugging runs directly from the project workspace, for
+example `uv sync` followed by `uv run ms-tau`. If local code needs authenticated
+platform access, request a short-lived development grant for the already-created
+Harness Agent and branch. MCP never receives or persists the redeemed secret.
 
-A runtime release may also carry target-owned process configuration:
+## Observation And Failure Handling
 
-```yaml
-- key: orders-api
-  kind: resource_release
-  spec:
-    release_kind: fastapi
-    resource_uid: "00000000-0000-4000-8000-000000000002"
-    automatic_redeployment:
-      enabled: true
-      tag_regex: null
-    cors_allowed_origins:
-      - "https://*.site-dev.main-sequence.app"
-    env_vars:
-      - name: PUBLIC_MARKET
-        value: XNYS
-```
+After application, inspect the workflow result and referenced DeploymentRun.
+Pending image dependencies, queued/running provider work, candidate revisions,
+readiness, and activation are separate durable states. Do not repeat create
+calls after an ambiguous provider response; reconcile the existing run.
 
-Deployment history records only sorted variable names, count, and a keyed
-HMAC digest. Repository-event action results do not retain normalized content
-or environment values.
+A failed desired revision does not displace a prior ready active revision.
+Retained revisions keep their exact image dependencies until canonical
+retention cleanup removes them.
 
-For a newly created FastAPI release, omitting `cors_allowed_origins` persists
-the active platform default. For an existing workflow-owned release, omission
-preserves its policy. An explicit `[]` denies all browser origins, and a
-non-empty list replaces the policy. A changed policy is persisted during
-reconciliation but requires a subsequent deployment before the running
-FastAPI launcher emits matching CORS headers. The workflow never sets the
-reserved `FASTAPI_CORS_ALLOW_ORIGINS` environment variable.
-
-## Stop Conditions
-
-Stop and request direction when the target CodeRepositoryBranch is ambiguous, the
-backend rejects the document version or resource kind, a requested field is
-absent from the accepted template and canonical endpoint contract, or an apply
-result is ambiguous. Do not work around validation by reproducing backend
-defaults or deployment logic in the client.
+When validation fails, report exact backend paths and error codes. Do not invent
+a corrected branch, resource UID, image, Agent UID, or deployment kind.

@@ -1254,7 +1254,7 @@ source, and make no platform changes.
 
 ### Give the deployed agent structured Tau tools
 
-The Code Repository Executor runs Tau, the agent runtime. Tau discovers repository-owned
+The Harness Agent runtime uses Tau and discovers repository-owned
 extensions under `.tau/extensions/`. This tutorial registers three narrow operations:
 
 | Tool name | Input | What comes back |
@@ -1274,7 +1274,7 @@ retrieve repository documentation, run with the agent's existing identity and pe
 grant no additional platform access. The source card also does not list their schemas: Tau loads
 those schemas from `.tau/extensions/tutorial_tools/extension.py` when it starts a durable session.
 
-### Inspect the CodeRepository coding-agent definition
+### Inspect the Harness Agent definition
 
 The CodeRepository owns these source files:
 
@@ -1283,6 +1283,9 @@ AGENTS.md
 .agents/agent_card.json
 .agents/skills/tutorial-guidance/SKILL.md
 .tau/extensions/tutorial_tools/extension.py
+api/tau/main.py
+pyproject.toml
+uv.lock
 src/mainsequence_sdk_tutorial/tutorial_lookup.py
 src/mainsequence_sdk_tutorial/tutorial_helper_cli.py
 ```
@@ -1299,60 +1302,69 @@ The managed skills under `.agents/skills/mainsequence/` are different. They teac
 how to work with the platform, but they are not capabilities advertised by this CodeRepository's source
 card.
 
-### Declare and deploy the helper with the CodeRepository workflow
+### Build and deploy the helper as a Harness Agent
 
-The versioned CodeRepository workflow is the deployment source of truth for the helper. It declares the
-helper beside the other branch-owned application surfaces in
-`.mainsequence/workflows/tutorial-releases.yaml`. Open that file and find this resource:
+The helper runs from the same versioned workspace as the rest of the tutorial. Add the Harness
+Agent SDK to that workspace:
 
-```yaml
-- key: tutorial-code-repository-agent
-  kind: code_repository_coding_agent
-  spec:
-    llm_provider: openai-codex
-    llm_model: gpt-5.3-codex-spark
-    llm_thinking: medium
-    automatic_deployment: true
-    automatic_redeployment_policy:
-      tag_regex: null
+```bash
+uv add ms-tau-sdk
 ```
 
-`openai-codex` selects the platform-managed Codex sign-in credential for the user who owns the
-agent session. The runtime receives that credential through the platform's delegated credential
-exchange; you do not place an API key in this repository or in workflow environment variables.
-The model name is the matching Code Repository Executor default supported by that credential.
+The dependency is recorded in `pyproject.toml`, and `uv.lock` records the complete environment used
+to build the branch's project image. The repository exposes the SDK application through
+`api/tau/main.py`:
 
-`kind: code_repository_coding_agent` tells repository processing to build and deploy the agent surface for
-this CodeRepositoryBranch. Both `main` and `development` declare this resource in their own branch version
-of the workflow. The backend therefore creates and maintains two independent branch-owned helpers,
-even though they share the same source card and display name. `automatic_deployment: true` keeps
-each durable agent eligible to follow later repository versions. Here `tag_regex: null`
-intentionally accepts every synchronized commit, so a change to the tutorial, its shared lookup
-service, Tau extension, or agent instructions can update the helper without a separate deploy
-action. The extension needs no extra field in this workflow: the backend and Code Repository
-Executor own Tau-tool enablement and discovery.
+```python
+from ms_tau_sdk import create_app
 
-The complete workflow also records the supported compute limits. Do not copy an old workflow
-example or invent its fields. Retrieve the current template for the exact CodeRepositoryBranch and use
-the backend's read-only validator before committing. This CodeRepository uses workflow API `2.2.0` for
-the CodeRepository Coding Agent and the FastAPI browser-origin policy.
+app = create_app()
+```
 
-Run the local code checks and sync the repository using the same exact-revision discipline from
-checkpoint 8. The pushed workflow tells the backend to build the Code Repository Executor image and deploy
-the agent. That executor image adds the coding-agent runtime to the verified CodeRepository source. It
-inherits the pushed CodeRepositoryBranch and source provenance; it does not clone or choose another
-branch. The backend derives the Organization Environment from that CodeRepositoryBranch, so neither you
-nor the agent card enters an Environment UID.
+Synchronize this entrypoint first. Main Sequence indexes it as a branch-owned FastAPI resource and
+returns its public resource UID. That discovered UID connects the repository file to the Harness
+Agent declaration; it is evidence from the synchronized branch rather than a value invented while
+writing the workflow.
+
+The versioned deployment intent lives beside the branch's Job and application API in
+`.mainsequence/workflows/tutorial-releases.yaml`:
+
+```yaml
+- key: tutorial-harness-agent
+  kind: harness_agent
+  spec:
+    resource_uid: 570980b9-71ac-4e42-bba2-bba35f257d39
+    cpu_request: 250m
+    memory_request: 512Mi
+    spot: false
+    automatic_deployment: true
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
+    revision_retention_count: 3
+```
+
+This CodeRepository uses workflow API `2.3.0`. When the workflow is applied, Main Sequence creates the
+branch-owned Agent identity and Harness Agent release, binds them to the indexed Tau resource, and
+deploys the branch's ordinary project image at the exact synchronized commit. `main` and
+`development` therefore receive independent helpers built from their own branch source and
+Environment.
+
+`automatic_deployment: true` activates repository-event deployment. The nested policy accepts
+every synchronized commit, so a later correction to the tutorial, lookup service, Tau extension,
+or agent instructions creates a new immutable release revision automatically. The learner proves
+redeployment by synchronizing a later commit and observing a successful Harness Agent
+DeploymentRun whose commit equals that new Git commit.
 
 The committed `.agents/agent_card.json` is the **source card**. The deployed runtime produces the
 complete A2A Agent Card by adding its real interface URLs, protocol information, security
 requirements, and supported runtime capabilities. Do not place guessed versions of those fields
 in the repository.
 
-The declaration and deployment are still separate proofs even though one workflow connects them.
-Seeing the files locally proves only that the source definition exists. A successful repository
-workflow action, ready executor image, successful agent deployment run, and runtime Agent Card
-prove that the platform surface exists. A Git push by itself is not deployment proof.
+The declaration and deployment are separate proofs even though one workflow connects them. The
+local files prove the source definition. The indexed Tau resource, applied workflow, ready project
+image, successful Harness Agent DeploymentRun, and runtime Agent Card prove the deployed platform
+surface.
 
 After those checks pass, open [Main Sequence](https://main-sequence.app) to interact with the
 Tutorial Helper. The repository workflow remains the durable deployment instruction even if the

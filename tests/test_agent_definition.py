@@ -8,6 +8,7 @@ AGENT_CARD_PATH = CODE_REPOSITORY_ROOT / ".agents" / "agent_card.json"
 TAU_EXTENSION_PATH = (
     CODE_REPOSITORY_ROOT / ".tau" / "extensions" / "tutorial_tools" / "extension.py"
 )
+TAU_API_PATH = CODE_REPOSITORY_ROOT / "api" / "tau" / "main.py"
 
 
 def test_code_repository_agent_card_references_only_owned_skills() -> None:
@@ -59,7 +60,7 @@ def test_agent_card_examples_match_the_current_tutorial() -> None:
     examples = [example for skill in card["skills"] for example in skill["examples"]]
     joined_examples = "\n".join(examples)
 
-    assert card["version"] == "1.1.0"
+    assert card["version"] == "1.2.0"
     assert "two updaters" in joined_examples
     assert "each branch deploy its own FastAPI release" in joined_examples
     assert "Is it currently running?" in joined_examples
@@ -89,8 +90,10 @@ def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> Non
     assert "sys.path" not in extension
     assert ".tau/extensions/tutorial_tools/extension.py" in agents
     assert "## Checkpoint 10 — turn the CodeRepository into your helper" in tutorial
-    assert "kind: code_repository_coding_agent" in tutorial
-    assert "key: tutorial-code-repository-agent" in tutorial
+    assert "kind: harness_agent" in tutorial
+    assert "key: tutorial-harness-agent" in tutorial
+    assert "api/tau/main.py" in tutorial
+    assert "ms-tau-sdk" in pyproject
     assert "https://main-sequence.app" in tutorial
     assert "repository workflow remains the durable deployment instruction" in tutorial
     assert "code_repository_branch_uid" in skill
@@ -98,3 +101,14 @@ def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> Non
     assert "successful DeploymentRun" in skill
     assert 'Do not answer with\n   "likely"' in skill
     assert "observed branch-owned state" in agents
+
+
+def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
+    entrypoint = TAU_API_PATH.read_text(encoding="utf-8")
+    pyproject = (CODE_REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    lockfile = (CODE_REPOSITORY_ROOT / "uv.lock").read_text(encoding="utf-8")
+
+    assert "from ms_tau_sdk import create_app" in entrypoint
+    assert "app = create_app()" in entrypoint
+    assert '"ms-tau-sdk>=1.0.0"' in pyproject
+    assert 'name = "ms-tau-sdk"' in lockfile

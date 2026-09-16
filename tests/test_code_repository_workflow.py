@@ -63,8 +63,21 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         assert "related_image_uid" not in release["spec"]
 
 
-def test_workflow_contains_no_retired_resource_kinds() -> None:
+def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
-    resource_kinds = {resource["kind"] for resource in document["resources"]}
+    harness_agents = [
+        resource
+        for resource in document["resources"]
+        if resource["kind"] == "harness_agent"
+    ]
 
-    assert resource_kinds <= {"job", "resource_release", "harness_agent"}
+    assert len(harness_agents) == 1
+    assert harness_agents[0]["key"] == "tutorial-harness-agent"
+    harness_spec = harness_agents[0]["spec"]
+    assert harness_spec["resource_uid"] == "570980b9-71ac-4e42-bba2-bba35f257d39"
+    assert harness_spec["automatic_deployment"] is True
+    assert harness_spec["automatic_redeployment"] == {
+        "enabled": True,
+        "tag_regex": None,
+    }
+    assert harness_spec["revision_retention_count"] == 3

@@ -9,7 +9,7 @@ operate within the Main Sequence platform and must follow Main Sequence platform
 This repository is the canonical, self-contained `mainsequence-sdk-tutorial` CodeRepository.
 
 - Maintain one continuous beginner learning path, not a collection of tutorials.
-- The CodeRepository Coding Agent is the `MainSequence Tutorial Helper`. It guides learners through that
+- The Harness Agent is the `MainSequence Tutorial Helper`. It guides learners through that
   one path from the canonical documentation; it is not a general Main Sequence support agent.
 - Route tutorial questions through the CodeRepository-owned
   `.agents/skills/tutorial-guidance/SKILL.md` skill. In a durable Tau/A2A

@@ -40,7 +40,7 @@ def _resource(
     )
 
 
-def _inventory(*, include_current_executor: bool = True) -> Inventory:
+def _inventory(*, include_current_project_image: bool = True) -> Inventory:
     resources = [
         _resource(
             "api-release",
@@ -68,21 +68,14 @@ def _inventory(*, include_current_executor: bool = True) -> Inventory:
             },
         ),
         _resource(
-            "tutorial-agent",
-            ResourceKind.AGENT,
+            "tutorial-harness-agent-release",
+            ResourceKind.RESOURCE_RELEASE,
             Component.AGENT,
             "MainSequence Tutorial Helper",
-            {"automatic_deployment": True},
-        ),
-        _resource(
-            "current-runtime-image",
-            ResourceKind.CODE_REPOSITORY_IMAGE,
-            Component.IMAGE,
-            "Runtime Image - mainsequence-sdk-tutorial",
             {
-                "commit": CURRENT_COMMIT,
-                "is_ready": True,
-                "image_role": "code_repository_runtime",
+                "release_kind": "harness_agent",
+                "automatic_deployment": True,
+                "automatic_redeployment_tag_regex": None,
             },
         ),
         _resource(
@@ -93,21 +86,21 @@ def _inventory(*, include_current_executor: bool = True) -> Inventory:
             {
                 "commit": HISTORICAL_COMMIT,
                 "is_ready": True,
-                "image_role": "code_repository_runtime",
+                "image_role": "project",
             },
         ),
     ]
-    if include_current_executor:
+    if include_current_project_image:
         resources.append(
             _resource(
-                "current-executor-image",
+                "current-project-image",
                 ResourceKind.CODE_REPOSITORY_IMAGE,
                 Component.IMAGE,
-                "CodeRepository Agent Executor Image - mainsequence-sdk-tutorial",
+                "Project Image - mainsequence-sdk-tutorial",
                 {
                     "commit": CURRENT_COMMIT,
                     "is_ready": True,
-                    "image_role": "code_repository_executor",
+                    "image_role": "project",
                 },
             )
         )
@@ -148,9 +141,12 @@ def test_acceptance_allows_ready_images_retained_from_older_commits() -> None:
     assert all(check.passed for check in checks)
 
 
-def test_acceptance_requires_a_current_code_repository_executor_image() -> None:
+def test_acceptance_requires_a_current_project_image() -> None:
     checks = {
-        check.id: check for check in evaluate_rebuilt_inventory(_inventory(include_current_executor=False))
+        check.id: check
+        for check in evaluate_rebuilt_inventory(
+            _inventory(include_current_project_image=False)
+        )
     }
 
     assert checks["current-images-ready-with-retained-history"].passed is False

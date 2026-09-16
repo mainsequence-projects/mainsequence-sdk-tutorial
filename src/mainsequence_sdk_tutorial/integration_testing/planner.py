@@ -37,7 +37,6 @@ PROFILE_COMPONENTS: dict[TeardownProfile, frozenset[Component]] = {
 
 KIND_PRIORITY = {
     ResourceKind.RESOURCE_RELEASE: 0,
-    ResourceKind.AGENT: 10,
     ResourceKind.JOB: 20,
     ResourceKind.CODE_REPOSITORY_IMAGE: 30,
     ResourceKind.META_TABLE: 40,

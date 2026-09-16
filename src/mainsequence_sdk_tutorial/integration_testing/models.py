@@ -10,12 +10,11 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class ResourceKind(StrEnum):
     RESOURCE_RELEASE = "resource_release"
-    AGENT = "agent"
     JOB = "job"
     CODE_REPOSITORY_IMAGE = "code_repository_image"
     META_TABLE = "meta_table"

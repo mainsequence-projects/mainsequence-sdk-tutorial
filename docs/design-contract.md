@@ -167,9 +167,12 @@ Required local artifacts are:
 
 - `AGENTS.md`, with a preserved CodeRepository-specific section and managed Main Sequence markers;
 - `.agents/skills/mainsequence/PINNED_FROM.txt`, recording SDK version and platform resource hashes;
+- `.agents/skills/ms_tau_sdk/PINNED_FROM.txt`, recording the exact Tau SDK version that supplied
+  the local Tau development procedures;
 - SDK-owned execution skills for CodeRepository setup, migrations, MetaTables, TimeIndexTableUpdaters,
-  APIs,
-  orchestration, access control, and maintenance;
+  APIs, orchestration, access control, and maintenance;
+- Tau SDK-owned skills for repository integration, local development, project customization, and
+  the Tau side of A2A communication;
 - platform-owned skills for CodeRepository design, Organization Environments, Command Center connections,
   CodeRepository workflows, and resource releases.
 
@@ -184,7 +187,8 @@ The tutorial must explain the boundary accurately:
 For a missing or intentionally stale pin, the supported refresh sequence is
 `mainsequence code-repository update-sdk`,
 `mainsequence code-repository update-agent-skills`, then
-`mainsequence code-repository update AGENTS.md`. Routine runs must not refresh an
+`mainsequence code-repository update AGENTS.md`, followed by
+`uv run ms-tau skills sync --path .` after the Tau SDK is installed. Routine runs must not refresh an
 already matching managed tree as a startup ritual.
 
 ## Tutorial Helper Harness Agent contract
@@ -824,8 +828,9 @@ without Gates B through F, all of which require the configured backend or deploy
 - `.tau/extensions/tutorial_tools/extension.py` imports shared application logic by package name,
   never mutates `sys.path`, and registers exactly `tutorial_list_checkpoints`,
   `tutorial_get_checkpoint`, and `tutorial_search` with strict schemas and parallel execution;
-- `pyproject.toml` and `uv.lock` contain the resolved `ms-tau-sdk` distribution, and
-  `api/tau/main.py` exposes `ms_tau_sdk.create_app`;
+- `pyproject.toml` and `uv.lock` contain the resolved `ms-tau-sdk` distribution,
+  `.agents/skills/ms_tau_sdk/PINNED_FROM.txt` records that same version, and `api/tau/main.py`
+  exposes `ms_tau_sdk.create_app`;
 - the first synchronization indexes that Tau entrypoint for the exact branch;
 - the branch workflow passes live validation at API `2.3.0`, declares exactly one
   `harness_agent` for the indexed resource, and enables automatic deployment;

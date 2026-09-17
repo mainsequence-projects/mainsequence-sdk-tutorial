@@ -31,10 +31,12 @@ Jobs, and released applications.
 The local checkout is also enriched for coding agents:
 
 - `AGENTS.md` holds this CodeRepository's permanent working rules plus a managed Main Sequence section.
-- `.agents/skills/mainsequence/` contains version-matched procedures from two authorities:
-  SDK-owned execution skills and platform-owned concept/lifecycle skills.
+- `.agents/skills/mainsequence/` contains the Main Sequence client and platform procedures used to
+  work with governed data, CodeRepository workflows, and released applications.
 - `.agents/skills/mainsequence/PINNED_FROM.txt` records the installed SDK version and hashes of the
   platform resources that were retrieved.
+- `.agents/skills/ms_tau_sdk/` contains the development procedures shipped by the exact Tau SDK
+  version locked by this CodeRepository. Its own `PINNED_FROM.txt` records that version.
 
 This matters because a general coding agent should not guess how a TimeIndexTableUpdater is
 configured, where a
@@ -65,7 +67,13 @@ enrichment sequence is:
 mainsequence code-repository update-sdk --path .
 mainsequence code-repository update-agent-skills --path .
 mainsequence code-repository update AGENTS.md --path .
+uv run ms-tau skills sync --path .
 ```
+
+The first three commands refresh the Main Sequence client/platform guidance. The final command is
+separate because Tau owns its runtime implementation details and versions them with
+`ms-tau-sdk`. Neither command grants credentials or deploys an Agent; they only place the current
+instructions in the checkout for a coding agent to read.
 
 Do not refresh the managed tree on every run when its `sdk_version` already matches. The generated
 managed block may be refreshed; the tutorial-specific section at the top of `AGENTS.md` must remain.

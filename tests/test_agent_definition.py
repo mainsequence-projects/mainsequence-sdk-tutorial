@@ -110,8 +110,14 @@ def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
 
     assert "from ms_tau_sdk import create_app" in entrypoint
     assert "app = create_app()" in entrypoint
-    assert '"ms-tau-sdk>=1.1.1"' in pyproject
+    assert '"ms-tau-sdk>=1.2.0"' in pyproject
     assert 'name = "ms-tau-sdk"' in lockfile
+
+    tau_skill_pin = (
+        CODE_REPOSITORY_ROOT / ".agents" / "skills" / "ms_tau_sdk" / "PINNED_FROM.txt"
+    ).read_text(encoding="utf-8")
+    assert "pinned_version=1.2.0" in tau_skill_pin
+    assert "command=ms-tau skills sync --path ." in tau_skill_pin
 
 
 def test_live_agent_evaluations_use_the_canonical_test_model() -> None:

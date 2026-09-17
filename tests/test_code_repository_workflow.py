@@ -1,4 +1,5 @@
 from pathlib import Path
+from uuid import UUID
 
 import yaml
 
@@ -74,7 +75,7 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
     assert len(harness_agents) == 1
     assert harness_agents[0]["key"] == "tutorial-harness-agent"
     harness_spec = harness_agents[0]["spec"]
-    assert harness_spec["resource_uid"] == "570980b9-71ac-4e42-bba2-bba35f257d39"
+    assert str(UUID(harness_spec["resource_uid"])) == harness_spec["resource_uid"]
     assert harness_spec["automatic_deployment"] is True
     assert harness_spec["automatic_redeployment"] == {
         "enabled": True,

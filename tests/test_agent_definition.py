@@ -110,5 +110,15 @@ def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
 
     assert "from ms_tau_sdk import create_app" in entrypoint
     assert "app = create_app()" in entrypoint
-    assert '"ms-tau-sdk>=1.0.0"' in pyproject
+    assert '"ms-tau-sdk>=1.1.1"' in pyproject
     assert 'name = "ms-tau-sdk"' in lockfile
+
+
+def test_live_agent_evaluations_use_the_canonical_test_model() -> None:
+    integration_testing = (
+        CODE_REPOSITORY_ROOT / "docs" / "integration-testing.md"
+    ).read_text(encoding="utf-8")
+
+    assert "TAU_LOCAL_PROVIDER=openai-codex" in integration_testing
+    assert "TAU_LOCAL_MODEL=gpt-5.3-codex-spark" in integration_testing
+    assert "do not fall back" in integration_testing

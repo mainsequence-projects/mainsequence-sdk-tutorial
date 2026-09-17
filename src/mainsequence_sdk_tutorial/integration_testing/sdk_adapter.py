@@ -72,23 +72,22 @@ def _workflow_release_sources(code_repository_root: Path) -> dict[tuple[str, str
     sources: dict[tuple[str, str], str] = {}
     for resource in document.get("resources", []):
         resource_kind = str(resource.get("kind") or "")
-        if resource_kind not in {"resource_release", "harness_agent"}:
+        if resource_kind not in {"fastapi", "static_site", "harness_agent"}:
             continue
         spec = resource.get("spec") or {}
-        release_kind = (
-            "harness_agent"
-            if resource_kind == "harness_agent"
-            else str(spec.get("release_kind") or "")
-        )
-        resource_uid = str(spec.get("resource_uid") or "")
+        source_path = str(spec.get("source_path") or "").strip()
         key = str(resource.get("key") or "")
-        if not release_kind or not resource_uid or not key:
-            raise RuntimeError("Every tutorial ResourceRelease workflow entry needs key and UID.")
-        if (release_kind, resource_uid) in sources:
+        if not source_path or not key:
             raise RuntimeError(
-                "The tutorial workflow declares the same ResourceRelease source more than once."
+                "Every tutorial release workflow entry needs a key and source_path."
             )
-        sources[(release_kind, resource_uid)] = key
+        source = (resource_kind, source_path)
+        if source in sources:
+            raise RuntimeError(
+                "The tutorial workflow declares the same release kind and source_path more "
+                "than once."
+            )
+        sources[source] = key
     return sources
 
 
@@ -156,24 +155,7 @@ class SDKIntegrationAdapter:
                 f"{code_repository.code_repository_name}."
             )
 
-        declared_workflow_sources = _workflow_release_sources(self.code_repository_root)
-        workflow_sources: dict[tuple[str, str], str] = {}
-        for (release_kind, source_uid), workflow_key in declared_workflow_sources.items():
-            source = CodeRepositoryResource.get(pk=source_uid)
-            if str(source.code_repository_branch_uid) != branch_uid:
-                raise RuntimeError(
-                    f"Workflow source {source_uid} belongs to another CodeRepositoryBranch."
-                )
-            source_path = str(source.path or "").strip()
-            if not source_path:
-                raise RuntimeError(f"Workflow source {source_uid} has no repository path.")
-            source_key = (release_kind, source_path)
-            if source_key in workflow_sources:
-                raise RuntimeError(
-                    "The tutorial workflow declares the same release kind and path more "
-                    "than once."
-                )
-            workflow_sources[source_key] = workflow_key
+        workflow_sources = _workflow_release_sources(self.code_repository_root)
 
         releases: list[tuple[ResourceRelease, ResourceRelease, CodeRepositoryResource, bool]] = []
         for release_summary in ResourceRelease.filter(code_repository_branch_uid=branch_uid):

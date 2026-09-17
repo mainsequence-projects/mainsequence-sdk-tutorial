@@ -263,11 +263,11 @@ Helper, whether Tau runs locally or the request goes to the deployed agent on
 
 ```text
 provider: openai-codex
-model: gpt-5.3-codex-spark
+model: gpt-5.5
 ```
 
 For local Tau, set `TAU_LOCAL_PROVIDER=openai-codex` and
-`TAU_LOCAL_MODEL=gpt-5.3-codex-spark`. For deployed A2A verification, create the
+`TAU_LOCAL_MODEL=gpt-5.5`. For deployed A2A verification, create the
 fresh branch-owned AgentSession with that same provider and model. Verify the
 pair against the live provider catalog and record it in the run evidence. If it
 is unavailable, stop that model-executing check; do not fall back to a provider

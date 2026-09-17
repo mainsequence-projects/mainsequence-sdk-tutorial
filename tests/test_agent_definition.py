@@ -126,5 +126,5 @@ def test_live_agent_evaluations_use_the_canonical_test_model() -> None:
     ).read_text(encoding="utf-8")
 
     assert "TAU_LOCAL_PROVIDER=openai-codex" in integration_testing
-    assert "TAU_LOCAL_MODEL=gpt-5.3-codex-spark" in integration_testing
+    assert "TAU_LOCAL_MODEL=gpt-5.5" in integration_testing
     assert "do not fall back" in integration_testing

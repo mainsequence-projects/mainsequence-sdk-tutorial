@@ -1,5 +1,4 @@
 from pathlib import Path
-from uuid import UUID
 
 import yaml
 
@@ -30,10 +29,10 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     api_releases = [
         resource
         for resource in resources
-        if resource["kind"] == "resource_release"
-        and resource["spec"]["release_kind"] == "fastapi"
+        if resource["kind"] == "fastapi"
     ]
     assert len(api_releases) == 1
+    assert api_releases[0]["spec"]["source_path"] == "api/tutorial_api/main.py"
     assert api_releases[0]["spec"]["automatic_deployment"] is True
     assert api_releases[0]["spec"]["automatic_redeployment"]["enabled"] is True
     assert api_releases[0]["spec"]["automatic_redeployment"]["tag_regex"] is None
@@ -52,16 +51,22 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     }:
         assert websocket_runtime_field not in api_releases[0]["spec"]
 
-    non_fastapi_releases = [
-        resource
-        for resource in resources
-        if resource["kind"] == "resource_release"
-        and resource["spec"]["release_kind"] != "fastapi"
-    ]
-    assert non_fastapi_releases == []
-
     for release in api_releases:
         assert "related_image_uid" not in release["spec"]
+
+    assert all(resource["kind"] != "resource_release" for resource in resources)
+    forbidden_fields = {
+        "uid",
+        "resource_uid",
+        "related_image_uid",
+        "agent_uid",
+        "resource_release_uid",
+        "deployment_uid",
+        "cluster_uid",
+        "release_kind",
+    }
+    for resource in resources:
+        assert forbidden_fields.isdisjoint(resource["spec"])
 
 
 def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> None:
@@ -75,7 +80,10 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
     assert len(harness_agents) == 1
     assert harness_agents[0]["key"] == "tutorial-harness-agent"
     harness_spec = harness_agents[0]["spec"]
-    assert str(UUID(harness_spec["resource_uid"])) == harness_spec["resource_uid"]
+    assert harness_spec["source_path"] == "api/tau/main.py"
+    assert harness_spec["llm_provider"] == "openai-codex"
+    assert harness_spec["llm_model"] == "gpt-5.5"
+    assert harness_spec["llm_thinking"] == "medium"
     assert harness_spec["automatic_deployment"] is True
     assert harness_spec["automatic_redeployment"] == {
         "enabled": True,

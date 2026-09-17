@@ -261,9 +261,11 @@ server. Neither the source card, CLI, nor Tau tools select a CodeRepositoryBranc
 from its persisted CodeRepositoryBranch.
 
 The Harness Agent release is repository-managed. Each CodeRepositoryBranch first synchronizes
-`api/tau/main.py` so Django indexes its branch-owned resource UID. Its direct workflow file,
+`api/tau/main.py` so Django indexes that path for the exact commit. Its direct workflow file,
 `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `2.3.0` and declares
-exactly one `kind: harness_agent` tied to that resource. Django creates and binds the Agent identity
+exactly one `kind: harness_agent` with that `source_path` and an explicit provider, model, and
+thinking level. The workflow contains no platform UID. Django resolves the indexed source and
+creates and binds the Agent identity
 and Harness Agent release for the branch whose repository event applies the file. `main` and
 `development` therefore deploy independent helpers even though both use the same source card and
 display name. The declaration enables automatic deployment and accepts every synchronized commit;
@@ -640,9 +642,10 @@ The tutorial configures every declared application release for automatic deploym
 The branch-owned deployment policy is maintained as code in the direct workflow file
 `.mainsequence/workflows/tutorial-releases.yaml`, not as a sequence of ad hoc release commands.
 Both branch versions declare one FastAPI release with `automatic_deployment: true`,
-`automatic_redeployment.enabled: true`, and `tag_regex: null`. Stable resource UIDs identify the discovered source;
-the backend resolves or builds the image for the exact synchronized commit. These UIDs are not
-environment selectors.
+`automatic_redeployment.enabled: true`, and `tag_regex: null`. The repository-relative
+`source_path` identifies the application entrypoint; the backend resolves its branch-owned indexed
+resource and builds the image for the exact synchronized commit. Generated resource, release,
+image, and deployment UIDs are backend results and never version-controlled inputs.
 
 That one FastAPI resource contains the tutorial's HTTP and both WebSocket routes. WebSocket support is a
 standard runtime capability, not another release kind or workflow option. The workflow must not add
@@ -833,7 +836,8 @@ without Gates B through F, all of which require the configured backend or deploy
   exposes `ms_tau_sdk.create_app`;
 - the first synchronization indexes that Tau entrypoint for the exact branch;
 - the branch workflow passes live validation at API `2.3.0`, declares exactly one
-  `harness_agent` for the indexed resource, and enables automatic deployment;
+  UID-free `harness_agent` with `source_path`, `llm_provider`, `llm_model`, and `llm_thinking`, and
+  enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;
 - a later synchronization creates and activates a new Harness Agent release revision whose commit

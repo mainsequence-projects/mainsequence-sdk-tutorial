@@ -85,8 +85,11 @@ launcher.
 the repository workflow `kind: harness_agent`. It is not selectable through
 public `resource_release.create`. The workflow backend creates the Agent
 identity, persists `release_kind=harness_agent`, and binds the two. The caller
-never supplies `agent_uid`, `release_kind`, or a FastAPI declaration for that
-workflow intent.
+never supplies `agent_uid`, `resource_uid`, `related_image_uid`, `release_kind`,
+or another platform UID for that workflow intent. Agents owns the semantic
+Agent, card, and provider/model/thinking defaults. Django Pod Manager owns the
+bound release, exact source/image resolution, DeploymentRuns, revisions, and
+the Harness Agent deployment adapter.
 
 Every ResourceRelease belongs to one exact CodeRepositoryBranch. Use the public
 CodeRepositoryBranch UID for branch-scoped discovery and never substitute a logical
@@ -185,9 +188,10 @@ supported by this release contract.
 For direct MCP creation, follow `Prepare Runtime Release Inputs` and call the
 same `resource_release.create` operation with `release_kind: fastapi`; the
 selected ready image already contains both route types. For repository-managed
-automatic deployment, use one `resource_release` declaration from the
-`code-repository-workflows` skill. Its `resource_uid` must identify the indexed
-source that loads the combined FastAPI instance. Effective automatic
+deployment, use one explicit `kind: fastapi` declaration from the
+`code-repository-workflows` skill. Its repository-native `source_path` loads
+the combined FastAPI instance while Django resolves the internal indexed
+resource and image. Effective automatic
 deployment derives the one exact event image, creates the existing
 `resource_release.fastapi.build_and_deploy` run, and promotes both transports
 atomically behind the stable release URL. Later eligible commits redeploy the
@@ -206,6 +210,25 @@ authentication-subprotocol settings in workflow `env_vars`. The platform
 compatibility guarantee applies to the approved base runtime; dependency
 overrides in CodeRepository images remain user-owned and can fail candidate
 readiness without replacing the current active revision.
+
+The standard launcher automatically provides the exact
+`GET /ms-health-deployment` application-readiness endpoint for ordinary
+FastAPI and Harness Agent releases. Define project business routes normally;
+the launcher injects this reserved endpoint outside project middleware, and
+`ms-tau-sdk` supplies the Harness Agent readiness predicate. Backend capability
+evidence decides whether Knative uses that HTTP path or the temporary TCP
+compatibility probe. Keep ResourceRelease workflows and Blueprints focused on
+the application contract because the platform owns this runtime infrastructure.
+
+For a platform-deployed FastAPI release, obtain usable runtime access through
+the Main Sequence client method that resolves and waits for ResourceRelease
+runtime access. Django creates or reuses the exact-revision activation and
+returns `ready`, `waking`, or `unavailable`; while waking, wait using its
+bounded `retry_after_ms` hint. Send the business request only after
+`can_request=true` and use the credential returned in that same ready response.
+Local/debug processes use their launcher-owned readiness flow because Django
+does not own those processes. MCP release lifecycle tools continue to manage
+deployment configuration and do not duplicate the runtime-access operation.
 
 REST requests continue to use the existing FastAPI Bearer flow. A non-browser
 WebSocket client that can set handshake headers may use that same UID-bound
@@ -300,8 +323,8 @@ determine the image requirement:
 | Operation path and target | Effective automatic deployment | Image requirement |
 | --- | --- | --- |
 | Direct `resource_release.create` for a runtime release | Either | `related_image_uid` is required for the initial deployment and must identify a ready verified image. Initial deployment uses `source=create`, `operation=deploy`. This includes a direct request with `automatic_deployment: true`. |
-| Workflow declaration for a runtime release | Enabled | `related_image_uid` is not needed. If present for compatibility, the backend ignores it before UUID parsing or image lookup. Initial application owns one `source=create`, `operation=build_and_deploy` run and may wait for image verification. |
-| Workflow declaration for a runtime release | Disabled | `related_image_uid` is required and selects the explicit verified code-repository image. |
+| Workflow declaration for a FastAPI release | Enabled | UID fields are rejected. Django resolves the exact-commit source and image and owns one initial `source=create`, `operation=build_and_deploy` run. |
+| Workflow declaration for a FastAPI release | Disabled | UID fields remain rejected. The declaration creates or updates durable configuration; later deployment still resolves backend-owned source and image identity. |
 | Static-site release | Either | No caller-supplied runtime image UID is needed. The backend owns the static-site build. |
 
 The runtime release is `fastapi`. For the workflow path, effective automatic deployment is
@@ -529,6 +552,23 @@ Use `deployment_run.get` for the returned run UID. Use
 Treat `queued` or `running` as accepted work, not successful deployment. A
 release detail and a DeploymentRun describe different state: the release is
 the durable target configuration; the run is one deployment attempt.
+
+Identify that attempt from the typed `target` projection. Present
+`target.display_name` as one concise human target label. Keep repository,
+branch, product type, kind, and revision in their own fields or dedicated UI
+columns; never concatenate them into one target string. In global Deployment
+History, lead with a two-line Revision cell containing the commit and labeled
+revision/release UID, then a separate two-line Branch cell containing repository
+and branch. Do not repeat the commit in another column. Place the exact target,
+product, resource, and agent identities in separate deployment-detail summary
+fields. The revision label prefers the immutable short commit and falls back to
+the canonical release-revision or configuration identity. Use the nested
+`code_repository`, `code_repository_branch`, `resource_release`,
+`code_repository_resource`, and `agent` objects when an exact product identity
+is needed. Never present legacy `target.name` by itself: it is a compatibility
+snapshot and can contain technical resource keys such as `tau` or `api`. For
+Harness Agent runs, `target.uid` is the owning ResourceRelease UID while
+`target.agent.uid` is the distinct Agent UID.
 
 Read whole-attempt status from root `state`. Read progress only from
 `pipeline.current_step_key` and the complete ordered `pipeline.steps` list,

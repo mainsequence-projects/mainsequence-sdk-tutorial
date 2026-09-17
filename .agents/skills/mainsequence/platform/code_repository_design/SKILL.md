@@ -1,6 +1,6 @@
 ---
 name: code-repository-design
-description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected Blueprint, including the one branch-owned workspace-installed TAU Harness Agent and standard deployment handoff.
+description: Design, explain, review, and maintain a Main Sequence CodeRepository architecture and its connected Blueprint, including one branch-owned repository-backed Harness Agent and the standard deployment handoff.
 ---
 
 # Main Sequence CodeRepository Design
@@ -40,8 +40,9 @@ creation, configuration, deployment, and state observation; the `static-site`
 skill owns only the static-specific capability and frontend handoff.
 
 A Harness Agent is debugged directly from its repository workspace and dependency
-lock, normally with `uv sync` and `uv run ms-tau`; there is no SDK, Astro, or
-executor image to discover or pull through MCP.
+lock; there is no special agent-runtime image to discover or pull through MCP.
+Runtime-specific setup and debugging belong to the installed runtime SDK's
+version-matched skills.
 
 When accepted CodeRepository intent requires financial-markets functionality, select
 `ms-markets`, record the selection and rationale in `decisions` and the
@@ -72,8 +73,11 @@ Keep these distinctions:
   Agent, and repository-derived resources stay in that branch's Environment.
   A commit SHA shared by several branches does not merge their partitions.
 - A branch can own at most one Harness Agent. Django creates its `Agent`
-  identity, derives the Organization Environment from the exact branch, and
-  binds it to one `harness_agent` ResourceRelease. The user does not provide an
+  identity only after resolving the indexed `.agents/agent_card.json` for the
+  exact deployment commit. The required card owns the human-facing name and
+  description; repository and branch labels are not presentation fallbacks.
+  Django derives the Organization Environment from the exact branch and binds
+  the Agent to one `harness_agent` ResourceRelease. The user does not provide an
   Agent UID or select an Environment in deployment intent. Runtime callers use
   the Environment derived from the authenticated Agent/release binding;
   environment membership is not blanket session or task authorization.
@@ -221,9 +225,9 @@ Keep these distinctions:
 - A CodeRepository CLI command is an executable CodeRepository interface, not the platform
   permission authority.
 - `code_repository_to_agent` exposes verified CodeRepository behavior as truthful
-  CodeRepository-agent skills. A skill may be backed by CLI commands, Tau
-  project tools registered from `.tau/extensions`, or both; it is not generic
-  Agent administration.
+  CodeRepository-agent skills. A skill must be backed by executable repository
+  behavior; the installed runtime library owns its tool-registration and
+  extension mechanics. This is not generic Agent administration.
 - `AutomaticRedeploymentPolicy` is target-owned and CodeRepositoryBranch-scoped. It
   refines the automatic-deployment master switch for one standalone Job,
   ResourceRelease, or Harness Agent release; it is never a shared
@@ -581,6 +585,26 @@ the existing operations/routes contract:
 - record one shared FastAPI release expectation and acceptance tests for both
   transports.
 
+Design the application's business operations and readiness dependencies; the
+platform launcher automatically reserves and serves
+`GET /ms-health-deployment` for ordinary FastAPI and Harness Agent runtimes.
+Keep that platform endpoint outside `apis[]`, workflow fields, and Blueprint
+capabilities. When the runtime truly cannot serve without a narrowly scoped
+dependency check, record that requirement for implementation through the
+SDK/launcher's optional typed readiness hook.
+
+For browser or API consumers of a platform-deployed FastAPI release, include
+an acceptance criterion that the client resolves ResourceRelease runtime
+access through Django, waits on `waking` with bounded backoff, and sends the
+business request only with the credential returned by a ready response. Local
+and debug execution instead waits on its locally owned process; Django does
+not control that lifecycle.
+
+This FastAPI transport rule does not apply to a Harness Agent. A Harness Agent
+uses the Harness Agent product adapter in `coding-agents`; an ordinary FastAPI
+release uses the FastAPI adapter in `fapi`. They share only product-neutral
+ResourceRelease and Knative primitives.
+
 Do not add a WebSocket Blueprint domain, release kind, deployment target,
 workflow resource, or parallel application merely because one route upgrades
 the connection.
@@ -632,12 +656,14 @@ binding keys, or additional authorization.
 
 If the accepted runtime release is implemented as an automatically managed
 repository workflow, also use `code-repository-workflows`: record source and promotion
-intent, but do not design, prebuild, or select `related_image_uid`. The backend
-owns image resolution after policy eligibility.
+intent without any platform UID. Django Pod Manager owns exact-commit indexed
+resource resolution, image selection/building, DeploymentRuns, revisions, and
+the product deployment adapter.
 
 For that combined FastAPI application, hand off exactly one workflow
-`resource_release` declaration with `release_kind: fastapi` and the indexed
-`resource_uid` that loads the FastAPI instance containing both route types.
+`fastapi` declaration whose `source_path` loads the FastAPI instance containing
+both route types. Do not declare `resource_release`, `release_kind`,
+`resource_uid`, `related_image_uid`, or another platform UID.
 `automatic_redeployment` promotes the complete exact-commit application; it
 does not enable WebSockets. The standard FastAPI runtime always supports the
 transport and creates connection state only for an incoming upgrade attempt.
@@ -680,37 +706,41 @@ Record:
   nested `automatic_redeployment_policy.tag_regex`; omit the policy to request
   the generated branch-specific SemVer rule, and use explicit null only when
   every synchronized commit is intended; and
-- the project ASGI resource that composes the workspace-installed
-  `ms-tau-sdk`.
+- the project ASGI resource selected for the Harness Agent runtime.
 
 The deployment handoff is exactly one workflow resource with
 `kind: harness_agent`. `harness_agent` is also the persisted release kind and
 DeploymentRun target kind. Do not declare FastAPI, `release_kind`, `agent_uid`,
-`agent_type`, a harness selector, or a special runtime image. Django creates
-the Agent identity and binds it to the standard project release.
+`resource_uid`, `related_image_uid`, `agent_type`, a harness selector, or a
+special runtime image. Declare the repository-native `source_path` plus the
+required `llm_provider`, `llm_model`, and `llm_thinking` runtime defaults.
+Django validates those defaults, creates the Agent identity only after the
+exact-commit repository source card has been indexed, persists the defaults,
+then binds it to the standard project release. The source card must provide the
+Agent's non-empty human-facing name and description.
 
 For every CodeRepository-agent skill, record:
 
 - key, name, factual description, and rationale;
-- one or more verified executable references through `cli_commands[]`,
-  `tau_tools[]`, or both;
+- one or more verified executable repository references;
 - when-to-use guidance and workflow;
 - inputs, outputs, constraints, examples, and acceptance criteria.
 
-Require every skill to reference at least one declared CLI command or one
-declared Tau project tool. A skill may compose several executable references
-into a user workflow, but it must not duplicate the executable contract, hide a
-mutation, or invent CodeRepository behavior.
+Require every skill to reference at least one implemented command or structured
+repository operation. A skill may compose several executable references into a
+user workflow, but it must not duplicate the executable contract, hide a
+mutation, or invent CodeRepository behavior. Runtime-specific tool declaration
+and extension paths belong to that runtime library's version-matched skills.
 
 Use the separate `code-repository-to-agent` platform skill to prepare repository
-instructions, CodeRepository-owned skill files, optional Tau extension tool
-adapters, and the source card after the Blueprint is accepted and the
-referenced executable behavior exists.
+instructions, CodeRepository-owned skill files, and the source card after the
+Blueprint is accepted and the referenced executable behavior exists.
 
-Harness Agent deployment intent never includes a caller-built SDK, Astro, or
-executor image. The backend selects/builds the ordinary project image after
-policy eligibility. A CodeRepositoryBranch can own only one Harness Agent,
-across all workflow files.
+Harness Agent deployment intent never includes a caller-built special runtime
+image or any persisted platform UID. Agents owns semantic identity, card, and
+provider/model/thinking defaults. Django Pod Manager owns the bound release,
+image, DeploymentRun, revision, and Knative deployment. A CodeRepositoryBranch
+can own only one Harness Agent across all workflow files.
 
 ## Design Static Sites
 
@@ -837,8 +867,8 @@ Before handoff, verify:
 - a combined HTTP/WebSocket FastAPI API has one release/deployment expectation
   unless an independent isolation decision is recorded;
 - every CLI command maps to real components and declares side effects;
-- every CodeRepository-agent skill references at least one compatible CLI
-  command or Tau project tool;
+- every CodeRepository-agent skill references at least one compatible
+  executable repository operation;
 - every static-site dependency and consumer reference resolves;
 - every delegated static-site-to-FastAPI composition records exact deployed
   source and target release identity resolution, whether the platform CORS

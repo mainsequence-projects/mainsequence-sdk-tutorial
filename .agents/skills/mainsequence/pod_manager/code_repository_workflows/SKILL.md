@@ -1,6 +1,6 @@
 ---
 name: code-repository-workflows
-description: Create and validate backend-managed API 2.3.0 deployment declarations under .mainsequence/workflows for Jobs, ResourceReleases, Static Sites, and the one branch-owned Harness Agent.
+description: Create and validate backend-managed API 2.3.0 deployment declarations under .mainsequence/workflows for Jobs, FastAPI applications, Static Sites, and the one branch-owned Harness Agent.
 ---
 
 # Main Sequence CodeRepository Workflows
@@ -9,6 +9,20 @@ Repository workflow files are repository-authored deployment intent. Django owns
 parsing, validation, permissions, exact-commit resolution, image orchestration,
 deployment, and reconciliation. Clients must not implement another parser or
 construct a second interpreted deployment payload.
+
+## Deployment Ownership
+
+Django Pod Manager is the deployer. Repository authors declare source paths,
+runtime configuration, compute intent, and promotion policy. Django resolves
+the exact-commit indexed source, selects or builds the project image, creates
+or reuses the durable target, creates DeploymentRuns and revisions, and calls
+the product deployment adapter. Agents owns the Harness Agent's semantic Agent
+record and its provider/model/thinking defaults; Pod Manager owns its bound
+ResourceRelease and deployment lifecycle.
+
+Workflow YAML never supplies a Job, source-resource, image, branch, cluster,
+Agent, ResourceRelease, revision, or DeploymentRun UID. Those identifiers are
+backend-generated results used only after reconciliation.
 
 ## Procedure
 
@@ -32,7 +46,7 @@ the verified digest-pinned project image selected by the backend.
 ## File Contract
 
 - Every file requires `api_version`, `name`, and `resources`.
-- `2.3.0` is current. It accepts `job`, `resource_release`, and
+- `2.3.0` is current. It accepts `job`, `fastapi`, `static_site`, and
   `harness_agent`.
 - Older supported versions accept only their backend-advertised kinds. They do
   not accept `harness_agent`.
@@ -57,7 +71,7 @@ rejected.
 ## Harness Agent
 
 Use exactly one `harness_agent` declaration when the branch's project should
-run the workspace-installed `ms-tau-sdk` coding harness.
+run a repository-backed coding harness.
 
 `harness_agent` is the single concept throughout the deployment contract:
 
@@ -66,11 +80,18 @@ run the workspace-installed `ms-tau-sdk` coding harness.
 - DeploymentRun target kind: `harness_agent`;
 - runtime label and observability kind: `harness_agent`.
 
-The user does not declare FastAPI. The runtime may reuse the shared ASGI/FastAPI
-deployer internally, but that is not the product kind. The user also does not
-supply an Agent identity. Django creates the `Agent`, derives its Organization
-Environment from the branch, creates the `harness_agent` release, binds both,
-and returns `agent_uid` and `resource_release_uid` as results.
+The user does not declare FastAPI. Django uses the Harness Agent product
+adapter and existing `coding-agents` namespace; only the product-neutral
+Knative builder is shared with FastAPI. The user also does not supply an Agent
+identity. Django creates the `Agent`, derives its Organization Environment from
+the branch, creates the `harness_agent` release, binds both, and returns
+`agent_uid` and `resource_release_uid` as results.
+
+Agent creation requires the indexed `.agents/agent_card.json` at the exact
+repository-event commit. Its non-empty top-level `name` and `description`
+become the live Agent presentation fields. Missing or malformed cards reject
+reconciliation before an Agent exists; repository and branch metadata are not
+presentation fallbacks.
 
 Example:
 
@@ -81,7 +102,10 @@ resources:
   - key: repository-harness-agent
     kind: harness_agent
     spec:
-      resource_uid: "00000000-0000-4000-8000-000000000000"
+      source_path: api/agent/main.py
+      llm_provider: openai
+      llm_model: gpt-5.4
+      llm_thinking: medium
       automatic_deployment: true
       automatic_redeployment:
         enabled: true
@@ -91,14 +115,14 @@ resources:
       memory_request: 2Gi
       spot: false
       env_vars:
-        - name: TAU_PROFILE
-          value: default
+        - name: FEATURE_MODE
+          value: conservative
 ```
 
 Supported `harness_agent.spec` fields are:
 
-- `resource_uid`;
-- optional `related_image_uid` only for a non-automatic path;
+- `source_path`;
+- `llm_provider`, `llm_model`, and `llm_thinking`;
 - `automatic_deployment`;
 - `automatic_redeployment`;
 - `revision_retention_count`;
@@ -107,13 +131,22 @@ Supported `harness_agent.spec` fields are:
 
 Never put any of the following in that spec:
 
+- `uid`;
+- `resource_uid`;
+- `related_image_uid`;
 - `agent_uid`;
+- `resource_release_uid`;
+- `deployment_uid`;
+- `cluster_uid`;
 - `release_kind`;
 - `harness`;
 - `agent_type`;
 - a branch UID;
-- an SDK, executor, or Astro image; or
-- provider/model selection as deployment identity.
+- a special SDK or agent-runtime image.
+
+Provider, model, and thinking are required Agent runtime defaults rather than
+identity. Validate the combination through Django. Use `llm_thinking: off`
+when the selected model has no configurable reasoning level.
 
 A CodeRepositoryBranch owns at most one Harness Agent across all workflow
 files. Two declarations are invalid even when their keys, resources, or files
@@ -127,11 +160,11 @@ or overlays a separate coding-agent image.
 
 ## Jobs
 
-A Job spec may identify an existing Job by `uid`, or declare its name,
-description, execution path, schedule, command arguments, compute, timeout,
-placement, and automatic-redeployment intent. Do not submit an image UID or
-commit selector for a workflow-managed Job. Django resolves the exact project
-image after policy eligibility.
+A Job spec declares its name, description, execution path, schedule, command
+arguments, compute, timeout, and automatic-redeployment intent. It never
+identifies or adopts an existing Job by UID. Django creates or reuses the Job
+through the durable branch, workflow-path, and resource-key declaration
+binding, then resolves the exact project image after policy eligibility.
 
 `scheduled_command_args` is an argument vector, not a shell string:
 
@@ -145,19 +178,18 @@ scheduled_command_args:
 `task_schedule` uses the backend-advertised crontab fields and an IANA timezone.
 Validate it through Django rather than reproducing cron rules locally.
 
-## Resource Releases
+## FastAPI And Static Sites
 
-Use `resource_release` for ordinary API or Static Site products. The user must
-declare the product discriminator for this generic kind.
+Use the explicit `fastapi` and `static_site` product kinds. Do not use a
+generic `resource_release` wrapper or put `release_kind` in the spec.
 
 FastAPI example:
 
 ```yaml
 - key: orders-api
-  kind: resource_release
+  kind: fastapi
   spec:
-    release_kind: fastapi
-    resource_uid: "00000000-0000-4000-8000-000000000002"
+    source_path: api/orders/main.py
     automatic_deployment: true
     automatic_redeployment:
       enabled: true
@@ -173,9 +205,8 @@ Static Site example:
 
 ```yaml
 - key: command-center
-  kind: resource_release
+  kind: static_site
   spec:
-    release_kind: static_site
     name: Command Center
     root_directory: web
     framework: vite
@@ -213,10 +244,10 @@ rule. Use explicit `tag_regex: null` only when every synchronized commit should
 be eligible. Matching uses exact short tag names and full-match semantics.
 Manual deployment does not silently enable automatic deployment.
 
-For an automatically managed Job, FastAPI release, or Harness Agent, omit
-`related_image_uid`; the backend resolves the exact project image. A disabled
-ordinary FastAPI release requires its explicitly selected verified project
-image. Static sites have their own build path.
+For every Job, FastAPI application, or Harness Agent workflow, Django owns the
+indexed resource and project-image identities in automatic and non-automatic
+paths. Disabling automatic deployment does not expose a UID-based image
+selection escape hatch. Static Sites retain their backend-owned build path.
 
 ## Runtime Environment And Secrets
 
@@ -224,8 +255,9 @@ Workflow YAML can contain only non-secret target configuration. Never place API
 keys, tokens, passwords, private keys, runtime credentials, registry grants, or
 secret references in it. Use the platform-owned secret and credential flows.
 
-Harness Agent local development is owned by Tau rather than the deployment
-workflow. Use the `code-repository-to-agent` skill for that setup.
+Harness Agent runtime setup and local development are not owned by the
+deployment workflow. Use the `code-repository-to-agent` skill for the handoff
+to the installed runtime library's version-matched instructions.
 
 ## Observation And Failure Handling
 
@@ -239,4 +271,4 @@ Retained revisions keep their exact image dependencies until canonical
 retention cleanup removes them.
 
 When validation fails, report exact backend paths and error codes. Do not invent
-a corrected branch, resource UID, image, Agent UID, or deployment kind.
+a corrected branch, internal UID, image, Agent UID, or deployment kind.

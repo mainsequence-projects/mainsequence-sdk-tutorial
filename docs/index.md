@@ -845,9 +845,9 @@ Each branch version contains one application release declaration:
 
 ```yaml
 - key: tutorial-fastapi-release
-  kind: resource_release
+  kind: fastapi
   spec:
-    release_kind: fastapi
+    source_path: api/tutorial_api/main.py
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
@@ -859,6 +859,8 @@ Each branch version contains one application release declaration:
 
 In plain language:
 
+- `source_path` identifies the FastAPI entrypoint in this repository. The backend resolves its
+  indexed resource for the exact synchronized commit; the workflow never stores its generated UID.
 - `enabled: true` opts the API release into repository-driven deployment.
 - `tag_regex: null` means every synchronized commit on that exact CodeRepositoryBranch is eligible.
 - `cors_allowed_origins` lets browser JavaScript from any deployed development or production
@@ -869,9 +871,10 @@ There is no separate WebSocket release and no `websocket_enabled` workflow field
 FastAPI runtime serves HTTP and both WebSocket routes from this one resource, stable URL, image, and
 Uvicorn process. One automatic DeploymentRun moves both route types to the same tested commit.
 
-The full file records the stable API resource UID. Because deployment is automatic,
-the backend resolves or builds the image for the synchronized commit. These identifiers do not
-select an Organization Environment; the CodeRepositoryBranch already implies it.
+The full file records the repository source path, not a platform UID. Because deployment is
+automatic, the backend resolves the exact-commit indexed resource, creates or reuses the durable
+release target, and resolves or builds its image. The CodeRepositoryBranch already implies the
+Organization Environment.
 
 The backend turns the FastAPI origin policy into its reserved
 `FASTAPI_CORS_ALLOW_ORIGINS` launcher setting. Do not reproduce that setting in workflow
@@ -1034,9 +1037,9 @@ The FastAPI part of the `development` workflow contains this release intent:
 
 ```yaml
 - key: tutorial-fastapi-release
-  kind: resource_release
+  kind: fastapi
   spec:
-    release_kind: fastapi
+    source_path: api/tutorial_api/main.py
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
@@ -1051,11 +1054,11 @@ the browser still needs the short-lived delegated credential supplied by the pla
 turns this release policy into runtime CORS configuration on deployment, so do not add custom CORS
 middleware or put `FASTAPI_CORS_ALLOW_ORIGINS` in workflow `env_vars`.
 
-The complete declaration records the development API resource. Because automatic deployment is
-enabled, the backend resolves or builds the verified development image for each eligible pushed
-commit. The backend validator rejects cross-branch inputs. Repository processing creates or
-updates the development FastAPI release and preserves its branch-aware automatic-redeployment
-policy.
+The complete declaration records the development API entrypoint without copying a generated
+resource or release UID into Git. Because automatic deployment is enabled, the backend resolves
+the exact-commit indexed resource and builds the verified development image for each eligible
+pushed commit. Repository processing creates or updates the development FastAPI release and
+preserves its branch-aware automatic-redeployment policy.
 
 Open the development FastAPI URL and inspect:
 
@@ -1329,10 +1332,10 @@ from ms_tau_sdk import create_app
 app = create_app()
 ```
 
-Synchronize this entrypoint first. Main Sequence indexes it as a branch-owned FastAPI resource and
-returns its public resource UID. That discovered UID connects the repository file to the Harness
-Agent declaration; it is evidence from the synchronized branch rather than a value invented while
-writing the workflow.
+Synchronize this entrypoint first. Main Sequence indexes it as a branch-owned FastAPI resource for
+that exact commit. The Harness Agent declaration names the repository path; Django resolves the
+matching indexed resource. Generated resource, Agent, release, image, and deployment UIDs are
+results of reconciliation and never belong in the workflow file.
 
 The versioned deployment intent lives beside the branch's Job and application API in
 `.mainsequence/workflows/tutorial-releases.yaml`:
@@ -1341,7 +1344,10 @@ The versioned deployment intent lives beside the branch's Job and application AP
 - key: tutorial-harness-agent
   kind: harness_agent
   spec:
-    resource_uid: 570980b9-71ac-4e42-bba2-bba35f257d39
+    source_path: api/tau/main.py
+    llm_provider: openai-codex
+    llm_model: gpt-5.5
+    llm_thinking: medium
     cpu_request: 250m
     memory_request: 512Mi
     spot: false
@@ -1357,6 +1363,12 @@ branch-owned Agent identity and Harness Agent release, binds them to the indexed
 deploys the branch's ordinary project image at the exact synchronized commit. `main` and
 `development` therefore receive independent helpers built from their own branch source and
 Environment.
+
+The source path selects repository code. The provider, model, and thinking fields select the
+Tutorial Helper's runtime defaults. They are required configuration, not identity. Django validates
+the combination against the live provider catalog. The workflow contains no Agent UID, resource
+UID, release UID, image UID, branch UID, cluster UID, or `release_kind`; Django owns all of those
+identities and returns them after reconciliation.
 
 `automatic_deployment: true` activates repository-event deployment. The nested policy accepts
 every synchronized commit, so a later correction to the tutorial, lookup service, Tau extension,

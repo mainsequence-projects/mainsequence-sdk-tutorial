@@ -11,7 +11,7 @@ identifiers and do not publish a fixed provider/model table.
 Django Agents owns the catalog, durable sign-in attempts, provider callback
 and exchange, credential activation, refresh, and non-secret projections. MCP
 dispatches directly to those canonical operations. Catalog and sign-in tools
-never require or return an Agent, `AgentSession`, Astro deployment, runtime URL,
+never require or return an Agent, `AgentSession`, agent deployment, runtime URL,
 or runtime-access credential.
 
 ## Discover providers and models

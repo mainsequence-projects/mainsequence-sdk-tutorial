@@ -14,23 +14,24 @@ Main Sequence MCP advertises the canonical `a2a.send_message`,
 `a2a.get_task`, `a2a.cancel_task`, and `a2a.wait_task` family. The sender
 resolves platform objects and runtime access, calls the target runtime, and
 returns a validated Message or durable Task without exposing transport
-credentials to the model. A harness may project canonical names into its local
-tool namespace; Astro exposes `a2a.send_message` as
-`mainsequence__a2a_send_message`.
+credentials to the model. A trusted harness may project canonical names into
+its local tool namespace; host-specific projection and debugging belong to the
+installed harness SDK rather than this platform protocol skill.
 Agent discovery also advertises the fixed `agent.update_runtime` operation
 when persisted evidence proves that the selected Agent needs replacement.
 
 Streaming remains a direct-runtime concern. Durable Task state and dispatch are
-Django-owned while Astro executes under canonical runtime authorization and the
-existing AgentSession lease. The explicit direct-runtime construction below is
-the fallback for trusted A2A-capable hosts that do not expose the MCP family or
-another constrained sender. It follows ADR-016 and ADR-034.
+Django-owned while the selected trusted runtime executes under canonical
+authorization and the existing AgentSession lease. The explicit direct-runtime
+construction below is the fallback for trusted A2A-capable hosts that do not
+expose the MCP family or another constrained sender. It follows ADR-016 and
+ADR-034.
 
 ## Preferred constrained sender
 
-After fresh discovery selects a target, call `a2a.send_message`, or its harness-projected name such
-as `mainsequence__a2a_send_message`. Its input is a host-tool call, not the A2A wire envelope. A new
-target conversation uses:
+After fresh discovery selects a target, call `a2a.send_message` or the host-projected name from the
+active tool catalog. Its input is a host-tool call, not the A2A wire envelope. A new target
+conversation uses:
 
 ```json
 {
@@ -124,9 +125,8 @@ authenticates a deployed Agent caller but never selects the deployment target.
 
 1. For a human or local caller, call `organization_environment.list`, present
    the visible choices, and ask which environment should bound the work. Skip
-   this step only when the user already selected an environment or the deployed
-   Astro Orchestrator or Code Repository Executor runtime uses its
-   backend-derived target Environment.
+   this step only when the user already selected an environment or an authenticated
+   deployed Harness Agent runtime uses its backend-derived target Environment.
 2. Discover a bounded set of candidates with `agent.search`, passing the
    selected environment UID when it is model-visible.
 3. Inspect the selected Agent with `agent.get` when more detail is needed.
@@ -137,9 +137,12 @@ authenticates a deployed Agent caller but never selects the deployment target.
 5. Create or reuse its session with `agent.get_or_create_session`.
 6. Resolve the session's current runtime endpoint and short-lived credential
    with `agent_session.resolve_runtime_access`.
-7. Inspect `runtime_interaction.can_submit`. Send the message directly to that
-   runtime only when it is `true`; otherwise stop and surface the backend-owned
-   notice without attempting to infer or execute remediation.
+7. Inspect `runtime_interaction.can_submit`. When the state is `waking`, call
+   `agent_session.resolve_runtime_access` again after the bounded
+   `retry_after_ms` interval until it becomes ready, terminal, or the host's
+   wait deadline expires. Send only with the atomic URL, paths, and credential
+   from the response where `can_submit=true`. Surface the backend-owned notice
+   for a terminal or timed-out wait.
 8. Read the selected Agent's `a2a_profile`, choose an advertised response kind,
    and send the versioned response-kind extension header.
 9. Consume the returned `message` directly or follow the returned `task` using
@@ -163,7 +166,7 @@ Treat each runtime-access result as one atomic bundle:
 `{rpc_url, token, resource_release_uid}`. Never combine a remembered URL,
 token, or service UID with any field from another resolution. Cache/group
 identities must include Organization Environment UID, Agent UID, and release
-or session UID; an `Astro` display label or handle string is not an identity.
+or session UID; a display label or handle string is not an identity.
 If the active Environment changes, resolve the Environment-owned Agent/session
 and the entire runtime-access bundle again.
 
@@ -179,10 +182,9 @@ local MCP caller, call `organization_environment.list`, present each visible
 name, required branch, production role, and public UID, and ask the user which
 environment should bound the work. Continue limit/offset pagination until
 `next` is null before presenting the choices. Resolve a user-supplied name
-through that tool; never guess the UID or default to production. In a deployed
-Astro Orchestrator or Code Repository Executor runtime, Django derives the
-Environment and the host removes the argument from the model-visible tool
-schema; never call the
+through that tool; never guess the UID or default to production. In an
+authenticated deployed Harness Agent runtime, Django derives the Environment
+and the host removes the argument from the model-visible tool schema; never call the
 environment selector workflow, ask the user for it, infer it from a branch
 name, or try to override it. If a runtime host supplies a redundant UID
 assertion, it must equal Django's derived value. Schema hiding or host injection
@@ -224,18 +226,18 @@ conversation. A retry of the same get-or-create request reuses the same handle.
 After a session is returned, reuse its public UID for later turns.
 
 Handle uniqueness is `(agent, owner_user, handle_unique_id)`. The same User may
-therefore have the same handle string on two distinct Environment-owned Astro
+therefore have the same handle string on two distinct Environment-owned
 Agents. Never collapse or reuse those handles across Agent or Environment
 boundaries.
 
 If the request originates from an existing caller session, the trusted host
 supplies its exact active session as the parent provenance. The canonical MCP
 sender carries this privately; a direct-runtime fallback supplies that verified
-UID when creating the target session. An Astro
-Orchestrator or Code Repository Executor runtime may target only a typed Code
-Repository Executor Agent in its own Organization Environment, and the parent
-session's Agent must be the calling service's Agent. Astro-to-Astro and
-executor-to-Astro delegation are not authorized. The backend copies
+UID when creating the target session. A deployed Harness Agent runtime may
+target only a backend-authorized Code Repository Coding Agent in its own
+Organization Environment, and the parent session's Agent must be the calling
+service's Agent. The host must not infer or broaden that target relationship.
+The backend copies
 `parent_session.created_by_user` into the child
 session and its handle. Never provide or infer a replacement User. Parent
 linkage proves the calling Agent, while the inherited owner preserves the User
@@ -268,8 +270,10 @@ The successful runtime-access result contains ephemeral sensitive data.
 
 Treat `runtime_interaction.can_submit` as the sole new-message admission
 decision. `is_ready` is routing health and `image_drift` is diagnostic input;
-neither may override the interaction decision. When submission is blocked,
-use the returned notice and `retry_after_ms` to decide whether to resolve again.
+neither may override the interaction decision. When the interaction is
+`waking`, resolve again after the bounded `retry_after_ms` interval until
+ready, terminal, or the host wait deadline expires. When the structured block
+is terminal, surface its returned notice.
 When the structured block also returns `runtime_update` with the fixed
 `agent.update_runtime` remediation, the caller may explicitly invoke that
 Agent-scoped tool after confirmation. Never turn a session UI action into an
@@ -394,7 +398,7 @@ user-originated request, obtain user confirmation before sending real work to
 another agent unless the user's request already clearly authorizes that
 delegation.
 
-A runtime-owned child or executor may make bounded A2A calls within the active
+A runtime-owned child may make bounded A2A calls within the active
 task scope. It must not use A2A to broaden the task, authorization boundary, or
 code-repository context.
 

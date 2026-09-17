@@ -143,26 +143,27 @@ repository agent, not MCP, installs dependencies and refreshes CodeRepository sk
 
 When a static site must call a platform FastAPI ResourceRelease, use the
 supported integration documented by the installed Command Center SDK skill
-bundle. That integration may consume Django's existing delegated exchange:
+bundle. The integration resolves deployed runtime access through Django:
 
 ```text
-GET /api/v1/resource-releases/<fastapi_release_uid>/exchange-launch/
-    ?static_site_release_uid=<static_site_release_uid>
+POST /api/v1/resource-releases/<fastapi_release_uid>/resolve-runtime-access/
+body: {"static_site_release_uid":"<static_site_release_uid>"}
 ```
 
-The backend response supplies the exact `rpc_url` and a maximum-five-minute
+While `runtime_access.state` is `waking`, wait with the SDK's bounded polling
+flow using `retry_after_ms`. When `runtime_access.can_request` becomes true,
+the same response supplies `access.rpc_url` and a maximum-five-minute
 credential bound to this source StaticSiteRelease, its backend-derived origin,
-the authenticated user, and the exact FastAPI target. application code must not
-receive, store, or forward the user's general platform JWT. Treat the delegated
-credential and `rpc_url` as opaque, short-lived values; do not decode them or
-derive a target host.
+the authenticated user, and the exact FastAPI target. Send the API request
+with that atomic access bundle. Keep the user's general platform JWT in the
+SDK's authenticated Django client and treat the delegated credential and URL
+as opaque, short-lived values.
 
-The returned `rpc_url` is the existing stable target-release URL. The backend
-requires and routes through the FastAPI release's ready `active_revision`; the
-frontend never chooses a revision, deployment attempt, provider endpoint,
-logical binding key, or browser-build release-identity variable. A new API
-deployment changes serving state behind the same URL without rebuilding the
-static site.
+The returned `rpc_url` is the existing stable target-release URL. Django binds
+activation, presence evidence, and the credential to the FastAPI release's
+exact active revision; the frontend selects only the source and target release
+UIDs. A new API deployment changes serving state behind the same URL without
+rebuilding the static site.
 
 The target FastAPI release must allow the site's exact origin, or a supported
 one-label wildcard that covers it, through `cors_allowed_origins`. CORS alone
@@ -180,7 +181,7 @@ normally persists the active platform static-site wildcard (`site-dev` in
 development and `site` in production). Do not infer that platform deployment
 environment from an Organization Environment.
 
-If exchange returns `403` with `code=origin_not_allowed`, treat it as target
+If runtime-access resolution returns `403` with `code=origin_not_allowed`, treat it as target
 FastAPI policy mismatch. Correct the target through `resource_release.update`,
 verify it with another get, redeploy it through
 `resource_release.deploy_current_version`, and observe the DeploymentRun before

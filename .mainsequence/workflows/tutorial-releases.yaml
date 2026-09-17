@@ -20,10 +20,9 @@ resources:
         expression: '0 6 * * *'
         timezone: UTC
 - key: tutorial-fastapi-release
-  kind: resource_release
+  kind: fastapi
   spec:
-    release_kind: fastapi
-    resource_uid: af669e94-7e49-4f6e-9e41-55d6ba413644
+    source_path: api/tutorial_api/main.py
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
@@ -38,7 +37,10 @@ resources:
 - key: tutorial-harness-agent
   kind: harness_agent
   spec:
-    resource_uid: 570980b9-71ac-4e42-bba2-bba35f257d39
+    source_path: api/tau/main.py
+    llm_provider: openai-codex
+    llm_model: gpt-5.5
+    llm_thinking: medium
     cpu_request: 250m
     memory_request: 512Mi
     spot: false

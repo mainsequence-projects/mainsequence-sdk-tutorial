@@ -224,10 +224,8 @@ Workflow YAML can contain only non-secret target configuration. Never place API
 keys, tokens, passwords, private keys, runtime credentials, registry grants, or
 secret references in it. Use the platform-owned secret and credential flows.
 
-Harness Agent local debugging runs directly from the project workspace, for
-example `uv sync` followed by `uv run ms-tau`. If local code needs authenticated
-platform access, request a short-lived development grant for the already-created
-Harness Agent and branch. MCP never receives or persists the redeemed secret.
+Harness Agent local development is owned by Tau rather than the deployment
+workflow. Use the `code-repository-to-agent` skill for that setup.
 
 ## Observation And Failure Handling
 

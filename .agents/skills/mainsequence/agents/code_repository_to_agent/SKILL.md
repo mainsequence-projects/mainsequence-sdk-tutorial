@@ -73,21 +73,35 @@ uv sync --locked
 uv run python -c "import ms_tau_sdk; from api.tau.main import app; print(type(app).__name__)"
 ```
 
-For local development, run the project directly with `uv sync --locked`
-followed by `uv run ms-tau`:
+## Local Development
+
+Local development uses Tau's authenticated local mode. First use the project's
+normal Main Sequence login or environment-export workflow to obtain the user
+access and refresh JWTs for the intended backend. Then, from the repository
+root, configure the exact provider and model and start Tau:
 
 ```bash
-uv sync --locked
+export MAINSEQUENCE_AUTH_MODE=jwt
+export MAINSEQUENCE_ACCESS_TOKEN="<exported-user-access-token>"
+export MAINSEQUENCE_REFRESH_TOKEN="<exported-user-refresh-token>"
+export TAU_LOCAL_MODE=true
+export TAU_LOCAL_PROVIDER="<provider>"
+export TAU_LOCAL_MODEL="<model>"
+# Optional:
+export TAU_LOCAL_THINKING="<thinking-level>"
+
 uv run ms-tau
 ```
 
-Run the Tau API module directly when validating its ASGI import path:
+Set `MAINSEQUENCE_BACKEND` when the intended platform is different from Tau's
+default backend. `TAU_LOCAL_PROVIDER` and `TAU_LOCAL_MODEL` are required,
+non-secret execution selections; `TAU_LOCAL_THINKING` is optional. The JWT pair
+authenticates provider hydration and the live Main Sequence MCP connection.
 
-```bash
-uv run uvicorn api.tau.main:app --host 0.0.0.0 --port 8787
-```
-
-Use `image-local-debugging` when exact project-image reproduction is useful.
+The Tau integration adds the `ms-tau-sdk` distribution and imports the
+`ms_tau_sdk` package. Authentication uses the JWT environment and public HTTP
+refresh contract directly; the `mainsequence` Python distribution remains
+outside Tau's dependency and import graph.
 
 ## Repository Artifacts
 
@@ -288,23 +302,27 @@ Complete these checks before reporting success:
    resolved version.
 2. Run `uv sync --locked` successfully from the project root.
 3. Import `ms_tau_sdk.create_app` and `api.tau.main:app` successfully.
-4. Start the Tau API and verify `/health`, `/ready`, and `/version`.
-5. Parse `.agents/agent_card.json` as a JSON object.
-6. Verify its name, description, version, capabilities, and skill entries.
-7. Verify every skill ID is unique and every skill path resolves to a
+4. Verify the Tau dependency and import graph contains
+   `ms-tau-sdk`/`ms_tau_sdk`, with the `mainsequence` Python distribution
+   absent from that graph.
+5. Start the Tau API in authenticated local mode with the required JWT,
+   provider, and model variables; verify `/health`, `/ready`, and `/version`.
+6. Parse `.agents/agent_card.json` as a JSON object.
+7. Verify its name, description, version, capabilities, and skill entries.
+8. Verify every skill ID is unique and every skill path resolves to a
    repository-owned Markdown file.
-8. Verify every skill's commands and Tau tools exist and match their documented
+9. Verify every skill's commands and Tau tools exist and match their documented
    schemas.
-9. Compare every capability claim with implementation, documentation, and
+10. Compare every capability claim with implementation, documentation, and
    focused tests.
-10. Verify `AGENTS.md`, repository skills, Tau tools, and the source card describe
-   the same behavior and safety boundaries.
-11. Run the repository's focused validation commands.
-12. Verify Django indexed `api/tau/main.py` and record its resource UID.
-13. Validate the `harness_agent` workflow through Django for deployment work.
-14. Inspect the workflow result for the backend-created Agent UID,
-   ResourceRelease UID, and DeploymentRun UID.
-15. Observe DeploymentRun completion and runtime availability independently
+11. Verify `AGENTS.md`, repository skills, Tau tools, and the source card describe
+    the same behavior and safety boundaries.
+12. Run the repository's focused validation commands.
+13. Verify Django indexed `api/tau/main.py` and record its resource UID.
+14. Validate the `harness_agent` workflow through Django for deployment work.
+15. Inspect the workflow result for the backend-created Agent UID,
+    ResourceRelease UID, and DeploymentRun UID.
+16. Observe DeploymentRun completion and runtime availability independently
     from repository-source validation.
 
 ## Result

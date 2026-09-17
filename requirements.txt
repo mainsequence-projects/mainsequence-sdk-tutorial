@@ -94,7 +94,7 @@ jsonschema-specifications==2025.9.1
     # via jsonschema
 linkify-it-py==2.2.0
     # via markdown-it-py
-mainsequence==8.1.15
+mainsequence==8.1.16
     # via mainsequence-sdk-tutorial
 mako==1.4.1
     # via alembic
@@ -111,7 +111,7 @@ mdit-py-plugins==0.6.1
     # via textual
 mdurl==0.1.2
     # via markdown-it-py
-ms-tau-sdk==1.0.0
+ms-tau-sdk==1.1.1
     # via mainsequence-sdk-tutorial
 multitasking==0.0.13
     # via yfinance

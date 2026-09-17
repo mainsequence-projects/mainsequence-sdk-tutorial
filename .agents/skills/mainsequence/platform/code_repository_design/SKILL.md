@@ -39,13 +39,9 @@ frontend implementation. The MCP `resource-release` skill owns shared release
 creation, configuration, deployment, and state observation; the `static-site`
 skill owns only the static-specific capability and frontend handoff.
 
-For ordinary image inspection, use the MCP `image-local-debugging` skill. A
-Harness Agent is debugged directly from its repository workspace and dependency
+A Harness Agent is debugged directly from its repository workspace and dependency
 lock, normally with `uv sync` and `uv run ms-tau`; there is no SDK, Astro, or
-executor image to discover or pull. When local execution needs authenticated
-backend access, that skill owns creation of a short-lived development runtime
-grant for the already-created Harness Agent and exact branch. MCP never receives
-the redeemed secret.
+executor image to discover or pull through MCP.
 
 When accepted CodeRepository intent requires financial-markets functionality, select
 `ms-markets`, record the selection and rationale in `decisions` and the

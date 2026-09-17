@@ -38,7 +38,7 @@ resources:
 - key: tutorial-harness-agent
   kind: harness_agent
   spec:
-    resource_uid: 570980b9-71ac-4e42-bba2-bba35f257d39
+    resource_uid: 1e935bc5-9cc0-49f4-9c31-794e40d9f66f
     cpu_request: 250m
     memory_request: 512Mi
     spot: false

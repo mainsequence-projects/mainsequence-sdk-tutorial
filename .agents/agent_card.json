@@ -1,7 +1,7 @@
 {
   "name": "MainSequence Tutorial Helper",
   "description": "Guides beginners through the canonical MainSequence SDK tutorial using verified repository documentation and structured read-only lookup tools.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "capabilities": {
     "extensions": [
       {

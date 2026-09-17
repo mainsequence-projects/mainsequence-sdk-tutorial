@@ -138,9 +138,9 @@ a clean worktree, no active tutorial JobRun or DeploymentRun, and unchanged inve
 persists each result before the next action so a later process resumes rather than repeating
 successful deletes.
 
-Partial profiles cover API, undeclared releases, scheduled pipeline, CodeRepository Coding Agent,
+Partial profiles cover API, undeclared releases, scheduled pipeline, Harness Agent,
 deployments, and data. Full branch teardown composes those same tested selectors. It removes releases before their
-generated Jobs, agents before executor images, child images before selected base images, and
+generated Jobs, Harness Agent releases before project images, and
 provider tables before the Alembic registry. The data target set comes from
 `migration.metatable_models` plus the provider registry, so immutable migration history such as
 the legacy daily-price table is included even though it is no longer a learner product table.
@@ -187,9 +187,9 @@ For a missing or intentionally stale pin, the supported refresh sequence is
 `mainsequence code-repository update AGENTS.md`. Routine runs must not refresh an
 already matching managed tree as a startup ritual.
 
-## Tutorial Helper CodeRepository coding-agent contract
+## Tutorial Helper Harness Agent contract
 
-The final application surface is a CodeRepository-backed coding agent named `MainSequence Tutorial
+The final application surface is a repository-backed Harness Agent named `MainSequence Tutorial
 Helper`. Its scope is deliberately narrow: guide a beginner through this repository's one
 continuous tutorial. It is not a general platform-support agent, financial adviser, or autonomous
 operator.
@@ -199,6 +199,8 @@ The repository-owned source artifacts are:
 - `.agents/agent_card.json`, containing the stable human-facing definition;
 - `.agents/skills/tutorial-guidance/SKILL.md`, containing the teaching and retrieval workflow;
 - the exact `## CodeRepository-Specific Instructions` section in `AGENTS.md`; and
+- `pyproject.toml` and `uv.lock`, selecting the installed `ms-tau-sdk` runtime;
+- `api/tau/main.py`, exposing the workspace Harness Agent application;
 - `.tau/extensions/tutorial_tools/extension.py`, registering the deployed
   agent's structured repository tools;
 - `src/mainsequence_sdk_tutorial/tutorial_lookup.py`, containing the shared
@@ -251,17 +253,18 @@ CodeRepository-owned skill metadata. The deployed runtime owns A2A interfaces, p
 declarations, concrete runtime capabilities, Tau tool schemas, extension diagnostics, loaded-tool
 counts, and the tool-catalog digest. Tau tools are discovered from repository
 source; they are not listed as source-card skills and are not a second MCP
-server. Neither the source card, CLI, nor Tau tools select a CodeRepositoryBranch or Organization Environment. The deployed Code Repository Executor derives that context
+server. Neither the source card, CLI, nor Tau tools select a CodeRepositoryBranch or Organization Environment. The deployed Harness Agent derives that context
 from its persisted CodeRepositoryBranch.
 
-The CodeRepository Coding Agent release is repository-managed. Each CodeRepositoryBranch's direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, uses workflow API `2.2.0` and declares
-exactly one `kind: code_repository_coding_agent`. The backend derives ownership from the branch whose
-repository event applies the file, so `main` and `development` deploy independent agents even
-though both agents use the same tutorial-helper source card and display name. The spec selects the
-advertised executor model and resources, sets `automatic_deployment: true`, and configures an
-automatic-redeployment policy. Repository processing owns initial executor-image construction,
-deployment, and later eligible rotations.
+The Harness Agent release is repository-managed. Each CodeRepositoryBranch first synchronizes
+`api/tau/main.py` so Main Sequence indexes its branch-owned resource UID. Its direct workflow file,
+`.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `2.3.0` and declares
+exactly one `kind: harness_agent` tied to that resource. Main Sequence creates and binds the Agent identity
+and Harness Agent release for the branch whose repository event applies the file. `main` and
+`development` therefore deploy independent helpers even though both use the same source card and
+display name. The declaration enables automatic deployment and accepts every synchronized commit;
+repository processing builds the ordinary exact-commit project image, creates an immutable release
+revision, deploys it, and activates it after readiness succeeds.
 Learner documentation links to [Main Sequence](https://main-sequence.app) only as the place to use
 the verified deployed helper. It must not depend on screenshots or changeable interface navigation;
 deployment remains repository-managed.
@@ -808,7 +811,7 @@ without Gates B through F, all of which require the configured backend or deploy
 - terms and transitions are understandable without access to internal systems;
 - no wording implies that liveness proves data access or that volatility predicts returns.
 
-### Gate F — CodeRepository coding-agent surface
+### Gate F — Harness Agent surface
 
 - the source card parses and references only existing CodeRepository-owned skills;
 - every advertised capability is supported by the tutorial-guidance skill, shared lookup service,
@@ -821,10 +824,15 @@ without Gates B through F, all of which require the configured backend or deploy
 - `.tau/extensions/tutorial_tools/extension.py` imports shared application logic by package name,
   never mutates `sys.path`, and registers exactly `tutorial_list_checkpoints`,
   `tutorial_get_checkpoint`, and `tutorial_search` with strict schemas and parallel execution;
-- the branch workflow passes live validation at API `2.2.0`, declares exactly one
-  `code_repository_coding_agent`, and enables automatic deployment;
+- `pyproject.toml` and `uv.lock` contain the resolved `ms-tau-sdk` distribution, and
+  `api/tau/main.py` exposes `ms_tau_sdk.create_app`;
+- the first synchronization indexes that Tau entrypoint for the exact branch;
+- the branch workflow passes live validation at API `2.3.0`, declares exactly one
+  `harness_agent` for the indexed resource, and enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;
+- a later synchronization creates and activates a new Harness Agent release revision whose commit
+  equals that later Git commit;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
 - runtime diagnostics report extensions enabled, exactly one loaded repository extension, exactly

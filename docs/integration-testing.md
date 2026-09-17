@@ -52,7 +52,7 @@ checks smaller; it does not falsely replace them.
 | `api` | Tutorial FastAPI release and its generated backing Job | Pipeline, agent, images, data |
 | `undeclared-releases` | Any branch-owned release omitted from the current workflow | Declared API, pipeline, agent, images, data |
 | `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
-| `agent` | MainSequence Tutorial Helper | Applications, pipeline, images, data |
+| `agent` | MainSequence Tutorial Helper Harness Agent release | Applications, pipeline, images, data |
 | `deployments` | Releases, generated Jobs, pipeline Job, helper, CodeRepository images | Migration provider and published data |
 | `data` | Every table owned by the tutorial migration provider | Deployments and CodeRepository foundations |
 | `branch` | All tutorial-owned operational state in the current branch | CodeRepository, CodeRepositoryBranches, Environments, Git repository, immutable history |
@@ -127,8 +127,8 @@ authorizing deletion. A partial profile must not contain a resource from another
 The planner deletes consumers before dependencies:
 
 ```text
-ResourceRelease → generated Job → CodeRepository image
-CodeRepository Coding Agent → executor image → selected CodeRepository image
+ResourceRelease → generated Job → project image
+Harness Agent ResourceRelease → project image
 dependent provider table → parent table → Alembic registry
 ```
 
@@ -197,9 +197,9 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 - exactly one FastAPI release in each branch;
 - exactly one FastAPI release and no undeclared release in either branch;
 - exactly one scheduled pipeline Job;
-- exactly one Tutorial Helper;
+- exactly one Tutorial Helper Harness Agent release;
 - automatic deployment policies and FastAPI browser origins;
-- the pipeline Job plus the active runtime and Code Repository Executor images use the synchronized commit,
+- the pipeline Job plus the active project image use the synchronized commit,
   while any images retained for revision history remain ready;
 - the complete migration-provider table set exists;
 - no JobRun or DeploymentRun remains active.
@@ -254,6 +254,25 @@ For each branch, request a second fresh ticket for the same FastAPI release and 
 Also prove that a replayed ticket fails and an invalid command closes with the documented error.
 Do not treat local route tests as this live proof, and do not compare these simulated values with
 the real Yahoo-backed MetaTables.
+
+## Agent evaluation model
+
+Use the same explicit model selection for every test that executes the Tutorial
+Helper, whether Tau runs locally or the request goes to the deployed agent on
+`main` or `development`:
+
+```text
+provider: openai-codex
+model: gpt-5.3-codex-spark
+```
+
+For local Tau, set `TAU_LOCAL_PROVIDER=openai-codex` and
+`TAU_LOCAL_MODEL=gpt-5.3-codex-spark`. For deployed A2A verification, create the
+fresh branch-owned AgentSession with that same provider and model. Verify the
+pair against the live provider catalog and record it in the run evidence. If it
+is unavailable, stop that model-executing check; do not fall back to a provider
+default or another model. Inventory, API, Job, WebSocket, data, and other checks
+that do not execute an agent have no model selection.
 
 ## Two-branch completion sequence
 

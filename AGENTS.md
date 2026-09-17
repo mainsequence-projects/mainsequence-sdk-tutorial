@@ -56,7 +56,8 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
 CodeRepository-local Main Sequence routing uses the installed tree under `.agents/skills/mainsequence/`.
 In particular, CodeRepository architecture lives at
 `.agents/skills/mainsequence/platform/code_repository_design/SKILL.md`; Command Center guidance lives at
-`.agents/skills/mainsequence/command_center/`; SDK execution and data publishing remain in their
+`.agents/skills/mainsequence/command_center/`; Tau runtime implementation lives under the separately
+versioned `.agents/skills/ms_tau_sdk/` tree; SDK execution and data publishing remain in their
 SDK-owned directories.
 
 Before handing off a change, run:

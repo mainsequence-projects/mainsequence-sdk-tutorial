@@ -1,0 +1,4 @@
+# Main's two SDKs must be stable (checked by the release-channel test).
+# Keep uv's default for transitive packages such as OpenTelemetry, which uses
+# a beta-versioned semantic-conventions package.
+prerelease = "if-necessary"

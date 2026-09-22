@@ -21,6 +21,25 @@ teardown algorithm.
 Every evaluation starts by contacting the configured backend. Local code checks and ordinary CI
 are not tutorial evaluation evidence and satisfy no live checkpoint.
 
+## SDK release channels
+
+The two branches intentionally exercise different releases of both installed libraries:
+`mainsequence` and `ms-tau-sdk`. `main` uses stable releases; `development` uses published
+`.dev` releases. Keep their dependency declarations the same in `pyproject.toml`. The branch's
+`uv.toml` sets the resolver policy, while `uv.lock` and the exported `requirements.txt` carry
+the exact versions deployed from that branch. The resolver policy alone does not guarantee a
+development build: a stable release can sort after the latest `.dev` release.
+
+When refreshing `development`, select each published development version explicitly with
+`uv lock --upgrade-package 'mainsequence==VERSION.devN' --upgrade-package
+'ms-tau-sdk==VERSION.devN'`. Then run `uv sync`, `uv run ms-tau skills sync --path .`, and
+`uv export --locked --no-dev --no-hashes --format requirements-txt -o requirements.txt`.
+For `main`, refresh only stable releases and never carry the development lockfile through a
+merge. Run `uv run pytest tests/test_sdk_release_channel.py` before CodeRepository sync on
+either branch. The check rejects a stable fallback on `development`, a prerelease on `main`,
+or a mismatch between the lockfile, deployment requirements, and Tau skill pin. This is a
+source/release guard, not evidence that live platform operations pass.
+
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
 

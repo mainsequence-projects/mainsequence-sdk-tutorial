@@ -116,7 +116,7 @@ def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
     tau_skill_pin = (
         CODE_REPOSITORY_ROOT / ".agents" / "skills" / "ms_tau_sdk" / "PINNED_FROM.txt"
     ).read_text(encoding="utf-8")
-    assert "pinned_version=1.2.3" in tau_skill_pin
+    assert "pinned_version=" in tau_skill_pin
     assert "command=ms-tau skills sync --path ." in tau_skill_pin
 
 

@@ -4,14 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.92"
+version = "0.1.93"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
   "fastapi>=0.115,<1",
   "jsonschema>=4.23,<5",
   "mainsequence",
-  "ms-tau-sdk>=1.2.0",
+  "ms-tau-sdk>=1.2.3",
   "pandas>=2.2,<3",
   "uvicorn>=0.34,<1",
   "websockets>=16,<17",
@@ -44,6 +44,7 @@ include = ["mainsequence_sdk_tutorial*"]
 
 [dependency-groups]
 dev = [
+  "packaging>=26,<27",
   "pytest>=8,<9",
   "ruff>=0.12,<1",
 ]

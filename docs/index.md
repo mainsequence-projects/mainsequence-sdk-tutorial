@@ -125,6 +125,14 @@ uv run pytest
 uv run ruff check .
 ```
 
+This tutorial has two release channels. The `main` branch uses stable versions of the
+`mainsequence` library and the `ms-tau-sdk` agent library. The `development` branch uses
+published development builds of both, so it can test upcoming behavior before the stable
+tutorial adopts it. The dependency names in `pyproject.toml` stay the same; each branch's
+`uv.lock` and `requirements.txt` record the exact versions used by its deployments. A
+development build has `.dev` in its version. The release-channel check runs with the ordinary
+code tests and catches a branch that resolves the wrong kind of release.
+
 The flow is deliberately connected:
 
 ```text

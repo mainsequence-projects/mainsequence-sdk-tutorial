@@ -86,6 +86,6 @@ always live and contacts the configured backend. A live updater run uses `yfinan
 and therefore needs network access, is intended for education, and remains subject to Yahoo's
 availability and terms of use.
 
-Never print or commit `.env`. It may contain the backend address and authentication credentials
-used by local SDK commands. It does not select the CodeRepository or branch; Git is the source
-identity.
+Never print or commit `.env`. It holds the backend address used by local SDK commands; the
+`mainsequence` CLI keeps the login session in the operating system's credential store, not in
+`.env`. It does not select the CodeRepository or branch; Git is the source identity.

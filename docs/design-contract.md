@@ -26,9 +26,10 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The dependency floor is `mainsequence-metatable>=0.1.5`; the lock and runtime requirements
-currently resolve `0.1.5`. Passing this live local gate does not verify hosted deployments,
-branch delivery, database-specific permissions, WebSocket gateways or agent communication.
+The declared ranges are `mainsequence>=9.0.1,<10` and `mainsequence-metatable>=0.1.5,<0.2`;
+the `main` lock and runtime requirements currently resolve `9.0.1` and `0.1.5`. Passing this
+live local gate does not verify hosted deployments, branch delivery, database-specific
+permissions, WebSocket gateways or agent communication.
 
 ## Purpose
 
@@ -182,8 +183,10 @@ Required local artifacts are:
 - `.agents/skills/ms_tau_sdk/PINNED_FROM.txt`, recording the exact Tau SDK version that supplied
   the local Tau development procedures;
 - SDK-owned execution skills for CodeRepository setup, APIs, orchestration, and maintenance;
+- `.agents/skills/metatables/PINNED_FROM.txt`, recording the exact `mainsequence-metatable`
+  version that supplied the copied MetaTables skills;
 - independent MetaTables skills for local runtime selection, tables, application migrations,
-  sharing, and TimeIndexTableUpdaters;
+  sharing, TimeIndexTableUpdaters, and upgrading older applications;
 - Tau SDK-owned skills for repository integration, local development, project customization, and
   the Tau side of A2A communication;
 - platform-owned skills for CodeRepository design, Organization Environments, Command Center connections,
@@ -201,8 +204,9 @@ For a missing or intentionally stale pin, the supported refresh sequence is
 `mainsequence code-repository update-sdk`,
 `mainsequence code-repository update-agent-skills`, then
 `mainsequence code-repository update AGENTS.md`, followed by
-`uv run ms-tau skills sync --path .` after the Tau SDK is installed. Routine runs must not refresh an
-already matching managed tree as a startup ritual.
+`uv run ms-tau skills sync --path .` after the Tau SDK is installed and
+`uv run metatables copy-metatables-skills --path .` after `mainsequence-metatable` is installed.
+Routine runs must not refresh an already matching managed tree as a startup ritual.
 
 ## Tutorial Helper Harness Agent contract
 

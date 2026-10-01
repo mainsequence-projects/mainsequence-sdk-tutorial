@@ -26,9 +26,10 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The declared ranges are `mainsequence>=9.0.1,<10` and `mainsequence-metatable>=0.1.5,<0.2`;
-the `main` lock and runtime requirements currently resolve `9.0.1` and `0.1.5`. Passing this
-live local gate does not verify hosted deployments, branch delivery, database-specific
+The declared ranges are `mainsequence>=9.0.1,<10` and `mainsequence-metatable>=0.1.6,<0.2`;
+the `main` lock and runtime requirements currently resolve `9.0.2` and `0.1.6`. The baseline above
+predates that lock: repeat the live local gate before recording these versions as verified.
+Passing this live local gate does not verify hosted deployments, branch delivery, database-specific
 permissions, WebSocket gateways or agent communication.
 
 ## Purpose

@@ -17,6 +17,7 @@ from .models import (
     ActionStatus,
     Inventory,
     InventoryResource,
+    ResourceKind,
     TeardownPlan,
     read_json,
     utc_now,
@@ -98,8 +99,18 @@ def _validate_confirmation(
     confirm_code_repository_uid: str,
     confirm_backend_origin: str,
     confirm_plan_hash: str,
+    confirm_metatables_api: str | None = None,
+    confirm_data_source_uid: str | None = None,
 ) -> None:
     inventory = plan.inventory
+    for action in plan.actions:
+        if action.resource.kind is ResourceKind.META_TABLE and (
+            confirm_metatables_api != action.resource.metadata.get("api_endpoint")
+            or confirm_data_source_uid != action.resource.metadata.get("data_source_uid")
+        ):
+            raise ValueError(
+                "Table teardown requires confirmation of its exact MetaTables API and DataSource UID."
+            )
     if confirm_code_repository_uid != inventory.code_repository_uid:
         raise ValueError("Confirmed CodeRepository UID does not match the teardown plan.")
     if normalized_origin(confirm_backend_origin) != normalized_origin(inventory.backend_origin):
@@ -109,7 +120,9 @@ def _validate_confirmation(
     if inventory.git_dirty:
         raise RuntimeError("Destructive integration work requires a clean Git worktree.")
     if inventory.repository_branch not in {"main", "development"}:
-        raise RuntimeError("Teardown is supported only from the canonical main or development branch.")
+        raise RuntimeError(
+            "Teardown is supported only from the canonical main or development branch."
+        )
 
 
 def _validate_live_state(
@@ -186,7 +199,9 @@ def _verify_final_state(plan: TeardownPlan, after: Inventory) -> None:
     after_uids = {resource.uid for resource in after.resources}
     remaining = selected_uids & after_uids
     if remaining:
-        raise RuntimeError("Teardown left selected resources present: " + ", ".join(sorted(remaining)))
+        raise RuntimeError(
+            "Teardown left selected resources present: " + ", ".join(sorted(remaining))
+        )
 
     preserved_uids = {resource.uid for resource in plan.inventory.resources} - selected_uids
     missing_preserved = preserved_uids - after_uids
@@ -205,6 +220,8 @@ def execute_teardown_plan(
     confirm_code_repository_uid: str,
     confirm_backend_origin: str,
     confirm_plan_hash: str,
+    confirm_metatables_api: str | None = None,
+    confirm_data_source_uid: str | None = None,
 ) -> Inventory:
     """Execute or resume one exact plan and return the verified post-teardown inventory."""
 
@@ -213,6 +230,8 @@ def execute_teardown_plan(
         confirm_code_repository_uid=confirm_code_repository_uid,
         confirm_backend_origin=confirm_backend_origin,
         confirm_plan_hash=confirm_plan_hash,
+        confirm_metatables_api=confirm_metatables_api,
+        confirm_data_source_uid=confirm_data_source_uid,
     )
     output_dir.mkdir(parents=True, exist_ok=True)
     plan_path = output_dir / "teardown-plan.json"

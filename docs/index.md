@@ -1,4 +1,4 @@
-# Build one real market-data product with MainSequence
+# Build one real market-data product with Main Sequence and MetaTables
 
 This is one tutorial with one outcome. You will publish real daily market bars for three familiar
 exchange-traded funds, measure their returns and volatility, expose the published data through a
@@ -7,6 +7,13 @@ to personalize the application without building a login system.
 
 You do not need to be a software developer or a finance specialist. Every checkpoint explains the
 idea before the command and tells you what the result means.
+
+You will use two Python libraries together. `mainsequence` connects your code to the Main Sequence
+platform: identity, repository branches, Jobs, releases, and agents. `mainsequence-metatable`
+provides the `metatables` Python imports and command-line tool: table contracts, migrations,
+incremental producers, and readers. Think of the first as **where and when the application runs**,
+and the second as **how its data is stored and used**. Installing both is already declared in
+this repository; `uv sync` installs their locked, compatible versions.
 
 ## Before you begin
 
@@ -18,29 +25,34 @@ this educational exercise, but it is not a promised production feed. Provider av
 data usage remain subject to Yahoo's terms. Ordinary code tests use the recorded fixture in
 `tests/fixtures/` and never substitute for the live tutorial run.
 
-Never display, paste, or commit `.env`. It may contain the backend address and authentication
-material used by local SDK commands. It does not select the CodeRepository or branch; Git is the
+Never display, paste, or commit `.env`. It holds the backend address used by local SDK commands.
+Your login session is not stored there: the `mainsequence` CLI keeps it in your operating
+system's credential store. `.env` does not select the CodeRepository or branch; Git is the
 source identity.
 
 ## Checkpoint 0 — understand the CodeRepository and its skills
 
 A Main Sequence **CodeRepository** is more than a Python folder. It connects one source repository to a
-CodeRepositoryBranch, its backend-assigned Organization Environment, governed data, executable images,
+CodeRepositoryBranch, its backend-assigned Organization Environment, executable images,
 Jobs, and released applications.
+
+The data catalog is a separate MetaTables API. Its selected **DataSource** is the database that
+contains catalog records and application rows. A platform Environment and a MetaTables DataSource
+are different things; knowing the Git branch does not choose that database.
 
 The local checkout is also enriched for coding agents:
 
 - `AGENTS.md` holds this CodeRepository's permanent working rules plus a managed Main Sequence section.
 - `.agents/skills/mainsequence/` contains the Main Sequence client and platform procedures used to
-  work with governed data, CodeRepository workflows, and released applications.
+  work with platform identity, CodeRepository workflows, and released applications.
 - `.agents/skills/mainsequence/PINNED_FROM.txt` records the installed SDK version and hashes of the
   platform resources that were retrieved.
 - `.agents/skills/ms_tau_sdk/` contains the development procedures shipped by the exact Tau SDK
   version locked by this CodeRepository. Its own `PINNED_FROM.txt` records that version.
-- `.agents/skills/metatables/` contains the version-matched procedures of the separate
-  `mainsequence-metatable` library, which provides the `metatables` imports and CLI for table
-  contracts, migrations, SQL operations, and TimeIndexTableUpdaters. Its own `PINNED_FROM.txt`
-  records that version.
+- `.agents/skills/metatables/` contains the version-matched MetaTables procedures for local
+  development, table contracts, application migrations, incremental producers/readers, and
+  upgrading older applications. Its own `PINNED_FROM.txt` records the `mainsequence-metatable`
+  version that supplied them.
 
 This matters because a general coding agent should not guess how a TimeIndexTableUpdater is
 configured, where a
@@ -49,8 +61,8 @@ expects on the wire. The CodeRepository-local skills route the agent to the curr
 before it changes code or platform state. In this CodeRepository, for example:
 
 - `metatables/metatables-time-index-table-updates` governs the producer and transformation;
-- `metatables/metatables-meta-tables` and `metatables/metatables-migrations` govern the table
-  contracts;
+- `metatables/metatables-meta-tables` and `metatables-migrations` govern table contracts;
+- `metatables/metatables-local-development` explains how to verify the actual data connection;
 - `application_surfaces/api_surfaces` governs FastAPI discovery and release;
 - `command_center/` explains the platform connection lifecycle;
 - `platform/code_repository_design` keeps the whole product architecture coherent.
@@ -78,10 +90,9 @@ uv run metatables copy-metatables-skills --path .
 
 The first three commands refresh the Main Sequence client/platform guidance. The Tau command is
 separate because Tau owns its runtime implementation details and versions them with
-`ms-tau-sdk`. The MetaTables command is separate for the same reason: `mainsequence-metatable`
-owns table behavior and versions its guidance independently of the platform SDK. None of these
-commands grants credentials or deploys an Agent; they only place the current instructions in the
-checkout for a coding agent to read.
+`ms-tau-sdk`. MetaTables copies its own guidance separately because it owns table behavior and
+releases independently of the platform SDK. None of these commands grants credentials or deploys
+an Agent; they only place the current instructions in the checkout for a coding agent to read.
 
 Do not refresh the managed tree on every run when its `sdk_version` already matches. The generated
 managed block may be refreshed; the tutorial-specific section at the top of `AGENTS.md` must remain.
@@ -139,7 +150,9 @@ This tutorial has two release channels. The `main` branch uses stable versions o
 published development builds of both, so it can test upcoming behavior before the stable
 tutorial adopts it. The dependency names in `pyproject.toml` stay the same; each branch's
 `uv.lock` and `requirements.txt` record the exact versions used by its deployments. A
-development build has `.dev` in its version. The release-channel check runs with the ordinary
+development build has `.dev` in its version. MetaTables is separately locked to a compatible
+published release; allowing prereleases never overrides its SDK compatibility requirements.
+The release-channel check runs with the ordinary
 code tests and catches a branch that resolves the wrong kind of release.
 
 The flow is deliberately connected:
@@ -187,50 +200,123 @@ evidence for the corresponding platform behavior.
 A Python model describes a table; a migration creates the physical structure and coordinates its
 governed MetaTable registration.
 
-Revision `0001` is retained as immutable history. Revision `0002` adds the real market-bar and
-derived-metric tables. Revision `0003` adds one relational profile row per tutorial user. Apply the
-current head:
+### Start the data service locally
+
+Use MetaTables `>=0.1.5` with a matching client/API build supporting application-owned migrations.
+The [design contract](design-contract.md) records the published versions tested together.
+
+First learn against a local database, not shared application data. From this checkout:
 
 ```bash
-uv run --env-file .env metatables migrations current \
-  --provider mainsequence_sdk_tutorial.migrations:migration
-
-uv run --env-file .env metatables migrations upgrade \
-  --provider mainsequence_sdk_tutorial.migrations:migration \
-  head
-
-uv run --env-file .env metatables migrations current \
-  --provider mainsequence_sdk_tutorial.migrations:migration
+uv run metatables init --local
+uv run metatables serve --local
 ```
 
-The `metatables` command comes from the `mainsequence-metatable` library. It loads the
-provider named by `--provider` from this application's own Python package and runs its revision
-files in this process; the MetaTables API authorizes the connection and finalizes the table
-bindings.
+Keep that terminal running. The installed package starts the MetaTables API; no separate source
+checkout or container image is needed. The checked-in `configuration.yaml` enables local
+development. Your application's models and migration files stay in this tutorial package.
+
+In a second terminal in the same checkout:
+
+```bash
+uv run metatables --local runtime status
+uv run metatables --local runtime initialize
+uv run metatables --local runtime status
+```
+
+Before initialization, a fresh catalog reports `migration_required`. Afterwards, require
+`local_mode: true`, `dialect: sqlite`, an active DataSource, and bootstrap status `ready`.
+Initialization creates the service's own catalog. Starting the service alone does not do that.
+The `--local` flag selects the launcher's private connection; it does not itself prove that the
+service is still using SQLite, so always read the reported runtime state first.
+
+The launcher manages its private token. Do not paste tokens into commands, publish its connection
+file, or point the Main Sequence SDK at the MetaTables URL. The SDK still supplies your platform
+identity. The tutorial's `mainsequence-tutorial-data --local` commands verify the actual SQLite
+binding before data operations and fail rather than falling back to a hosted service.
+
+### Run the application's migrations from the client
+
+There are two different pieces to set up. The initialization above creates MetaTables' own
+system tables: its catalog, grants, and update records. The next command creates **this
+application's** tables: instruments, market observations, measurements, and user preferences.
+
+A migration is a reviewed set of instructions for changing database structure. Alembic keeps a
+version record so it knows which instructions have already run. Here, the MetaTables client loads
+those instructions from this tutorial's Python package and runs them in your application process.
+The API authorizes the connection to its selected DataSource, reserves the catalog entries,
+and checks the finished tables. The application then reads and writes ordinary data through the
+API, as before.
+
+`mainsequence_sdk_tutorial.migrations:migration` means “load the object named `migration`
+from this application's `mainsequence_sdk_tutorial.migrations` module.” This provider selects
+the tutorial models, revision files, and separate version table. It is an application Python
+reference, not a database address or a branch selector.
+
+Revision `0001` is retained as immutable history. Revision `0002` adds the real market-bar and
+derived-metric tables. Revision `0003` adds one relational profile row per tutorial user. Apply the
+current head from the application checkout:
+
+```bash
+uv run metatables --local migrations upgrade \
+  --provider mainsequence_sdk_tutorial.migrations:migration
+uv run metatables --local migrations current \
+  --provider mainsequence_sdk_tutorial.migrations:migration
+uv run metatables --local migrations upgrade \
+  --provider mainsequence_sdk_tutorial.migrations:migration
+```
 
 Seed the instrument master twice:
 
 ```bash
-uv run --env-file .env python scripts/seed_instruments.py
-uv run --env-file .env python scripts/seed_instruments.py
+uv run mainsequence-tutorial-data --local seed
+uv run mainsequence-tutorial-data --local seed
 ```
 
-The operation inserts SPY, QQQ, and IWM or refreshes their names. The second call proves that the
+The first upgrade runs the application revisions and finalizes their table bindings. `current`
+shows `0003`; the second upgrade finds the same head and leaves the existing tables and rows
+intact. This is safe repetition, not a second installation. Neither the application migration
+nor the service's catalog initialization seeds market prices.
+
+The same client operation is available in Python:
+
+```python
+from metatables import configure_local_client, upgrade_application
+
+configure_local_client()
+result = upgrade_application("mainsequence_sdk_tutorial.migrations:migration")
+print(result["revision"], result["migrated"])
+```
+
+The tutorial wraps it as `uv run mainsequence-tutorial-data --local migrate` with the provider
+identity kept in its own code. Use a MetaTables client/API build supporting application-owned
+migrations for this checkpoint; the wrapper reports a clear error if that capability is missing.
+
+Run migrations deliberately, one process at a time for this provider and database. A migration
+connection uses the database login supplied by the environment operator; that login must have
+the required schema-changing permissions. The API's Writer checks admit the caller but do not
+sandbox the migration code. Keep connection material private. To evolve the application later,
+add and review a new revision rather than changing `0001`, `0002`, or `0003`.
+Downgrade is a potentially destructive schema operation, not the next beginner exercise.
+
+The seed operation inserts SPY, QQQ, and IWM or refreshes their names. It compiles SQLAlchemy
+statements for the API's reported dialect, binds values rather than inserting them into SQL text,
+and checks that each table belongs to the active DataSource. The second call proves that the
 natural symbol identity prevents duplicates.
 
-Confirm the three current table identities:
+Confirm the four current application table identities:
 
 ```bash
-uv run --env-file .env metatables meta-table list \
+uv run metatables --local meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__asset
 
-uv run --env-file .env metatables meta-table list \
+uv run metatables --local meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__daily_market_bar
 
-uv run --env-file .env metatables meta-table list \
+uv run metatables --local meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__daily_market_metric
 
-uv run --env-file .env metatables meta-table list \
+uv run metatables --local meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__user_profile
 ```
 
@@ -249,7 +335,7 @@ active MetaTable, and repeated seeding returns the same three symbols.
 Run the root of the dependency tree:
 
 ```bash
-uv run --env-file .env python scripts/market_pipeline_launcher.py
+uv run mainsequence-tutorial-data --local update
 ```
 
 This one command first reapplies the same idempotent instrument seed from Checkpoint 3, then
@@ -262,14 +348,12 @@ performs two ordered updates:
    low, close, adjusted close, and volume.
 3. `DailyMarketMetric` reads that published dependency and calculates three measurements.
 
-Both classes are `TimeIndexTableUpdater`s from the `metatables` package. This vocabulary became
-mandatory in Main Sequence SDK 7; SDK 9 moved table and updater code into the separate
-`mainsequence-metatable` library. The name separates the update process from the
+Both classes are `TimeIndexTableUpdater`s from the independent `metatables` package.
+The name separates the update process from the
 table it writes: `DailyMarketBar` and `DailyMarketMetric` decide how to obtain or calculate new
 rows, while `DailyMarketBarStorage` and `DailyMarketMetricStorage` define the durable table shapes.
-Each updater receives its table through `output_table`. Neither the move from the older pre-v7
-updater vocabulary nor the move to `metatables` changes a database schema, so the Alembic head
-remains `0003`.
+Each updater receives its table through `output_table`. Moving the implementation to the new
+package preserves these table identities and applied revisions; the Alembic head remains `0003`.
 
 The measurements are intentionally simple and real:
 
@@ -285,7 +369,7 @@ table begins later than the bar table. That is expected, not missing data.
 Run the same command again:
 
 ```bash
-uv run --env-file .env python scripts/market_pipeline_launcher.py
+uv run mainsequence-tutorial-data --local update
 ```
 
 On the same day it may report no new rows. The source requests only days after its recorded
@@ -301,37 +385,39 @@ and a second run does not duplicate the row grain.
 Read both datasets through their logical identifiers:
 
 ```bash
-uv run --env-file .env python scripts/inspect_market_data.py
+uv run mainsequence-tutorial-data --local read
 ```
 
 This script is a consumer. It uses `TimeIndexTableRef.from_identifier(...)`; it does not know a
 physical database name and does not import the producer's calculation.
 
-For the permission exercise, select one authorized non-production test user. Give that user
-Reader access to the **derived metric MetaTable**, verify it, and remove only the grant you added.
-The `metatables` command line has no sharing command, so open Python in this checkout:
+For the permission exercise, select one authorized non-production test user. Grant view access to
+the **derived metric MetaTable**, verify it, and remove only the grant you added:
 
 ```bash
-uv run --env-file .env python
+uv run python
 ```
 
-Then use the MetaTables grant operations:
+In that Python session, use the public MetaTables grant operations:
 
 ```python
-from metatables import MetaTable
+from metatables import configure_local_client, MetaTable
 
+configure_local_client()
 table = MetaTable.get(identifier="mainsequence_sdk_tutorial__daily_market_metric")
-print(table.get_access())  # existing grants, before you change anything
-
-test_user_uid = "<TEST_USER_UID>"  # the verified test user's public UID
+before = table.get_access()
+# Replace this with the verified test user's public UID, not an invented identity.
+test_user_uid = "<TEST_USER_UID>"
 table.set_access(test_user_uid, principal_kind="user", access_level="reader")
-print(table.get_access())  # the new Reader grant is visible
-
+print(table.get_access())
+# Revoke only a new direct grant created by this exercise; preserve existing grants.
 table.revoke_access(test_user_uid, principal_kind="user")
 ```
 
-Read the first `get_access()` result before granting. If the test user already has a direct
-grant, choose another authorized test user instead of changing or removing that grant.
+Inspect `before` first. If this user already has a direct grant, choose another authorized test
+user instead of changing that grant. Confirm the Reader can read but cannot write using that
+user's own authorized session. Platform identity comes from Main Sequence; table Reader/Writer
+grants are enforced by MetaTables.
 
 Sharing applies to the published table, not to the Python class that produced it. Never guess a
 user UID and never remove a grant you did not create.
@@ -355,9 +441,7 @@ that context, an API can be perfectly valid FastAPI and still be unusable by Com
 Start the API:
 
 ```bash
-uv run --env-file .env uvicorn api.tutorial_api.main:app \
-  --host 127.0.0.1 \
-  --port 8001
+uv run --env-file .env mainsequence-tutorial-data --local serve-api
 ```
 
 In another terminal, inspect the API boundaries:
@@ -373,19 +457,21 @@ curl http://127.0.0.1:8001/market/refresh/status
 ```
 
 `/health` proves only that the API process can answer; its text says so. The three `/market/...`
-routes prove that the process can read published platform data. Their bodies already contain
+routes prove that the process can read the connected MetaTables data. Their bodies already contain
 `status`, `columns`, `rows`, `fields`, and metadata in the canonical contract. Command Center does
 not extract or repair arbitrary JSON.
 
 ### Let an API request ask for fresh data
 
-The three market queries do more than read rows. They inspect the newest required observation. If
+In a platform installation, the three market queries do more than read rows. They inspect the newest required observation. If
 it is missing or strictly more than one day old, the API asks Main Sequence to run the existing
 `MainSequence SDK Tutorial - Market Pipeline Update` Job for this branch.
 
 This does **not** move the Yahoo request or calculation into FastAPI. The API only starts a
 JobRun—the platform record for one attempt—and the Job executes the same reusable updater
-pipeline already used by the daily schedule.
+pipeline already used by the daily schedule. For that deployed flow, the API and Job must connect
+to the intended initialized hosted MetaTables runtime. The local SQLite lesson is not a database
+that a deployed Job can reach, and requesting a Job does not promote local rows to hosted storage.
 
 Look at `meta.refresh` in any market response:
 
@@ -644,7 +730,7 @@ There is no numeric `request.state.user_id`. The UID describes the human making 
 the release owner, CodeRepositoryBranch, runtime credential, or Organization Environment.
 
 The personalized area uses that UID to join trusted platform identity to a small application-owned
-profile in the API's exact Organization Environment. First read it through `GET /me/`. A new user
+profile in the API's connected MetaTables DataSource. First read it through `GET /me/`. A new user
 receives documented defaults without a row being created:
 
 ```json
@@ -677,9 +763,9 @@ Then replace the application preferences through `PUT /me/profile` with this JSO
 ```
 
 The body intentionally contains no `user_uid`, CodeRepositoryBranch UID, or Environment UID. The route
-takes the human UID from the authenticated request, while the runtime CodeRepositoryBranch determines the
-Environment where the MetaTable resolves. One user cannot choose another user's profile or another
-Environment by changing JSON. It inserts the row the first time and updates the same row later. A
+takes the human UID from the authenticated request; the independent table client resolves the
+profile in its configured DataSource. One user cannot choose another user's profile or database
+by changing JSON. It inserts the row the first time and updates the same row later. A
 following `GET /me/` shows `status: "saved"`, suggests `/market/latest?symbol=QQQ`, focuses on
 `return_20d`, and uses the requested explanation level.
 
@@ -956,7 +1042,24 @@ Do not combine a successful Job from an older commit with API evidence from a ne
 one. The pushed commit, image provenance, Job, CodeRepository resources, and releases must describe one
 revision.
 
-Before releasing this version, confirm migration head `0003` is applied in the branch environment.
+Before releasing this version, configure the API and its pipeline Job to use the same initialized
+hosted MetaTables API and intended DataSource, following the copied package connection skill.
+Run the reviewed application migrations from this tutorial's installed Python environment:
+
+```bash
+uv run metatables migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration
+uv run metatables migrations current --provider mainsequence_sdk_tutorial.migrations:migration
+```
+
+The client runs the same revision files using the connection authorized by that API and finalizes
+the resulting catalog bindings. Install the provider in the application environment, not in the
+MetaTables service; the service needs no application-specific provider configuration or redeploy.
+Automatic discovery requires one visible deployment named `metatables`; if there is more than
+one, use the intended deployment's documented base URL via `METATABLES_API_URL` in both
+producer and consumer configuration. Do not choose a URL at random.
+Never deploy a localhost URL or copy the private local connection file into an image. Verify the
+selected DataSource independently of `/deployment-context`; branch assignment is not a database
+connection. Confirm migration head `0003` is applied there.
 The API code and its profile MetaTable are one feature: deploying the route without its migration
 would leave preference reads and writes without their governed storage.
 
@@ -976,14 +1079,16 @@ The goal is to see one CodeRepository participate safely in two Organization-wid
 
 Think of the CodeRepository as one product with two branch-specific installations. The logical CodeRepository and
 source repository are shared. Each CodeRepositoryBranch belongs to exactly one Organization Environment,
-and every operational resource it reaches stays inside that partition.
+and its platform Jobs and releases remain branch-owned. Tables use a separate connection:
+their catalog and rows belong to the selected MetaTables DataSource.
 
 | Term | What it means here |
 |---|---|
 | CodeRepository | The complete market-data product |
 | Git branch | A named line of code changes, such as `main` or `development` |
 | CodeRepositoryBranch | Main Sequence's record for that exact Git branch and its runtime resources |
-| Organization Environment | The Organization-owned partition for data, configuration, applications, and agents |
+| Organization Environment | The platform's Organization-owned operational partition |
+| MetaTables DataSource | The connected database containing table catalog records and rows |
 
 The platform connects the rooms by exact branch name:
 
@@ -1028,20 +1133,22 @@ That last item is something you confirm, not something you enter.
 
 ### Build independent development data
 
-Repeat checkpoints 3 and 4 on `development`:
+Use a second checkout for `development`. Repeat checkpoints 3 and 4 with its own local API:
 
 ```bash
-uv run --env-file .env metatables migrations upgrade \
-  --provider mainsequence_sdk_tutorial.migrations:migration \
-  head
-
-uv run --env-file .env python scripts/seed_instruments.py
-uv run --env-file .env python scripts/market_pipeline_launcher.py
-uv run --env-file .env python scripts/inspect_market_data.py
+uv run metatables init --local
+uv run metatables serve --local --port 18574 --no-open-browser
 ```
 
+Keep that terminal open. In another terminal in the same development checkout, initialize and
+migrate the API as in checkpoint 3, then run `mainsequence-tutorial-data --local seed`,
+`mainsequence-tutorial-data --local update`, and `mainsequence-tutorial-data --local read`.
+The local runtime identifies the workspace by checkout root, so the two checkouts have separate
+SQLite DataSources. Switching branches in one checkout is not evidence of separate databases.
+
 The table names stay the same because the product still means the same thing. Each MetaTable belongs
-to one exact Environment, so the catalog records and rows are separate.
+to the selected DataSource. For hosted installations, configure distinct DataSources for main and
+development and verify their public UIDs differ before claiming isolation.
 
 For example, development can publish today's SPY row while production still contains yesterday's
 row. Updating development does not alter production. This is useful because a learner can test the
@@ -1125,10 +1232,11 @@ The first response should contain the important parts below:
 ```
 
 This means the running API resolved its CodeRepositoryBranch from the immutable Git source in the image,
-then derived the exact Environment through that persisted CodeRepositoryBranch. The second request reads
-development data. Neither request selects an Organization Environment.
+then derived the exact Environment through that persisted CodeRepositoryBranch. Neither request selects
+an Organization Environment. These diagnostics do not prove the MetaTables connection; verify
+the two DataSources separately.
 
-### Prove user state is Environment-scoped
+### Prove user state is isolated by DataSource
 
 Use the same signed-in user in both released APIs:
 
@@ -1137,9 +1245,9 @@ Use the same signed-in user in both released APIs:
 3. Read `GET /me/` from both APIs again.
 
 The public user UID is the same because the human is the same. The saved preferences differ because
-the `mainsequence_sdk_tutorial__user_profile` MetaTable resolves independently in each exact
-Environment. Neither profile row stores an Environment UID; catalog scope already provides the
-partition.
+the `mainsequence_sdk_tutorial__user_profile` MetaTable resolves independently in the two verified
+DataSources. Neither profile row stores an Environment UID. If both APIs connect to the same
+DataSource, the same user's preferences will be shared; do not call that isolated.
 
 Next call `POST /market/refresh` only on development and wait for its JobRun to succeed. Compare
 `/market/refresh/status` and `/market/latest` on both APIs. Development may show a newer observation
@@ -1191,8 +1299,9 @@ from `development`.
 Call `/deployment-context`, `/market/latest?symbol=SPY`, and `/me/` on both released API URLs. The
 main API reports `PRODUCTION`; the development API reports `DEVELOPMENT PREVIEW`. The logical
 CodeRepository UID and authenticated human stay the same, while the CodeRepositoryBranch,
-Environment, data rows, and saved application preferences differ. The comparison demonstrates one
-product with two branch-owned API installations and two separate operational areas.
+Environment differ. Data rows and saved application preferences differ only after the two
+MetaTables connections are verified as separate. The comparison demonstrates one product with
+two branch-owned API installations and deliberately separate data stores.
 
 Return the checkout to `main` when the comparison is complete:
 
@@ -1239,7 +1348,7 @@ When this tutorial is maintained, the agent must refresh evidence at five indepe
 
 Checkpoint proof: you can compare main and development, show the same logical CodeRepository UID with
 different CodeRepositoryBranch and Environment UIDs, preserve different preferences for the same human,
-refresh development without changing production data, explain why the Environment was derived
+verify separate DataSources before refreshing development, explain why the Environment was derived
 rather than selected, identify which release followed Git automatically, and state why passing
 tests alone does not prove that the live source, platform, deployment, or beginner experience is
 current.

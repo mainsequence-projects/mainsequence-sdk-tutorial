@@ -60,6 +60,18 @@ def _validate_inventory(inventory: Inventory) -> None:
         if resource.uid in seen:
             raise ValueError(f"Inventory contains duplicate resource UID {resource.uid}.")
         seen.add(resource.uid)
+        if resource.kind is ResourceKind.META_TABLE:
+            if resource.code_repository_branch_uid or resource.organization_environment_uid:
+                raise ValueError(
+                    "MetaTables catalog resources do not have platform branch ownership."
+                )
+            if not resource.metadata.get("data_source_uid") or not resource.metadata.get(
+                "api_endpoint"
+            ):
+                raise ValueError(
+                    "MetaTables resources require an exact API and DataSource binding."
+                )
+            continue
         if resource.code_repository_branch_uid != inventory.code_repository_branch_uid:
             raise ValueError(
                 f"Resource {resource.uid} belongs to another CodeRepositoryBranch: "

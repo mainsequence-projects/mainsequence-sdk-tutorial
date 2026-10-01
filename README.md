@@ -1,11 +1,11 @@
-# MainSequence SDK tutorial
+# Main Sequence SDK and MetaTables tutorial
 
 This repository contains one self-contained beginner tutorial. It builds one connected product:
 
 ```text
 Yahoo Finance daily ETF bars
         ↓
-Main Sequence DailyMarketBar updater and published MetaTable
+MetaTables DailyMarketBar updater and published MetaTable
         ↓
 DailyMarketMetric updater: returns and realized volatility
         ↓
@@ -24,10 +24,19 @@ MainSequence Tutorial Helper with CLI and Tau tools backed by one documentation 
 Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.
 Main Sequence assigns each exact CodeRepositoryBranch to its compatible Organization-owned Environment;
 the learner never enters an Environment identifier. The API explains that ownership chain and
-shows how the same human can have separate Environment-scoped application preferences. After a
+shows trusted user identity alongside the branch's operating context. After a
 tested code update, each branch-owned FastAPI release can move to the new version automatically.
-The learner compares the two APIs directly and sees that branch identity, data, user preferences,
-Jobs, releases, and Harness Agents stay in their own Environment.
+The learner compares the two APIs directly: Jobs, releases, and Harness Agents stay branch-owned.
+The independent MetaTables API supplies the data catalog and database. Separate rows and user
+preferences require separate configured DataSources; Git branch identity alone does not isolate them.
+
+Install both libraries: `mainsequence` supplies platform identity, Jobs, releases, and agents;
+`mainsequence-metatable` supplies the `metatables` Python imports and CLI for tables,
+migrations, SQL operations, and time-index updates. Application migration code runs client-side
+from this repository; the API authorizes the selected database connection and finalizes table
+bindings. Its own system initialization is a separate operation. Checkpoints 3–5 use the packaged local API
+with a real SQLite database; checkpoint 8 explains the hosted connection required by
+deployed consumers and Jobs.
 
 That release policy is versioned with the CodeRepository under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
@@ -77,6 +86,6 @@ always live and contacts the configured backend. A live updater run uses `yfinan
 and therefore needs network access, is intended for education, and remains subject to Yahoo's
 availability and terms of use.
 
-Never print or commit `.env`. It may contain the backend address and authentication credentials
-used by local SDK commands. It does not select the CodeRepository or branch; Git is the source
-identity.
+Never print or commit `.env`. It holds the backend address used by local SDK commands; the
+`mainsequence` CLI keeps the login session in the operating system's credential store, not in
+`.env`. It does not select the CodeRepository or branch; Git is the source identity.

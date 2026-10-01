@@ -25,8 +25,9 @@ this educational exercise, but it is not a promised production feed. Provider av
 data usage remain subject to Yahoo's terms. Ordinary code tests use the recorded fixture in
 `tests/fixtures/` and never substitute for the live tutorial run.
 
-Never display, paste, or commit `.env`. It may contain the backend address and authentication
-material used by local SDK commands. It does not select the CodeRepository or branch; Git is the
+Never display, paste, or commit `.env`. It holds the backend address used by local SDK commands.
+Your login session is not stored there: the `mainsequence` CLI keeps it in your operating
+system's credential store. `.env` does not select the CodeRepository or branch; Git is the
 source identity.
 
 ## Checkpoint 0 — understand the CodeRepository and its skills
@@ -48,8 +49,10 @@ The local checkout is also enriched for coding agents:
   platform resources that were retrieved.
 - `.agents/skills/ms_tau_sdk/` contains the development procedures shipped by the exact Tau SDK
   version locked by this CodeRepository. Its own `PINNED_FROM.txt` records that version.
-- `.agents/skills/metatables/` contains the four version-matched MetaTables procedures for local
-  development, table contracts, application migrations, and incremental producers/readers.
+- `.agents/skills/metatables/` contains the version-matched MetaTables procedures for local
+  development, table contracts, application migrations, incremental producers/readers, and
+  upgrading older applications. Its own `PINNED_FROM.txt` records the `mainsequence-metatable`
+  version that supplied them.
 
 This matters because a general coding agent should not guess how a TimeIndexTableUpdater is
 configured, where a
@@ -85,11 +88,11 @@ uv run ms-tau skills sync --path .
 uv run metatables copy-metatables-skills --path .
 ```
 
-The first three commands refresh the Main Sequence client/platform guidance. The final command is
+The first three commands refresh the Main Sequence client/platform guidance. The Tau command is
 separate because Tau owns its runtime implementation details and versions them with
-`ms-tau-sdk`. Neither command grants credentials or deploys an Agent; they only place the current
-instructions in the checkout for a coding agent to read. MetaTables copies its own guidance
-separately because it owns table behavior and releases independently of the platform SDK.
+`ms-tau-sdk`. MetaTables copies its own guidance separately because it owns table behavior and
+releases independently of the platform SDK. None of these commands grants credentials or deploys
+an Agent; they only place the current instructions in the checkout for a coding agent to read.
 
 Do not refresh the managed tree on every run when its `sdk_version` already matches. The generated
 managed block may be refreshed; the tutorial-specific section at the top of `AGENTS.md` must remain.
@@ -120,11 +123,12 @@ Branch: main
 The branch implies its backend-assigned Organization Environment. Application code must not ask a
 learner to provide an `organization_environment_uid`.
 
-If authentication has expired, use the supported login flow and then refresh this checkout's
-token without printing it:
+If authentication has expired, use the supported login flow and then renew the saved session
+without printing a token. The session lives in your operating system's credential store, not in
+this checkout's `.env`:
 
 ```bash
-mainsequence code-repository refresh-token --path .
+mainsequence refresh-token
 ```
 
 Checkpoint proof: the CLI reports the expected CodeRepository and branch, and you know whether the Git

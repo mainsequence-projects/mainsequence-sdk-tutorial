@@ -57,8 +57,10 @@ CodeRepository-local Main Sequence routing uses the installed tree under `.agent
 In particular, CodeRepository architecture lives at
 `.agents/skills/mainsequence/platform/code_repository_design/SKILL.md`; Command Center guidance lives at
 `.agents/skills/mainsequence/command_center/`; Tau runtime implementation lives under the separately
-versioned `.agents/skills/ms_tau_sdk/` tree; SDK execution and data publishing remain in their
-SDK-owned directories.
+versioned `.agents/skills/ms_tau_sdk/` tree. Table models, migrations, SQL operations, and
+time-index updates use the independent `mainsequence-metatable` package and its copied
+`.agents/skills/metatables/` procedures. Platform branch identity does not select a MetaTables
+DataSource; verify each consumer and producer's connection before claiming data isolation.
 
 Before handing off a change, run:
 

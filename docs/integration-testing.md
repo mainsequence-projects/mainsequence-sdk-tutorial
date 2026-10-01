@@ -154,7 +154,7 @@ dependent provider table → parent table → Alembic registry
 Deletion of a ResourceRelease may remove its generated Job. The later Job action then records
 `already_absent`; it does not treat the documented cascade as a failure.
 
-Provider-owned MetaTables require the SDK's explicit confirmed cascade-delete operation because
+Provider-owned MetaTables require the MetaTables client's explicit confirmed cascade-delete operation because
 Alembic owns their schema lifecycle. The runner enables only the schema-management override for
 the exact UID already present in the reviewed plan. It disables deletion of referencing MetaTables
 and TimeIndexMetaTables, so the operation cannot expand beyond the plan; dependencies must already have been

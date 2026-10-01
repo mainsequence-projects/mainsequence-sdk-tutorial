@@ -149,7 +149,7 @@ No profile deletes the logical CodeRepository, CodeRepositoryBranches, Organizat
 public catalog images, provider credentials, immutable run evidence, or another CodeRepository's state.
 The runner uses supported SDK operations with normal protection checks. It never uses raw database
 or Kubernetes deletion and never accepts an Environment selector. For an exact planned
-Alembic-managed MetaTable UID, it uses the SDK's explicitly confirmed cascade-delete operation with
+Alembic-managed MetaTable UID, it uses the MetaTables client's explicitly confirmed cascade-delete operation with
 the schema-management override enabled and both referencing-resource cascade options disabled.
 It never overrides ordinary deletion protection or expands the target set beyond the reviewed plan.
 
@@ -169,8 +169,11 @@ Required local artifacts are:
 - `.agents/skills/mainsequence/PINNED_FROM.txt`, recording SDK version and platform resource hashes;
 - `.agents/skills/ms_tau_sdk/PINNED_FROM.txt`, recording the exact Tau SDK version that supplied
   the local Tau development procedures;
-- SDK-owned execution skills for CodeRepository setup, migrations, MetaTables, TimeIndexTableUpdaters,
-  APIs, orchestration, access control, and maintenance;
+- SDK-owned execution skills for CodeRepository setup, APIs, orchestration, access control, and
+  maintenance;
+- `.agents/skills/metatables/PINNED_FROM.txt`, recording the exact `mainsequence-metatable`
+  version that supplied the copied MetaTables skills for table contracts, application migrations,
+  SQL operations, local development, and TimeIndexTableUpdaters;
 - Tau SDK-owned skills for repository integration, local development, project customization, and
   the Tau side of A2A communication;
 - platform-owned skills for CodeRepository design, Organization Environments, Command Center connections,
@@ -188,8 +191,9 @@ For a missing or intentionally stale pin, the supported refresh sequence is
 `mainsequence code-repository update-sdk`,
 `mainsequence code-repository update-agent-skills`, then
 `mainsequence code-repository update AGENTS.md`, followed by
-`uv run ms-tau skills sync --path .` after the Tau SDK is installed. Routine runs must not refresh an
-already matching managed tree as a startup ritual.
+`uv run ms-tau skills sync --path .` after the Tau SDK is installed and
+`uv run metatables copy-metatables-skills --path .` after `mainsequence-metatable` is installed.
+Routine runs must not refresh an already matching managed tree as a startup ritual.
 
 ## Tutorial Helper Harness Agent contract
 
@@ -561,8 +565,9 @@ runtime identity. The application behavior is exact:
   exists; reading does not create data;
 - `PUT /me/profile` accepts the three preference fields and rejects `user_uid` as an extra field;
 - the write is an idempotent upsert whose key always comes from `request.state.user_uid`;
-- both operations use scoped compiled-SQL MetaTable operations, so a caller cannot select another
-  user's row through request input;
+- both operations are compiled-SQL MetaTable operations sent to the profile table's DataSource,
+  with the UID bound as a parameter, so a caller cannot select another user's row through
+  request input;
 - the response shows how preferred symbol, metric, and explanation level customize an application.
 
 The personalization routes live on the same FastAPI application as the market routes. In a

@@ -41,9 +41,10 @@ JobRun status or starts and stops a bounded simulated-price stream for a live gr
 table. WebSocket support does not add another workflow resource or a second deployment.
 
 The CodeRepository is also enriched with CodeRepository-local Main Sequence skills. Those skills tell a coding
-agent which current platform and SDK contracts govern MetaTables, TimeIndexTableUpdaters, FastAPI releases,
+agent which current platform and SDK contracts govern FastAPI releases,
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters
-before asking an agent to change the product.
+before asking an agent to change the product. The separately copied `.agents/skills/metatables/`
+procedures govern tables and updaters.
 
 The final CodeRepository surface is the MainSequence Tutorial Helper. Its
 CodeRepository-owned skill uses structured, read-only Tau tools in a durable

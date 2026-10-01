@@ -37,6 +37,10 @@ The local checkout is also enriched for coding agents:
   platform resources that were retrieved.
 - `.agents/skills/ms_tau_sdk/` contains the development procedures shipped by the exact Tau SDK
   version locked by this CodeRepository. Its own `PINNED_FROM.txt` records that version.
+- `.agents/skills/metatables/` contains the version-matched procedures of the separate
+  `mainsequence-metatable` library, which provides the `metatables` imports and CLI for table
+  contracts, migrations, SQL operations, and TimeIndexTableUpdaters. Its own `PINNED_FROM.txt`
+  records that version.
 
 This matters because a general coding agent should not guess how a TimeIndexTableUpdater is
 configured, where a
@@ -44,8 +48,9 @@ FastAPI release is discovered, which identity belongs to a CodeRepositoryBranch,
 expects on the wire. The CodeRepository-local skills route the agent to the current supported contract
 before it changes code or platform state. In this CodeRepository, for example:
 
-- `data_publishing/time_index_table_updates` governs the producer and transformation;
-- `data_publishing/meta_tables` and `meta_table_migrations` govern the table contracts;
+- `metatables/metatables-time-index-table-updates` governs the producer and transformation;
+- `metatables/metatables-meta-tables` and `metatables/metatables-migrations` govern the table
+  contracts;
 - `application_surfaces/api_surfaces` governs FastAPI discovery and release;
 - `command_center/` explains the platform connection lifecycle;
 - `platform/code_repository_design` keeps the whole product architecture coherent.
@@ -68,12 +73,15 @@ mainsequence code-repository update-sdk --path .
 mainsequence code-repository update-agent-skills --path .
 mainsequence code-repository update AGENTS.md --path .
 uv run ms-tau skills sync --path .
+uv run metatables copy-metatables-skills --path .
 ```
 
-The first three commands refresh the Main Sequence client/platform guidance. The final command is
+The first three commands refresh the Main Sequence client/platform guidance. The Tau command is
 separate because Tau owns its runtime implementation details and versions them with
-`ms-tau-sdk`. Neither command grants credentials or deploys an Agent; they only place the current
-instructions in the checkout for a coding agent to read.
+`ms-tau-sdk`. The MetaTables command is separate for the same reason: `mainsequence-metatable`
+owns table behavior and versions its guidance independently of the platform SDK. None of these
+commands grants credentials or deploys an Agent; they only place the current instructions in the
+checkout for a coding agent to read.
 
 Do not refresh the managed tree on every run when its `sdk_version` already matches. The generated
 managed block may be refreshed; the tutorial-specific section at the top of `AGENTS.md` must remain.
@@ -104,11 +112,12 @@ Branch: main
 The branch implies its backend-assigned Organization Environment. Application code must not ask a
 learner to provide an `organization_environment_uid`.
 
-If authentication has expired, use the supported login flow and then refresh this checkout's
-token without printing it:
+If authentication has expired, use the supported login flow and then renew the saved session
+without printing a token. The session lives in your operating system's credential store, not in
+this checkout's `.env`:
 
 ```bash
-mainsequence code-repository refresh-token --path .
+mainsequence refresh-token
 ```
 
 Checkpoint proof: the CLI reports the expected CodeRepository and branch, and you know whether the Git
@@ -183,16 +192,21 @@ derived-metric tables. Revision `0003` adds one relational profile row per tutor
 current head:
 
 ```bash
-uv run --env-file .env mainsequence migrations current \
+uv run --env-file .env metatables migrations current \
   --provider mainsequence_sdk_tutorial.migrations:migration
 
-uv run --env-file .env mainsequence migrations upgrade \
+uv run --env-file .env metatables migrations upgrade \
   --provider mainsequence_sdk_tutorial.migrations:migration \
   head
 
-uv run --env-file .env mainsequence migrations current \
+uv run --env-file .env metatables migrations current \
   --provider mainsequence_sdk_tutorial.migrations:migration
 ```
+
+The `metatables` command comes from the `mainsequence-metatable` library. It loads the
+provider named by `--provider` from this application's own Python package and runs its revision
+files in this process; the MetaTables API authorizes the connection and finalizes the table
+bindings.
 
 Seed the instrument master twice:
 
@@ -207,16 +221,16 @@ natural symbol identity prevents duplicates.
 Confirm the three current table identities:
 
 ```bash
-uv run --env-file .env mainsequence meta-table list \
+uv run --env-file .env metatables meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__asset
 
-uv run --env-file .env mainsequence meta-table list \
+uv run --env-file .env metatables meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__daily_market_bar
 
-uv run --env-file .env mainsequence meta-table list \
+uv run --env-file .env metatables meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__daily_market_metric
 
-uv run --env-file .env mainsequence meta-table list \
+uv run --env-file .env metatables meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__user_profile
 ```
 
@@ -248,12 +262,14 @@ performs two ordered updates:
    low, close, adjusted close, and volume.
 3. `DailyMarketMetric` reads that published dependency and calculates three measurements.
 
-Both classes are `TimeIndexTableUpdater`s in the current SDK. This vocabulary became mandatory in
-SDK 7; the name separates the update process from the
+Both classes are `TimeIndexTableUpdater`s from the `metatables` package. This vocabulary became
+mandatory in Main Sequence SDK 7; SDK 9 moved table and updater code into the separate
+`mainsequence-metatable` library. The name separates the update process from the
 table it writes: `DailyMarketBar` and `DailyMarketMetric` decide how to obtain or calculate new
 rows, while `DailyMarketBarStorage` and `DailyMarketMetricStorage` define the durable table shapes.
-Each updater receives its table through `output_table`. This is a Python model migration from the
-older pre-v7 updater vocabulary, not a database schema change, so the Alembic head remains `0003`.
+Each updater receives its table through `output_table`. Neither the move from the older pre-v7
+updater vocabulary nor the move to `metatables` changes a database schema, so the Alembic head
+remains `0003`.
 
 The measurements are intentionally simple and real:
 
@@ -291,19 +307,31 @@ uv run --env-file .env python scripts/inspect_market_data.py
 This script is a consumer. It uses `TimeIndexTableRef.from_identifier(...)`; it does not know a
 physical database name and does not import the producer's calculation.
 
-For the permission exercise, select one authorized non-production test user. Grant view access to
-the **derived metric MetaTable**, verify it, and remove only the grant you added:
+For the permission exercise, select one authorized non-production test user. Give that user
+Reader access to the **derived metric MetaTable**, verify it, and remove only the grant you added.
+The `metatables` command line has no sharing command, so open Python in this checkout:
 
 ```bash
-uv run --env-file .env mainsequence meta-table can_view \
-  <DAILY_MARKET_METRIC_META_TABLE_UID>
-
-uv run --env-file .env mainsequence meta-table add_to_view \
-  <DAILY_MARKET_METRIC_META_TABLE_UID> <TEST_USER_UID>
-
-uv run --env-file .env mainsequence meta-table remove_from_view \
-  <DAILY_MARKET_METRIC_META_TABLE_UID> <TEST_USER_UID>
+uv run --env-file .env python
 ```
+
+Then use the MetaTables grant operations:
+
+```python
+from metatables import MetaTable
+
+table = MetaTable.get(identifier="mainsequence_sdk_tutorial__daily_market_metric")
+print(table.get_access())  # existing grants, before you change anything
+
+test_user_uid = "<TEST_USER_UID>"  # the verified test user's public UID
+table.set_access(test_user_uid, principal_kind="user", access_level="reader")
+print(table.get_access())  # the new Reader grant is visible
+
+table.revoke_access(test_user_uid, principal_kind="user")
+```
+
+Read the first `get_access()` result before granting. If the test user already has a direct
+grant, choose another authorized test user instead of changing or removing that grant.
 
 Sharing applies to the published table, not to the Python class that produced it. Never guess a
 user UID and never remove a grant you did not create.
@@ -1003,7 +1031,7 @@ That last item is something you confirm, not something you enter.
 Repeat checkpoints 3 and 4 on `development`:
 
 ```bash
-uv run --env-file .env mainsequence migrations upgrade \
+uv run --env-file .env metatables migrations upgrade \
   --provider mainsequence_sdk_tutorial.migrations:migration \
   head
 

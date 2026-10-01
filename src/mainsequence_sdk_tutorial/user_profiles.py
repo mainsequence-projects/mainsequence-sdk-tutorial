@@ -5,8 +5,8 @@ from __future__ import annotations
 import datetime
 from typing import Any, Literal
 
-from mainsequence.client import MetaTable
-from mainsequence.meta_tables.compiled_sql.v1 import build_operation
+from metatables import MetaTable
+from metatables.compiled_sql.v1 import build_operation
 from pydantic import BaseModel, ConfigDict
 
 from .contracts import (
@@ -66,15 +66,7 @@ def read_user_profile(user_uid: str) -> StoredUserProfile | None:
             LIMIT 1
         """,
         parameters={"user_uid": user_uid},
-        scope={
-            "tables": [
-                {
-                    "meta_table_uid": profile_table.uid,
-                    "alias": "tutorial_user_profile",
-                    "access": "read",
-                }
-            ]
-        },
+        data_source_uid=profile_table.data_source_uid,
         limits={"max_rows": 1, "statement_timeout_ms": 15000},
     )
     result = MetaTable.execute_operation(operation)
@@ -114,15 +106,7 @@ def save_user_preferences(user_uid: str, preferences: UserPreferences) -> Stored
                 updated_at
         """,
         parameters={"user_uid": user_uid, **preferences.model_dump()},
-        scope={
-            "tables": [
-                {
-                    "meta_table_uid": profile_table.uid,
-                    "alias": "tutorial_user_profile",
-                    "access": "write",
-                }
-            ]
-        },
+        data_source_uid=profile_table.data_source_uid,
         limits={"max_rows": 1, "statement_timeout_ms": 15000},
     )
     result: Any = MetaTable.execute_operation(operation)

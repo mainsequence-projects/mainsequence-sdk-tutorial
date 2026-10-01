@@ -6,7 +6,7 @@ import datetime
 from typing import Any
 
 import pandas as pd
-from mainsequence.meta_tables import TimeIndexTableRef
+from metatables import TimeIndexTableRef
 
 from .contracts import (
     DAILY_MARKET_BAR_TABLE_IDENTIFIER,

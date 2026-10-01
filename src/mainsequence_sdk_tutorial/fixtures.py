@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from mainsequence.client import MetaTable
-from mainsequence.meta_tables.compiled_sql.v1 import build_operation
+from metatables import MetaTable
+from metatables.compiled_sql.v1 import build_operation
 
 from .contracts import ASSET_TABLE_IDENTIFIER, TUTORIAL_INSTRUMENTS
 
@@ -39,15 +39,7 @@ def seed_instruments() -> list[dict[str, Any]]:
             "iwm_symbol": iwm.symbol,
             "iwm_name": iwm.display_name,
         },
-        scope={
-            "tables": [
-                {
-                    "meta_table_uid": asset_table.uid,
-                    "alias": "instrument",
-                    "access": "write",
-                }
-            ]
-        },
+        data_source_uid=asset_table.data_source_uid,
         limits={"max_rows": 3, "statement_timeout_ms": 15000},
     )
     result = MetaTable.execute_operation(operation)

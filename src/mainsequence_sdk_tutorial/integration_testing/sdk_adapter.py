@@ -9,7 +9,6 @@ from urllib.parse import urlsplit
 
 import yaml
 from mainsequence.client.exceptions import NotFoundError
-from mainsequence.client.metatables.core import MetaTable
 from mainsequence.client.models_foundry import CodeRepository, CodeRepositoryImage
 from mainsequence.client.models_helpers import (
     CodeRepositoryResource,
@@ -20,6 +19,7 @@ from mainsequence.client.models_helpers import (
 )
 from mainsequence.client.utils import API_ENDPOINT
 from mainsequence.code_repository_context import get_code_repository_context
+from metatables import MetaTable
 
 from mainsequence_sdk_tutorial.contracts import (
     CODE_REPOSITORY_NAME,

@@ -6,6 +6,8 @@ import argparse
 import json
 from pathlib import Path
 
+from mainsequence_sdk_tutorial.table_connection import configure_tutorial_tables
+
 from .acceptance import acceptance_report
 from .models import Inventory, TeardownPlan, TeardownProfile, read_json, write_json
 from .planner import build_teardown_plan
@@ -87,6 +89,8 @@ def _teardown(args: argparse.Namespace) -> int:
         confirm_code_repository_uid=args.confirm_code_repository_uid,
         confirm_backend_origin=args.confirm_backend_origin,
         confirm_plan_hash=args.confirm_plan_hash,
+        confirm_metatables_api=args.confirm_metatables_api,
+        confirm_data_source_uid=args.confirm_data_source_uid,
     )
     _print(
         {
@@ -132,6 +136,9 @@ def build_parser() -> argparse.ArgumentParser:
             "Git-resolved CodeRepositoryBranch."
         ),
     )
+    parser.add_argument(
+        "--local", action="store_true", help="Use the tutorial's verified local MetaTables API."
+    )
     subcommands = parser.add_subparsers(dest="command", required=True)
 
     inventory = subcommands.add_parser("inventory", help="Capture a read-only live inventory.")
@@ -141,7 +148,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     plan = subcommands.add_parser("plan", help="Create a deterministic dry-run teardown plan.")
     plan.add_argument("--inventory", required=True)
-    plan.add_argument("--profile", required=True, choices=[profile.value for profile in TeardownProfile])
+    plan.add_argument(
+        "--profile", required=True, choices=[profile.value for profile in TeardownProfile]
+    )
     plan.add_argument("--output-dir", required=True)
     plan.set_defaults(handler=_plan)
 
@@ -152,6 +161,8 @@ def build_parser() -> argparse.ArgumentParser:
     teardown.add_argument("--confirm-code-repository-uid", required=True)
     teardown.add_argument("--confirm-backend-origin", required=True)
     teardown.add_argument("--confirm-plan-hash", required=True)
+    teardown.add_argument("--confirm-metatables-api")
+    teardown.add_argument("--confirm-data-source-uid")
     teardown.add_argument("--apply", action="store_true")
     teardown.set_defaults(handler=_teardown)
 
@@ -171,6 +182,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    configure_tutorial_tables(local=args.local)
     return int(args.handler(args))
 
 

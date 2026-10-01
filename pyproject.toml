@@ -11,6 +11,7 @@ dependencies = [
   "fastapi>=0.115,<1",
   "jsonschema>=4.23,<5",
   "mainsequence",
+  "mainsequence-metatable>=0.1.5",
   "ms-tau-sdk>=1.2.3",
   "pandas>=2.2,<3",
   "uvicorn>=0.34,<1",
@@ -19,6 +20,7 @@ dependencies = [
 ]
 
 [project.scripts]
+mainsequence-tutorial-data = "mainsequence_sdk_tutorial.data_cli:main"
 mainsequence-tutorial-helper = "mainsequence_sdk_tutorial.tutorial_helper_cli:main"
 mainsequence-tutorial-test = "mainsequence_sdk_tutorial.integration_testing.cli:main"
 mainsequence-tutorial-watch-refresh = "mainsequence_sdk_tutorial.watch_market_refresh:main"
@@ -66,7 +68,8 @@ line-length = 100                 # Max line length for Ruff/Black.
 target-version = "py313"          # Optimize checks/fixes for Python 3.13.
 src = ["src", "api", "scripts", "tests"]
 extend-exclude = [                # Extra paths to ignore.
-  "build", "dist", ".venv", ".tox", ".mypy_cache", ".ruff_cache"
+  "build", "dist", ".venv", ".tox", ".mypy_cache", ".ruff_cache",
+  ".agents/skills/metatables",     # Package-owned reference snapshots; do not rewrite them.
 ]
 fix = false                       # Report changes unless --fix is explicit.
 

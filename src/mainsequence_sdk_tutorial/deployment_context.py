@@ -105,9 +105,7 @@ def deployment_context(
 
     repository_branch = _value(context, "repository_branch") or "unknown"
     experience = BRANCH_EXPERIENCES.get(repository_branch, LOCAL_EXPERIENCE)
-    if _value(context, "status") != "resolved" or not _value(
-        context, "code_repository_branch_uid"
-    ):
+    if _value(context, "status") != "resolved" or not _value(context, "code_repository_branch_uid"):
         return {
             "context_source": "git-unregistered",
             "repository_branch": repository_branch,
@@ -130,9 +128,7 @@ def deployment_context(
 
     code_repository_branch = getattr(context, "code_repository_branch", None)
     environment_uid = _value(context, "organization_environment_uid")
-    environment_name = _value(
-        code_repository_branch, "organization_environment_name"
-    )
+    environment_name = _value(code_repository_branch, "organization_environment_name")
     environment_resolved = bool(environment_uid)
 
     return {
@@ -165,8 +161,9 @@ def deployment_context(
             "who_is_calling": "/me/",
             "where_is_running": "/deployment-context",
             "data_scope": (
-                "MetaTables and operational resources resolve inside the Organization "
-                "Environment owned by this Git-resolved CodeRepositoryBranch."
+                "Jobs and releases resolve from this Git-resolved CodeRepositoryBranch. "
+                "Tables resolve through the independent MetaTables API's configured DataSource; "
+                "this platform diagnostic does not prove database isolation."
             ),
             "selection": (
                 "Git selects the CodeRepositoryBranch; the CodeRepositoryBranch owns the Environment. "

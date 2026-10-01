@@ -77,7 +77,9 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
         ),
     ]
 
-    releases = [resource for resource in resources if resource.kind is ResourceKind.RESOURCE_RELEASE]
+    releases = [
+        resource for resource in resources if resource.kind is ResourceKind.RESOURCE_RELEASE
+    ]
     checks.append(
         _check(
             "all-releases-automatic",
@@ -120,8 +122,7 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
     agents = [
         resource
         for resource in resources
-        if resource.kind is ResourceKind.RESOURCE_RELEASE
-        and resource.component is Component.AGENT
+        if resource.kind is ResourceKind.RESOURCE_RELEASE and resource.component is Component.AGENT
     ]
     checks.append(
         _check(
@@ -151,15 +152,20 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             "migration-provider-complete",
             actual_identifiers == expected_identifiers
             and all(
-                table.metadata.get("migration_provider_key")
-                == migration.migration_provider_key
+                table.metadata.get("migration_provider_key") == migration.migration_provider_key
+                and table.metadata.get("data_source_uid")
+                and table.metadata.get("api_endpoint")
+                and table.metadata.get("physical_table_name")
+                and table.metadata.get("provisioning_status") == "active"
                 for table in provider_tables
             ),
-            "The complete migration provider, including legacy history and registry, must exist.",
+            "The complete provider must have active physical bindings in its confirmed API/DataSource.",
         )
     )
 
-    images = [resource for resource in resources if resource.kind is ResourceKind.CODE_REPOSITORY_IMAGE]
+    images = [
+        resource for resource in resources if resource.kind is ResourceKind.CODE_REPOSITORY_IMAGE
+    ]
     current_image_roles = {
         str(image.metadata.get("image_role"))
         for image in images

@@ -8,7 +8,7 @@ from typing import Protocol
 
 import pandas as pd
 import yfinance as yf
-from mainsequence.meta_tables import (
+from metatables import (
     PlatformTimeIndexMetaTable,
     TimeIndexTableUpdateConfig,
     TimeIndexTableUpdater,

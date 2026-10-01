@@ -34,8 +34,8 @@ def _resource(
         kind=kind,
         component=component,
         name=name,
-        code_repository_branch_uid=BRANCH_UID,
-        organization_environment_uid=ENVIRONMENT_UID,
+        code_repository_branch_uid=None if kind is ResourceKind.META_TABLE else BRANCH_UID,
+        organization_environment_uid=None if kind is ResourceKind.META_TABLE else ENVIRONMENT_UID,
         metadata=metadata,
     )
 
@@ -118,6 +118,10 @@ def _inventory(*, include_current_project_image: bool = True) -> Inventory:
                 {
                     "identifier": identifier,
                     "migration_provider_key": migration.migration_provider_key,
+                    "api_endpoint": "https://tables.example.invalid",
+                    "data_source_uid": "data-source-uid",
+                    "physical_table_name": f"tutorial_table_{index}",
+                    "provisioning_status": "active",
                 },
             )
         )

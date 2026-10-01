@@ -486,9 +486,14 @@ def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> Non
 
 
 def test_code_repository_app_does_not_install_request_identity_middleware() -> None:
-    middleware_names = [middleware.cls.__name__ for middleware in main.app.user_middleware]
+    # The platform supplies request.state.user_uid; the app installs no SDK identity middleware.
+    sdk_middleware = [
+        middleware.cls.__module__
+        for middleware in main.app.user_middleware
+        if middleware.cls.__module__.split(".")[0] == "mainsequence"
+    ]
 
-    assert "LoggedUserContextMiddleware" not in middleware_names
+    assert sdk_middleware == []
 
 
 def test_command_center_debug_origins_can_read_the_discovery_contract() -> None:

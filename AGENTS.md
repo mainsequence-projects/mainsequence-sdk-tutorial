@@ -53,14 +53,14 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
 - A suspected SDK or platform defect is evidence for the maintenance issue-candidate workflow; do
   not teach a private workaround as supported behavior.
 
-CodeRepository-local Main Sequence routing uses the installed tree under `.agents/skills/mainsequence/`.
-In particular, CodeRepository architecture lives at
-`.agents/skills/mainsequence/platform/code_repository_design/SKILL.md`; Command Center guidance lives at
-`.agents/skills/mainsequence/command_center/`; Tau runtime implementation lives under the separately
-versioned `.agents/skills/ms_tau_sdk/` tree. Table models, migrations, SQL operations, and
-time-index updates use the independent `mainsequence-metatable` package and its copied
-`.agents/skills/metatables/` procedures. Platform branch identity does not select a MetaTables
-DataSource; verify each consumer and producer's connection before claiming data isolation.
+CodeRepository-local Main Sequence routing uses the SDK-owned tree under `.agents/skills/mainsequence/`.
+CodeRepository architecture and Command Center guidance are platform-owned skills that the
+authenticated platform refresh installs under `.agents/skills/mainsequence_platform/`; select them
+from the installed platform catalog rather than a hardcoded path. Tau runtime implementation lives
+under the separately versioned `.agents/skills/ms_tau_sdk/` tree. Table models, migrations, SQL
+operations, and time-index updates use the independent `mainsequence-metatable` package and its
+copied `.agents/skills/metatables/` procedures. Platform branch identity does not select a
+MetaTables DataSource; verify each consumer and producer's connection before claiming data isolation.
 
 Before handing off a change, run:
 
@@ -103,11 +103,20 @@ specific update:
 
 - `mainsequence code-repository update-sdk --path .`
 - `mainsequence code-repository update-agent-skills --path .`
+- `mainsequence code-repository update-platform-skills --path .`
 - `mainsequence code-repository update AGENTS.md --path .`
+- `uv run ms-tau skills sync --path .`
 
 A missing or mismatched `.agents/skills/mainsequence/PINNED_FROM.txt` is state
-to report, not permission to mutate the repository. When an update is
-requested, use the `code_repository_maintenance` skill.
+to report, not permission to mutate the repository. The same rule applies to
+`.agents/skills/ms_tau_sdk/PINNED_FROM.txt`. When a Main Sequence update is
+requested, use the `code_repository_maintenance` skill. The `mainsequence` CLI
+never owns or updates the `ms_tau_sdk` namespace.
+
+The SDK owns all of `.agents/skills/mainsequence/`. Its skill copy is local,
+requires no sign-in, and deletes everything absent from the installed SDK
+bundle. Platform skills are installed separately under
+`.agents/skills/mainsequence_platform/` by the authenticated platform update.
 
 ## Route By Task
 
@@ -122,14 +131,13 @@ requested, use the `code_repository_maintenance` skill.
   `.agents/skills/mainsequence/maintenance/code_repository_maintenance/SKILL.md`
 - Blocker analysis, failure classification, and SDK/platform contract mismatches:
   `.agents/skills/mainsequence/maintenance/bug_auditor/SKILL.md`
-- Platform data discovery before implementation:
-  `.agents/skills/mainsequence/data_access/exploration/SKILL.md`
-- TimeIndexTableUpdaters and update behavior:
-  `.agents/skills/mainsequence/data_publishing/time_index_table_updates/SKILL.md`
-- MetaTables and governed table operations:
-  `.agents/skills/mainsequence/data_publishing/meta_tables/SKILL.md`
-- Alembic-managed MetaTable schema changes:
-  `.agents/skills/mainsequence/data_publishing/meta_table_migrations/SKILL.md`
+- MetaTable modeling, queries, external registration, table updates, Alembic
+  schema changes, and data discovery: use the skills the `metatables` package
+  installs under `.agents/skills/metatables/` and its documentation.
+- Code that still imports `mainsequence.meta_tables` or
+  `mainsequence.client.metatables`, or calls the retired `mainsequence` table
+  and migration commands:
+  `.agents/skills/mainsequence/maintenance/metatables_transition/SKILL.md`
 - FastAPI APIs serving the Command Center frontend:
   `.agents/skills/mainsequence/application_surfaces/api_surfaces/SKILL.md`
 - Jobs, schedules, images, resources, releases, and Artifacts:
@@ -141,6 +149,11 @@ requested, use the `code_repository_maintenance` skill.
 - Turning a CodeRepository into a platform coding agent or selecting other
   platform-owned capabilities: use the matching skill declared by the installed
   platform catalog. Do not hardcode a platform-owned skill path.
+- Implementing or debugging a TAU-based Harness Agent: after the platform skill
+  establishes the platform contract, use the version-matched skills under
+  `.agents/skills/ms_tau_sdk/`. If they are absent and the user requested the
+  update, run `uv run ms-tau skills sync --path .`; do not reconstruct those
+  SDK instructions from platform documentation.
 
 ## Core Working Rules
 
@@ -149,7 +162,7 @@ requested, use the `code_repository_maintenance` skill.
   not ask users to inject CodeRepositoryBranch or Environment identity.
 - Use the `mainsequence` CLI as the default platform control surface. Prefer
   `--json` when output will be parsed or used as evidence.
-- Use the data-exploration skill before designing against unknown platform data.
+- Use the owning domain package before designing against an unfamiliar domain contract.
 - Keep reusable business logic under `src/` and keep API, job, and other
   integration layers thin.
 - Verify only the platform objects relevant to the requested outcome.

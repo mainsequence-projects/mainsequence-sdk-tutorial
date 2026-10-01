@@ -180,7 +180,10 @@ skills so a coding agent can work from current domain contracts instead of memor
 Required local artifacts are:
 
 - `AGENTS.md`, with a preserved CodeRepository-specific section and managed Main Sequence markers;
-- `.agents/skills/mainsequence/PINNED_FROM.txt`, recording SDK version and platform resource hashes;
+- `.agents/skills/mainsequence/PINNED_FROM.txt`, recording the SDK version that supplied the
+  SDK-owned skills;
+- `.agents/skills/mainsequence_platform/PINNED_FROM.txt`, recording the platform manifest, ontology,
+  and resource hashes retrieved by the authenticated platform-skill refresh;
 - `.agents/skills/ms_tau_sdk/PINNED_FROM.txt`, recording the exact Tau SDK version that supplied
   the local Tau development procedures;
 - SDK-owned execution skills for CodeRepository setup, APIs, orchestration, and maintenance;
@@ -190,8 +193,9 @@ Required local artifacts are:
   sharing, TimeIndexTableUpdaters, and upgrading older applications;
 - Tau SDK-owned skills for repository integration, local development, project customization, and
   the Tau side of A2A communication;
-- platform-owned skills for CodeRepository design, Organization Environments, Command Center connections,
-  CodeRepository workflows, and resource releases.
+- platform-owned skills under `.agents/skills/mainsequence_platform/` for CodeRepository design,
+  Organization Environments, Command Center connections, CodeRepository workflows, and resource
+  releases.
 
 The tutorial must explain the boundary accurately:
 
@@ -203,7 +207,8 @@ The tutorial must explain the boundary accurately:
 
 For a missing or intentionally stale pin, the supported refresh sequence is
 `mainsequence code-repository update-sdk`,
-`mainsequence code-repository update-agent-skills`, then
+`mainsequence code-repository update-agent-skills`,
+`mainsequence code-repository update-platform-skills` (requires a signed-in session), then
 `mainsequence code-repository update AGENTS.md`, followed by
 `uv run ms-tau skills sync --path .` after the Tau SDK is installed and
 `uv run metatables copy-metatables-skills --path .` after `mainsequence-metatable` is installed.

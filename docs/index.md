@@ -43,10 +43,13 @@ are different things; knowing the Git branch does not choose that database.
 The local checkout is also enriched for coding agents:
 
 - `AGENTS.md` holds this CodeRepository's permanent working rules plus a managed Main Sequence section.
-- `.agents/skills/mainsequence/` contains the Main Sequence client and platform procedures used to
-  work with platform identity, CodeRepository workflows, and released applications.
-- `.agents/skills/mainsequence/PINNED_FROM.txt` records the installed SDK version and hashes of the
-  platform resources that were retrieved.
+- `.agents/skills/mainsequence/` contains the SDK-owned Main Sequence procedures for CodeRepository
+  execution, FastAPI releases, Jobs, access control, A2A, and maintenance. Its `PINNED_FROM.txt`
+  records the SDK version that supplied them.
+- `.agents/skills/mainsequence_platform/` holds the platform-owned procedures, such as CodeRepository
+  design, Organization Environments, Command Center connections, and CodeRepository workflows. A
+  signed-in platform refresh installs them, and its own `PINNED_FROM.txt` records the platform
+  resources that were retrieved.
 - `.agents/skills/ms_tau_sdk/` contains the development procedures shipped by the exact Tau SDK
   version locked by this CodeRepository. Its own `PINNED_FROM.txt` records that version.
 - `.agents/skills/metatables/` contains the version-matched MetaTables procedures for local
@@ -63,9 +66,9 @@ before it changes code or platform state. In this CodeRepository, for example:
 - `metatables/metatables-time-index-table-updates` governs the producer and transformation;
 - `metatables/metatables-meta-tables` and `metatables-migrations` govern table contracts;
 - `metatables/metatables-local-development` explains how to verify the actual data connection;
-- `application_surfaces/api_surfaces` governs FastAPI discovery and release;
-- `command_center/` explains the platform connection lifecycle;
-- `platform/code_repository_design` keeps the whole product architecture coherent.
+- `mainsequence/application_surfaces/api_surfaces` governs FastAPI discovery and release;
+- the platform's Command Center skill explains the connection lifecycle;
+- the platform's CodeRepository design skill keeps the whole product architecture coherent.
 
 The skills do not turn business logic into magic and do not contain credentials. CodeRepository-specific
 facts still live in this repository. The skills explain how to implement those facts safely.
@@ -83,19 +86,23 @@ enrichment sequence is:
 ```bash
 mainsequence code-repository update-sdk --path .
 mainsequence code-repository update-agent-skills --path .
+mainsequence code-repository update-platform-skills --path .
 mainsequence code-repository update AGENTS.md --path .
 uv run ms-tau skills sync --path .
 uv run metatables copy-metatables-skills --path .
 ```
 
-The first three commands refresh the Main Sequence client/platform guidance. The Tau command is
+`update-agent-skills` copies the installed SDK's own guidance without signing in.
+`update-platform-skills` needs a signed-in session because it retrieves the platform-owned
+guidance, and `update AGENTS.md` refreshes only the managed Main Sequence block. The Tau command is
 separate because Tau owns its runtime implementation details and versions them with
 `ms-tau-sdk`. MetaTables copies its own guidance separately because it owns table behavior and
 releases independently of the platform SDK. None of these commands grants credentials or deploys
 an Agent; they only place the current instructions in the checkout for a coding agent to read.
 
-Do not refresh the managed tree on every run when its `sdk_version` already matches. The generated
-managed block may be refreshed; the tutorial-specific section at the top of `AGENTS.md` must remain.
+Do not refresh the managed tree on every run when its `pinned_version` already matches the
+installed SDK. The generated managed block may be refreshed; the tutorial-specific section at the
+top of `AGENTS.md` must remain.
 
 Checkpoint proof: you can explain that CodeRepository skills give an agent current implementation and
 platform guidance, while this repository owns the actual market product and its tutorial.

@@ -202,7 +202,7 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-Use MetaTables `>=0.1.5` with a matching client/API build supporting application-owned migrations.
+Use MetaTables `>=0.1.6` with a matching client/API build supporting application-owned migrations.
 The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:

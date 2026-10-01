@@ -67,7 +67,8 @@ line-length = 100                 # Max line length for Ruff/Black.
 target-version = "py313"          # Optimize checks/fixes for Python 3.13.
 src = ["src", "api", "scripts", "tests"]
 extend-exclude = [                # Extra paths to ignore.
-  "build", "dist", ".venv", ".tox", ".mypy_cache", ".ruff_cache"
+  "build", "dist", ".venv", ".tox", ".mypy_cache", ".ruff_cache",
+  ".agents/skills/metatables",     # Package-owned reference snapshots; do not rewrite them.
 ]
 fix = false                       # Report changes unless --fix is explicit.
 

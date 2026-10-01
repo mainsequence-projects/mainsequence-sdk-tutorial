@@ -1049,9 +1049,11 @@ Do not combine a successful Job from an older commit with API evidence from a ne
 one. The pushed commit, image provenance, Job, CodeRepository resources, and releases must describe one
 revision.
 
-Before releasing this version, configure the API and its pipeline Job to use the same initialized
-hosted MetaTables API and intended DataSource, following the copied package connection skill.
-Run the reviewed application migrations from this tutorial's installed Python environment:
+Before releasing this version, confirm that this branch's Organization Environment has one
+initialized hosted MetaTables API using the intended DataSource. The API and its pipeline Job need
+no MetaTables address: the client finds that deployment in the Environment of their
+CodeRepositoryBranch, as the copied package connection skill explains. Run the reviewed
+application migrations from this tutorial's installed Python environment:
 
 ```bash
 uv run metatables migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration
@@ -1061,9 +1063,11 @@ uv run metatables migrations current --provider mainsequence_sdk_tutorial.migrat
 The client runs the same revision files using the connection authorized by that API and finalizes
 the resulting catalog bindings. Install the provider in the application environment, not in the
 MetaTables service; the service needs no application-specific provider configuration or redeploy.
-Automatic discovery requires one visible deployment named `metatables`; if there is more than
-one, use the intended deployment's documented base URL via `METATABLES_API_URL` in both
-producer and consumer configuration. Do not choose a URL at random.
+Automatic discovery selects the one visible deployment named `metatables` in the caller's
+Environment; a same-named deployment in another Environment is never used. If this Environment has
+none or several, discovery fails instead of guessing: apply the MetaTables API workflow there or
+remove the duplicate. Leave `METATABLES_API_URL` unset for deployed producers and consumers. The
+client accepts it only for a loopback development API and rejects any other address.
 Never deploy a localhost URL or copy the private local connection file into an image. Verify the
 selected DataSource independently of `/deployment-context`; branch assignment is not a database
 connection. Confirm migration head `0003` is applied there.

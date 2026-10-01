@@ -5,10 +5,17 @@
 **Implemented in the canonical tutorial CodeRepository. Every maintenance run must re-verify the code,
 live platform flow, external data source, Command Center integration, and beginner experience.**
 
-The current repository implementation baseline was checked on 2026-09-12 against:
+The data-package migration baseline was checked on 2026-10-01 against:
 
-- `mainsequence` SDK `8.1.12` and the managed skills recorded in
-  `.agents/skills/mainsequence/PINNED_FROM.txt`;
+- published `mainsequence` SDK `9.0.1` and `mainsequence-metatable` `0.1.5`, installed
+  from the tutorial lock without a source override;
+- client-owned migration acceptance against a fresh, initialized local SQLite API:
+  application revisions `0001` through `0003`, six active provider bindings, real Yahoo
+  ingestion, independently checked measurements, repeated updates and migration head,
+  authenticated developer preferences, and unchanged source/binding/data/profile fingerprints
+  after restarting the API before any new writes;
+- the copied MetaTables skills recorded in `.agents/skills/metatables/PINNED_FROM.txt`;
+  the Main Sequence managed skill pin records its own version and is not deployment evidence;
 - the deployed platform ontology whose strict Organization Environment normalization supersedes
   Organization-global operational-resource fallback and whose signed-push CodeRepositoryBranch creation
   lifecycle is active;
@@ -18,6 +25,10 @@ The current repository implementation baseline was checked on 2026-09-12 against
 
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
+
+The dependency floor is `mainsequence-metatable>=0.1.5`; the lock and runtime requirements
+currently resolve `0.1.5`. Passing this live local gate does not verify hosted deployments,
+branch delivery, database-specific permissions, WebSocket gateways or agent communication.
 
 ## Purpose
 
@@ -42,9 +53,8 @@ The tutorial has eleven independent obligations:
 1. **Data truth:** source observations are real, attributable, and never random.
 2. **Analytical truth:** the transformation has an understandable real-world meaning and is
    calculated correctly.
-3. **Platform truth:** MetaTables, TimeIndexTableUpdaters, migrations, CodeRepositoryBranch context, Jobs,
-   and releases
-   use the current supported Main Sequence contracts.
+3. **Platform truth:** CodeRepositoryBranch context, Jobs, and releases use Main Sequence contracts.
+   Tables, migrations, and TimeIndexTableUpdaters use the independent MetaTables API/client contracts.
 4. **Consumer truth:** FastAPI implements pinned Command Center wire contracts, and every client
    uses that API instead of reading tutorial tables directly.
 5. **Beginner truth:** a non-developer can follow the flow, understand why each concept exists, and
@@ -58,8 +68,8 @@ The tutorial has eleven independent obligations:
 9. **Runtime refresh truth:** the API can recognize empty or stale market data, start the existing
    branch-owned Job, and expose its JobRun without moving producer logic into the request handler.
 10. **Environment truth:** the API can explain its backend-derived CodeRepository, CodeRepositoryBranch, and
-    Organization Environment, while the learner can observe that profiles and market data are
-    isolated by Environment without ever submitting an Environment selector.
+    Organization Environment without accepting a selector. Data isolation is a separate obligation:
+    verify that main and development connect to distinct intended MetaTables DataSources.
 11. **Realtime truth:** the same FastAPI release can both stream status changes for one exact
     branch-owned JobRun and run a bounded start/stop simulated-price stream, using
     platform-authenticated WebSocket identity and a fresh browser ticket for each path without
@@ -132,8 +142,10 @@ contract. Before the complete maintenance run can pass, perform one full cold re
 Repeated full rebuilds are not a substitute for resuming the exact interrupted durable operation.
 
 Every destructive run is plan-based. A read-only inventory records public UIDs, CodeRepositoryBranch and
-Environment ownership, dependencies, active-run state, Git revision, and a stable hash. Applying
-the plan requires the exact backend origin, canonical CodeRepository UID, and plan hash; it also requires
+Environment ownership for platform objects, MetaTables API endpoint and DataSource ownership for
+tables, dependencies, active-run state, Git revision, and a stable hash. Applying
+the plan requires the exact backend origin, canonical CodeRepository UID, and plan hash; table
+deletions additionally require the exact API endpoint and DataSource UID. It also requires
 a clean worktree, no active tutorial JobRun or DeploymentRun, and unchanged inventory. The journal
 persists each result before the next action so a later process resumes rather than repeating
 successful deletes.
@@ -149,7 +161,7 @@ No profile deletes the logical CodeRepository, CodeRepositoryBranches, Organizat
 public catalog images, provider credentials, immutable run evidence, or another CodeRepository's state.
 The runner uses supported SDK operations with normal protection checks. It never uses raw database
 or Kubernetes deletion and never accepts an Environment selector. For an exact planned
-Alembic-managed MetaTable UID, it uses the SDK's explicitly confirmed cascade-delete operation with
+Alembic-managed MetaTable UID, it uses the MetaTables client's explicitly confirmed cascade-delete operation with
 the schema-management override enabled and both referencing-resource cascade options disabled.
 It never overrides ordinary deletion protection or expands the target set beyond the reviewed plan.
 
@@ -169,8 +181,9 @@ Required local artifacts are:
 - `.agents/skills/mainsequence/PINNED_FROM.txt`, recording SDK version and platform resource hashes;
 - `.agents/skills/ms_tau_sdk/PINNED_FROM.txt`, recording the exact Tau SDK version that supplied
   the local Tau development procedures;
-- SDK-owned execution skills for CodeRepository setup, migrations, MetaTables, TimeIndexTableUpdaters,
-  APIs, orchestration, access control, and maintenance;
+- SDK-owned execution skills for CodeRepository setup, APIs, orchestration, and maintenance;
+- independent MetaTables skills for local runtime selection, tables, application migrations,
+  sharing, and TimeIndexTableUpdaters;
 - Tau SDK-owned skills for repository integration, local development, project customization, and
   the Tau side of A2A communication;
 - platform-owned skills for CodeRepository design, Organization Environments, Command Center connections,
@@ -315,6 +328,26 @@ invent an empty Alembic revision; migration head remains `0003` until an actual 
 required.
 
 ## Real market-data contract
+
+### Application migration execution
+
+The tutorial package owns the provider, models, revision files and version table. The MetaTables
+client imports `mainsequence_sdk_tutorial.migrations:migration` and executes Alembic in the
+application process. The selected API authorizes its runtime connection, reserves provider
+bindings and finalizes physical contracts after the client closes its connection. Application
+providers are not deployed to or allowlisted in the service.
+
+The service's own catalog initialization is a separate admin-controlled history. Verify both:
+catalog readiness and application revision `0003`. Reapplying the application head after data
+and preference writes must preserve binding UIDs, source identity and rows. Keep applied
+revisions immutable and serialize migration processes per provider/database. Connection
+credentials stay private; the environment login's actual DDL privileges apply, not a presumed
+catalog-grant sandbox. Do not present downgrade as routine beginner cleanup.
+
+Local acceptance starts with `mainsequence-tutorial-data --local verify` against a real initialized
+SQLite API. It includes real Yahoo ingestion, independently checked measurements, repeat update,
+profile persistence and repeat migration. This is a live local integration check, not an offline
+substitute for deployed HTTP/WebSocket, branch delivery, hosted-dialect, or A2A evidence.
 
 The live source uses the public `yfinance.download` API with:
 
@@ -561,7 +594,8 @@ runtime identity. The application behavior is exact:
   exists; reading does not create data;
 - `PUT /me/profile` accepts the three preference fields and rejects `user_uid` as an extra field;
 - the write is an idempotent upsert whose key always comes from `request.state.user_uid`;
-- both operations use scoped compiled-SQL MetaTable operations, so a caller cannot select another
+- both operations compile SQL against the table's resolved physical binding and actual dialect,
+  with an explicit DataSource UID and a predicate on the authenticated user's UUID. A caller cannot select another
   user's row through request input;
 - the response shows how preferred symbol, metric, and explanation level customize an application.
 
@@ -619,7 +653,8 @@ The learner-facing promise must be explained before the implementation details:
   Environment;
 - Main Sequence chooses the area from the exact Git branch, so the learner never enters an
   Environment UID;
-- both areas may use the same table names while keeping their rows separate;
+- both areas may use the same table names while keeping their rows separate only when distinct
+  MetaTables DataSources have been configured and verified;
 - the API follows synchronized code updates automatically on both branches;
 - each branch workflow owns one daily market-pipeline Job so its separate tables remain current;
 - a DeploymentRun is the human-readable receipt proving what was deployed and whether it worked.
@@ -628,9 +663,8 @@ Technical names may follow those explanations. `main` and `development` are Code
 same CodeRepository. The backend assigns each branch to its exact compatible Organization Environment.
 The Environment is Organization-owned and may contain compatible same-named branches from other
 CodeRepositories; it is not owned by this tutorial branch. Jobs, images, releases, the CodeRepository Coding
-Agent, and deployment history remain branch-owned. MetaTables and other operational resources
-belong to exactly one Environment, so the same logical identifiers may resolve to separate rows
-and data. Creating a branch does not copy tables, history, Jobs, releases, Secrets, Constants, or
+Agent, and deployment history remain branch-owned. MetaTables are independently DataSource-owned;
+Git branch identity is not their storage selector. Creating a branch does not copy tables, history, Jobs, releases, Secrets, Constants, or
 data from `main`.
 
 The tutorial configures every declared application release for automatic deployment:
@@ -737,7 +771,7 @@ portion required for the product and links advanced detail outside the required 
 | 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented JobRun and simulated-price WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
 | 8 | Revision, image, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, successful API-triggered run, resources, and the single FastAPI release; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
-| 9 | Two CodeRepositoryBranches in two Organization Environment partitions, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; separate profile and market rows; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change; learner explanation |
+| 9 | Two CodeRepositoryBranches, explicit separate MetaTables connections, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; verified distinct DataSources before profile/market isolation claims; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change |
 | 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and Tau tool use | CLI and three strict Tau tools return equivalent canonical evidence; runtime loads the extension without diagnostics; deployed helper answers through semantic tool calls without claiming documentation is live state |
 
 ## Verification gates
@@ -757,7 +791,8 @@ without Gates B through F, all of which require the configured backend or deploy
 - authenticated canonical CodeRepository context;
 - migration at current head;
 - live Yahoo request succeeds or is classified as an external-source blocker;
-- the asset, market-bar, market-metric, and user-profile MetaTables resolve in the correct branch;
+- the asset, market-bar, market-metric, and user-profile MetaTables resolve in the intended API
+  and DataSource, with active finalized bindings;
 - the two market tables contain expected real rows;
 - transformation output agrees with independently recomputed sample values;
 - repeat run adds no duplicate grain.

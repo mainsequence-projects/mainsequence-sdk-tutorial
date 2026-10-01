@@ -10,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 class ResourceKind(StrEnum):
@@ -64,8 +64,8 @@ class InventoryResource:
     kind: ResourceKind
     component: Component
     name: str
-    code_repository_branch_uid: str
-    organization_environment_uid: str
+    code_repository_branch_uid: str | None
+    organization_environment_uid: str | None
     depends_on_uids: tuple[str, ...] = ()
     metadata: dict[str, Any] = dataclasses.field(default_factory=dict)
 
@@ -91,8 +91,8 @@ class InventoryResource:
             kind=ResourceKind(value["kind"]),
             component=Component(value["component"]),
             name=str(value["name"]),
-            code_repository_branch_uid=str(value["code_repository_branch_uid"]),
-            organization_environment_uid=str(value["organization_environment_uid"]),
+            code_repository_branch_uid=value["code_repository_branch_uid"],
+            organization_environment_uid=value["organization_environment_uid"],
             depends_on_uids=tuple(str(uid) for uid in value.get("depends_on_uids", [])),
             metadata=dict(value.get("metadata", {})),
         )

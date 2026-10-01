@@ -6,7 +6,7 @@ import datetime
 import math
 
 import pandas as pd
-from mainsequence.meta_tables import (
+from metatables import (
     PlatformTimeIndexMetaTable,
     TimeIndexTableUpdateConfig,
     TimeIndexTableUpdater,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime
 import uuid
 
-from mainsequence.meta_tables import (
+from metatables import (
     PlatformManagedMetaTable,
     PlatformTimeIndexMetaTable,
     sqlalchemy_naming_convention,

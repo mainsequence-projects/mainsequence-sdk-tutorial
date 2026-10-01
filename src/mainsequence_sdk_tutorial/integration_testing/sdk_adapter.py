@@ -9,7 +9,6 @@ from urllib.parse import urlsplit
 
 import yaml
 from mainsequence.client.exceptions import NotFoundError
-from mainsequence.client.metatables.core import MetaTable
 from mainsequence.client.models_foundry import CodeRepository, CodeRepositoryImage
 from mainsequence.client.models_helpers import (
     CodeRepositoryResource,
@@ -20,6 +19,9 @@ from mainsequence.client.models_helpers import (
 )
 from mainsequence.client.utils import API_ENDPOINT
 from mainsequence.code_repository_context import get_code_repository_context
+from metatables import MetaTable
+from metatables.endpoint import resolve_api_endpoint
+from metatables.runtime_context import get_runtime_context
 
 from mainsequence_sdk_tutorial.contracts import (
     CODE_REPOSITORY_NAME,
@@ -78,9 +80,7 @@ def _workflow_release_sources(code_repository_root: Path) -> dict[tuple[str, str
         source_path = str(spec.get("source_path") or "").strip()
         key = str(resource.get("key") or "")
         if not source_path or not key:
-            raise RuntimeError(
-                "Every tutorial release workflow entry needs a key and source_path."
-            )
+            raise RuntimeError("Every tutorial release workflow entry needs a key and source_path.")
         source = (resource_kind, source_path)
         if source in sources:
             raise RuntimeError(
@@ -131,17 +131,15 @@ class SDKIntegrationAdapter:
         if context.status != "resolved":
             raise RuntimeError(f"CodeRepository context is not resolved: {context.detail}")
         if context.code_repository_uid != EXPECTED_CODE_REPOSITORY_UID:
-            raise RuntimeError(
-                f"Unexpected CodeRepository UID {context.code_repository_uid}."
-            )
+            raise RuntimeError(f"Unexpected CodeRepository UID {context.code_repository_uid}.")
         if context.canonical_repository_identity != EXPECTED_REPOSITORY:
-            raise RuntimeError(
-                f"Unexpected repository {context.canonical_repository_identity}."
-            )
+            raise RuntimeError(f"Unexpected repository {context.canonical_repository_identity}.")
         if context.repository_branch not in {"main", "development"}:
             raise RuntimeError(f"Unsupported tutorial branch {context.repository_branch}.")
         if not context.code_repository_branch_uid or not context.organization_environment_uid:
-            raise RuntimeError("CodeRepositoryBranch or Organization Environment context is missing.")
+            raise RuntimeError(
+                "CodeRepositoryBranch or Organization Environment context is missing."
+            )
         return context
 
     def snapshot(self) -> Inventory:
@@ -151,8 +149,7 @@ class SDKIntegrationAdapter:
         code_repository = CodeRepository.get(uid=EXPECTED_CODE_REPOSITORY_UID)
         if code_repository.code_repository_name != CODE_REPOSITORY_NAME:
             raise RuntimeError(
-                "Unexpected CodeRepository name "
-                f"{code_repository.code_repository_name}."
+                f"Unexpected CodeRepository name {code_repository.code_repository_name}."
             )
 
         workflow_sources = _workflow_release_sources(self.code_repository_root)
@@ -240,9 +237,7 @@ class SDKIntegrationAdapter:
                     name=str(job.name),
                     code_repository_branch_uid=branch_uid,
                     organization_environment_uid=environment_uid,
-                    depends_on_uids=(str(job.related_image_uid),)
-                    if job.related_image_uid
-                    else (),
+                    depends_on_uids=(str(job.related_image_uid),) if job.related_image_uid else (),
                     metadata={
                         "execution_path": job.execution_path,
                         "generated_for_release": job_uid in release_job_components,
@@ -261,9 +256,7 @@ class SDKIntegrationAdapter:
         for image in images:
             base_image_uid = _optional_uid(image.base_image)
             title = str(image.title or image.key)
-            base_image_catalog_role = str(
-                getattr(image.base_image, "catalog_role", "") or ""
-            )
+            base_image_catalog_role = str(getattr(image.base_image, "catalog_role", "") or "")
             if base_image_catalog_role == "code_repository_base":
                 image_role = "project"
             elif base_image_uid:
@@ -288,6 +281,11 @@ class SDKIntegrationAdapter:
             )
 
         identifiers, table_dependencies, table_ranks = _provider_table_contract()
+        table_context = get_runtime_context()
+        data_source_uid = str((table_context.data_source or {}).get("uid") or "")
+        table_api_endpoint = resolve_api_endpoint().url
+        if not data_source_uid:
+            raise RuntimeError("The MetaTables API has no active DataSource.")
         meta_tables = list(MetaTable.filter(identifier__in=sorted(identifiers)))
         metatable_uid_by_identifier = {
             str(table.identifier): _required_uid(table, "MetaTable") for table in meta_tables
@@ -295,6 +293,8 @@ class SDKIntegrationAdapter:
         for table in meta_tables:
             identifier = str(table.identifier)
             provider_key = str(table.migration_provider_key or "")
+            if str(table.data_source_uid or "") != data_source_uid:
+                raise RuntimeError(f"MetaTable {identifier} is outside the active DataSource.")
             if provider_key != migration.migration_provider_key:
                 raise RuntimeError(
                     f"MetaTable {identifier} is not owned by the tutorial migration provider."
@@ -312,13 +312,16 @@ class SDKIntegrationAdapter:
                     kind=ResourceKind.META_TABLE,
                     component=Component.DATA,
                     name=identifier,
-                    code_repository_branch_uid=branch_uid,
-                    organization_environment_uid=environment_uid,
+                    code_repository_branch_uid=None,
+                    organization_environment_uid=None,
                     depends_on_uids=dependency_uids,
                     metadata={
                         "identifier": identifier,
+                        "data_source_uid": data_source_uid,
+                        "api_endpoint": table_api_endpoint,
                         "migration_provider_key": provider_key,
                         "physical_table_name": table.physical_table_name,
+                        "provisioning_status": table.provisioning_status,
                         "delete_rank": table_ranks[identifier],
                     },
                 )
@@ -369,20 +372,33 @@ class SDKIntegrationAdapter:
         raise ValueError(f"Unsupported resource kind {resource.kind}.")
 
     def exists(self, resource: InventoryResource) -> bool:
+        if resource.kind is ResourceKind.META_TABLE:
+            table_context = get_runtime_context()
+            if resolve_api_endpoint().url != resource.metadata.get("api_endpoint") or str(
+                (table_context.data_source or {}).get("uid") or ""
+            ) != resource.metadata.get("data_source_uid"):
+                raise RuntimeError("MetaTables API or DataSource changed since the teardown plan.")
         model, kwargs = self._model_and_kwargs(resource)
         try:
             instance = model.get(pk=resource.uid, **kwargs)
         except NotFoundError:
             return False
+        if resource.kind is ResourceKind.META_TABLE:
+            if str(instance.data_source_uid or "") != resource.metadata.get(
+                "data_source_uid"
+            ) or instance.migration_provider_key != resource.metadata.get("migration_provider_key"):
+                raise RuntimeError("MetaTable binding or provider ownership changed.")
+            return True
         code_repository_branch_uid = _optional_uid(
             getattr(instance, "code_repository_branch_uid", None)
             or getattr(instance, "related_code_repository_branch_uid", None)
         )
-        if code_repository_branch_uid and code_repository_branch_uid != resource.code_repository_branch_uid:
+        if (
+            code_repository_branch_uid
+            and code_repository_branch_uid != resource.code_repository_branch_uid
+        ):
             raise RuntimeError(f"Resource {resource.uid} moved to another CodeRepositoryBranch.")
-        environment_uid = _optional_uid(
-            getattr(instance, "organization_environment_uid", None)
-        )
+        environment_uid = _optional_uid(getattr(instance, "organization_environment_uid", None))
         if environment_uid and environment_uid != resource.organization_environment_uid:
             raise RuntimeError(
                 f"Resource {resource.uid} moved to another Organization Environment."
@@ -390,10 +406,11 @@ class SDKIntegrationAdapter:
         return True
 
     def delete(self, resource: InventoryResource) -> None:
+        if not self.exists(resource):
+            return
         model, _ = self._model_and_kwargs(resource)
-        if (
-            resource.kind is ResourceKind.META_TABLE
-            and resource.metadata.get("migration_provider_key")
+        if resource.kind is ResourceKind.META_TABLE and resource.metadata.get(
+            "migration_provider_key"
         ):
             MetaTable.delete_with_cascade_by_uid(
                 resource.uid,

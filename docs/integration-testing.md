@@ -23,7 +23,7 @@ are not tutorial evaluation evidence and satisfy no live checkpoint.
 
 ## SDK release channels
 
-The two branches intentionally exercise different releases of both installed libraries:
+The two branches intentionally exercise different releases of the two platform/agent libraries:
 `mainsequence` and `ms-tau-sdk`. `main` uses stable releases; `development` uses published
 `.dev` releases. Keep their dependency declarations the same in `pyproject.toml`. The branch's
 `uv.toml` sets the resolver policy, while `uv.lock` and the exported `requirements.txt` carry
@@ -40,10 +40,44 @@ either branch. The check rejects a stable fallback on `development`, a prereleas
 or a mismatch between the lockfile, deployment requirements, and Tau skill pin. This is a
 source/release guard, not evidence that live platform operations pass.
 
+The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
+`python -m metatables.sdk_compat` and the published dependency range before refreshing either
+branch. A stable minimum such as `mainsequence>=9.0.1` excludes `9.0.1.dev31`; stop a
+development refresh if no compatible dev artifact exists instead of silently installing stable.
+
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
 
 ## What the runner owns
+
+### First verify the application locally
+
+Start the packaged local MetaTables API from the tutorial checkout with
+`metatables init --local` then `metatables serve --local`. In a second terminal, inspect
+`metatables --local runtime status`, explicitly initialize a fresh catalog with
+`metatables --local runtime initialize`, and confirm Local mode, SQLite and readiness.
+
+Then execute the repository-owned live routine:
+
+```bash
+uv run mainsequence-tutorial-data --local verify
+```
+
+This command contacts the running API and Yahoo; it does not mock the backend. It applies
+the application-owned provider in the client, verifies active bindings, seeds twice, runs the
+real source/measurement tree twice, independently recomputes sample measurements, reads/writes
+the authenticated developer's local application preferences, and reapplies the migration head.
+It requires unchanged table UIDs, source UID, rows and preferences after repetition.
+Measurement comparisons allow an absolute difference of `1e-10` in fractional units,
+matching the upload format's ten-decimal precision.
+Existing preferences are preserved; a new developer receives a local default profile.
+The command refuses hosted execution. Use a separate checkout or an explicitly selected
+disposable SQLite file for a fresh run; never remove the developer's existing database.
+
+Restart the owned API and read existing rows before seeding to verify persistence separately.
+Record the exact tested client/API artifact or source snapshot: a passing unreleased checkout
+does not verify the older published wheel. Only after this local gate passes should an authorized
+task advance to hosted migrations, synchronization and deployed acceptance.
 
 `mainsequence-tutorial-test` provides five current commands:
 
@@ -57,7 +91,12 @@ one cold rebuild of both canonical branches.
 
 The runner operates on the CodeRepositoryBranch resolved from the containing Git worktree. It does not
 accept a CodeRepositoryBranch or Organization Environment selector. To test both branches, use a clean
-checkout or worktree for each branch and run the same procedure independently.
+checkout or worktree for each branch and run the same procedure independently. Table inventory
+uses the independent MetaTables client. Platform resources retain branch/Environment ownership;
+table records instead include their API endpoint and DataSource UID, never a fabricated branch
+or Environment field. For the local data lesson, pass `--local` before the command, with the
+initialized local API still running. Without that option, table operations use hosted discovery
+or the explicitly configured `METATABLES_API_URL`.
 
 The maintenance task still owns checks that require its external integrations: live MCP parity,
 GitHub issue coordination, deployed Tau-extension diagnostics, semantic project-tool calls, direct
@@ -73,8 +112,8 @@ checks smaller; it does not falsely replace them.
 | `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
 | `agent` | MainSequence Tutorial Helper Harness Agent release | Applications, pipeline, images, data |
 | `deployments` | Releases, generated Jobs, pipeline Job, helper, CodeRepository images | Migration provider and published data |
-| `data` | Every table owned by the tutorial migration provider | Deployments and CodeRepository foundations |
-| `branch` | All tutorial-owned operational state in the current branch | CodeRepository, CodeRepositoryBranches, Environments, Git repository, immutable history |
+| `data` | Every provider-owned tutorial table in the confirmed MetaTables API/DataSource | Deployments and CodeRepository foundations |
+| `branch` | Current branch platform state plus tables in the separately confirmed DataSource | CodeRepository, CodeRepositoryBranches, Environments, Git repository, immutable history |
 | `full` | Alias of the complete current-branch operational reset | Same foundations as `branch` |
 
 `data` derives its targets from `migration.metatable_models` plus the provider's Alembic registry.
@@ -104,15 +143,22 @@ conditions hold:
 1. Git resolves the exact CodeRepository UID `6ef49578-7630-45a9-b968-5f00fb8f1ff9`.
 2. The canonical repository is `github.com/mainsequence-projects/mainsequence-sdk-tutorial`.
 3. The current branch is exact `main` or `development`.
-4. Every target belongs to that resolved CodeRepositoryBranch and its backend-derived Environment.
+4. Every platform target belongs to that resolved CodeRepositoryBranch and its backend-derived
+   Environment. Every table belongs to the confirmed MetaTables API/DataSource and tutorial provider.
 5. The worktree is clean.
 6. No tutorial JobRun or DeploymentRun is active.
 7. The operator confirms the exact backend origin, CodeRepository UID, and generated plan hash.
+   Plans containing tables also require `--confirm-metatables-api` and
+   `--confirm-data-source-uid` matching the inventory exactly.
 8. Live inventory still matches the plan. A new UID invalidates the plan.
 
 The runner never sends an Environment selector through CodeRepository code, never uses raw database or
 Kubernetes deletion, never disables table deletion protection, and never retries an ambiguous
 destructive call blindly.
+
+A data reset affects all consumers of the confirmed DataSource, not merely this Git branch.
+Do not approve it when another branch or application still uses those tables. Use separate
+DataSources for independent cold rebuilds; an endpoint on localhost does not prove Local mode.
 
 ## Create a read-only inventory
 
@@ -154,7 +200,7 @@ dependent provider table → parent table → Alembic registry
 Deletion of a ResourceRelease may remove its generated Job. The later Job action then records
 `already_absent`; it does not treat the documented cascade as a failure.
 
-Provider-owned MetaTables require the SDK's explicit confirmed cascade-delete operation because
+Provider-owned MetaTables require the MetaTables client's explicit confirmed cascade-delete operation because
 Alembic owns their schema lifecycle. The runner enables only the schema-management override for
 the exact UID already present in the reviewed plan. It disables deletion of referencing MetaTables
 and TimeIndexMetaTables, so the operation cannot expand beyond the plan; dependencies must already have been
@@ -176,6 +222,11 @@ uv run --env-file .env mainsequence-tutorial-test teardown \
   --apply
 ```
 
+If the plan contains tables, append `--confirm-metatables-api API_ENDPOINT_FROM_INVENTORY`
+and `--confirm-data-source-uid DATA_SOURCE_UID_FROM_INVENTORY`. The runner checks both before
+any deletion, including before release deletion in a mixed full plan. A changed connection
+invalidates table authorization. It never treats a table UID as branch ownership.
+
 The runner records each completed deletion in `actions.jsonl` before continuing. If an action
 fails, `run.json` becomes `blocked`. Diagnose the exact operation; do not generate another plan or
 repeat earlier deletes merely to bypass it.
@@ -193,7 +244,9 @@ After a verified empty state:
 2. use canonical `mainsequence code-repository sync` once for the reviewed branch;
 3. let the signed repository event apply the workflow;
 4. observe the original durable DeploymentRuns to terminal state;
-5. apply migrations from zero;
+5. independently verify the intended MetaTables runtime and DataSource, then apply the tutorial
+   provider with `metatables migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration` (add global
+   `--local` only for the explicitly initialized local lesson);
 6. seed instruments twice and prove the second seed is stable;
 7. run the market pipeline and prove repeat execution adds no duplicate grain;
 8. create a new read-only inventory for the exact synchronized commit.
@@ -220,7 +273,8 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 - automatic deployment policies and FastAPI browser origins;
 - the pipeline Job plus the active project image use the synchronized commit,
   while any images retained for revision history remain ready;
-- the complete migration-provider table set exists;
+- the complete migration-provider table set exists with active finalized physical bindings in
+  one verified MetaTables API/DataSource;
 - no JobRun or DeploymentRun remains active.
 
 This is only the durable-inventory portion of acceptance. The complete maintenance run must still

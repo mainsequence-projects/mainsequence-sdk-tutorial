@@ -6,7 +6,7 @@ import datetime
 import uuid
 from dataclasses import dataclass
 
-from mainsequence.meta_tables import schema_table_name
+from metatables import schema_table_name
 
 CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
 EXPECTED_CODE_REPOSITORY_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"

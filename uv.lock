@@ -607,7 +607,7 @@ wheels = [
 
 [[package]]
 name = "mainsequence"
-version = "9.0.1"
+version = "9.0.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachetools" },
@@ -628,9 +628,9 @@ dependencies = [
     { name = "typer" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/8a/73/612ace9e27a13bab3ef85bec4759da8c4b7098bc9fa7c358964925f74e45/mainsequence-9.0.1.tar.gz", hash = "sha256:8d29962d277564dc254038923e968ec586eee96a8496efbc66e39f51b1189305", size = 352217, upload-time = "2026-10-01T08:49:58.803Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/25/a8/21c8e86e3ba9843f35c410b2302417ed2eb8f083a16f05c32d286c46f928/mainsequence-9.0.2.tar.gz", hash = "sha256:1d2eae4c4301005db4864fd152160d6ddaf20c0ceca8d12fd9d05aaa9508b56e", size = 352824, upload-time = "2026-10-01T14:04:57.487Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ea/93/d9348e412adb4c9b6f1cf541b6a93bfa7d23e8af3892a56b0800f2a92ee9/mainsequence-9.0.1-py3-none-any.whl", hash = "sha256:8f584055df38083a953b6434b1f7fe34c31ff8db731c6146949dcc711e3d9ef1", size = 247586, upload-time = "2026-10-01T08:49:57.244Z" },
+    { url = "https://files.pythonhosted.org/packages/04/38/46686bf195f2800914347b38ce0b6d1f628bd527257e3858a7acd2a3d93c/mainsequence-9.0.2-py3-none-any.whl", hash = "sha256:2985e53e60824ed8d4506c17c0c50772f706870542dd7a684f59c350e8916587", size = 247757, upload-time = "2026-10-01T14:04:55.444Z" },
 ]
 
 [package.optional-dependencies]
@@ -640,7 +640,7 @@ server = [
 
 [[package]]
 name = "mainsequence-metatable"
-version = "0.1.5"
+version = "0.1.6"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -670,9 +670,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1b/87/04182b4e48c3f445717c5586e0817eb80b2077da8470854ae8abaa668e0d/mainsequence_metatable-0.1.5.tar.gz", hash = "sha256:da241cea41381f101e687272e9bbb425492b280a9302ee2e8fddc3a08dedf8ae", size = 942620, upload-time = "2026-10-01T11:33:54.421Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a5/eb/6dde6301b3af9894b42da3a400f50fb08227626b96e68554e5a79cb782b1/mainsequence_metatable-0.1.6.tar.gz", hash = "sha256:fce6859519a0a0a0f920797cbcb226eb4b8ac2b093a8895f38ee650dea581e87", size = 954024, upload-time = "2026-10-01T14:27:05.323Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/44/a1/f652936cc3d5cf1d7dd552b9ce8e811544ff697c632a20b7843b7b2a3016/mainsequence_metatable-0.1.5-py3-none-any.whl", hash = "sha256:fccf32d391d7b8f79618fa80210bc1ddce2f26308c53054ae07197365ffc1b33", size = 1848978, upload-time = "2026-10-01T11:33:51.983Z" },
+    { url = "https://files.pythonhosted.org/packages/48/9a/f2077025525faaa721e906f585c828f360c97339de82a4cd81f6cfba34d3/mainsequence_metatable-0.1.6-py3-none-any.whl", hash = "sha256:f55894dfe680db066326e080de90c6097c8027fb327ddd0a1f4a42decd6f917c", size = 1887815, upload-time = "2026-10-01T14:27:03.597Z" },
 ]
 
 [[package]]
@@ -916,25 +916,25 @@ wheels = [
 
 [[package]]
 name = "ms-tau-sdk"
-version = "1.2.3"
+version = "1.2.14"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
+    { name = "concurrent-log-handler" },
     { name = "fastapi" },
     { name = "httpx" },
     { name = "jsonschema" },
     { name = "mcp" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "pypdf" },
     { name = "python-multipart" },
     { name = "structlog" },
     { name = "tau-ai" },
     { name = "uvicorn", extra = ["standard"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/f2/cb/34146169bd9ca5fc7c14f00da8f6aee1ca96f0a87e27f3baddbcd2402845/ms_tau_sdk-1.2.3.tar.gz", hash = "sha256:cd0e820dc2986c6ac221a6ed269106db4a05be1e3a93e9afb8391f59e92ca130", size = 106900, upload-time = "2026-09-18T10:48:28.574Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/70/11/5492e80cbe28ff4c73a60eea0ea19cfb1a9701d1965bc22d85c97e982239/ms_tau_sdk-1.2.14.tar.gz", hash = "sha256:a43f2be327805997e384ecffb17deca8c00dbf19c56a7d82fff54436107a79b3", size = 259646, upload-time = "2026-10-01T15:09:34.367Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/19/c88f99a0e12a7cd258bcb9d379f36239ec2b2c3eb9182a62eceedef80b71/ms_tau_sdk-1.2.3-py3-none-any.whl", hash = "sha256:e74d554c386492962822d3541cd96d16cea3faa0d9b18b5c3d65dabd583b23a2", size = 130233, upload-time = "2026-09-18T10:48:25.271Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/88/404dac578b945d1ea444d6a75283d1d270c9ef299a06bc5402049b03c131/ms_tau_sdk-1.2.14-py3-none-any.whl", hash = "sha256:c879fd8a8f8dc735e1ae776dc6efc9c6bbf296bdb21b194dd2cf38b9402a51e8", size = 286854, upload-time = "2026-10-01T15:09:33.005Z" },
 ]
 
 [[package]]
@@ -1567,15 +1567,6 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/9e/8b/88a1277c2f7d9ab1cec0a71e074ba24fd4a1710a43974682546da90a1343/pyodbc-5.3.0-cp314-cp314t-win32.whl", hash = "sha256:af4d8c9842fc4a6360c31c35508d6594d5a3b39922f61b282c2b4c9d9da99514", size = 70132, upload-time = "2025-10-17T18:03:53.715Z" },
     { url = "https://files.pythonhosted.org/packages/ba/c7/ee98c62050de4aa8bafb6eb1e11b95e0b0c898bd5930137c6dc776e06a9b/pyodbc-5.3.0-cp314-cp314t-win_amd64.whl", hash = "sha256:bfeb3e34795d53b7d37e66dd54891d4f9c13a3889a8f5fe9640e56a82d770955", size = 79452, upload-time = "2025-10-17T18:03:54.664Z" },
     { url = "https://files.pythonhosted.org/packages/4b/8f/d8889efd96bbe8e5d43ff9701f6b1565a8e09c3e1f58c388d550724f777b/pyodbc-5.3.0-cp314-cp314t-win_arm64.whl", hash = "sha256:13656184faa3f2d5c6f19b701b8f247342ed581484f58bf39af7315c054e69db", size = 70142, upload-time = "2025-10-17T18:03:55.551Z" },
-]
-
-[[package]]
-name = "pypdf"
-version = "6.19.0"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/1f/ac/63d71aaedb59acbcdef491e6ca6469165e3771c9c74358204818fd9bc5a6/pypdf-6.19.0.tar.gz", hash = "sha256:bbc43aca292369ccc6cbc8a921991ecf2538a3587ab5a116eff06c321d647155", size = 7033266, upload-time = "2026-09-16T09:32:05.946Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3c/2c/c43c03eaf630435f023f1dc61ec4a4a78951ad5530a62c71cc89bde307b7/pypdf-6.19.0-py3-none-any.whl", hash = "sha256:7e5d6e730e7dae87d560a2cee218b852f6498c8be61966f3cd02ead971e48d14", size = 395480, upload-time = "2026-09-16T09:32:04.087Z" },
 ]
 
 [[package]]

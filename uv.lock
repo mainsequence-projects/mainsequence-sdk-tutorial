@@ -706,7 +706,7 @@ requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
     { name = "mainsequence", specifier = ">=9.0.1,<10" },
-    { name = "mainsequence-metatable", specifier = ">=0.1.5,<0.2" },
+    { name = "mainsequence-metatable", specifier = ">=0.1.6,<0.2" },
     { name = "ms-tau-sdk", specifier = ">=1.2.3" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "uvicorn", specifier = ">=0.34,<1" },

@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
 
 from .table_connection import configure_tutorial_tables
 
@@ -32,33 +31,18 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(verify_local_product(), indent=2, default=str))
         return 0
     if args.action == "serve-api":
+        import uvicorn
+
         root = subprocess.run(
             ["git", "rev-parse", "--show-toplevel"],
             check=True,
             capture_output=True,
             text=True,
         ).stdout.strip()
-        # A fresh interpreter resolves repository routes before the installed
-        # MetaTables service's api package. It inherits the verified transport.
-        try:
-            return subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "uvicorn",
-                    "api.tutorial_api.main:app",
-                    "--app-dir",
-                    root,
-                    "--host",
-                    "127.0.0.1",
-                    "--port",
-                    str(args.port),
-                ],
-                cwd=root,
-                check=False,
-            ).returncode
-        except KeyboardInterrupt:
-            return 130
+        # Serve in this process so the API keeps the transport verified above. The
+        # checkout root makes the repository's api/**/main.py entrypoints importable.
+        uvicorn.run("api.tutorial_api.main:app", app_dir=root, host="127.0.0.1", port=args.port)
+        return 0
     from .fixtures import seed_instruments
     from .operations import inspect_market_data, run_market_pipeline
 

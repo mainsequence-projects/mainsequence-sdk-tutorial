@@ -3,5 +3,5 @@ library_name=mainsequence-metatable
 namespace=metatables
 pinned_version=0.1.6
 skills_path=metatables/_client_skills
-copied_at_utc=2026-10-01T15:07:37Z
+copied_at_utc=2026-10-01T15:16:57Z
 command=metatables copy-metatables-skills

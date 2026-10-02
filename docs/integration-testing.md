@@ -96,8 +96,9 @@ uses the independent MetaTables client. Platform resources retain branch/Environ
 table records instead include their API endpoint and DataSource UID, never a fabricated branch
 or Environment field. For the local data lesson, pass `--local` before the command, with the
 initialized local API still running. Without that option, table operations use hosted discovery
-in the resolved CodeRepositoryBranch's Environment. `METATABLES_API_URL` selects only a loopback
-development API; the client rejects any other address.
+in the caller's resolved Organization Environment. `METATABLES_API_URL` is only a local
+loopback override, not a hosted endpoint selector. Same-named deployments in different
+Environments are expected; ambiguity within one Environment blocks discovery.
 
 The maintenance task still owns checks that require its external integrations: live MCP parity,
 GitHub issue coordination, deployed Tau-extension diagnostics, semantic project-tool calls, direct

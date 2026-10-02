@@ -1042,8 +1042,9 @@ Do not combine a successful Job from an older commit with API evidence from a ne
 one. The pushed commit, image provenance, Job, CodeRepository resources, and releases must describe one
 revision.
 
-Before releasing this version, configure the API and its pipeline Job to use the same initialized
-hosted MetaTables API and intended DataSource, following the copied package connection skill.
+Before releasing this version, verify that the API and its pipeline Job discover the initialized
+MetaTables API in their backend-assigned Organization Environment and use its intended DataSource,
+following the copied package connection skill.
 Run the reviewed application migrations from this tutorial's installed Python environment:
 
 ```bash
@@ -1054,10 +1055,13 @@ uv run metatables migrations current --provider mainsequence_sdk_tutorial.migrat
 The client runs the same revision files using the connection authorized by that API and finalizes
 the resulting catalog bindings. Install the provider in the application environment, not in the
 MetaTables service; the service needs no application-specific provider configuration or redeploy.
-Automatic discovery requires one visible deployment named `metatables`; if there is more than
-one, use the intended deployment's documented base URL via `METATABLES_API_URL` in both
-producer and consumer configuration. Do not choose a URL at random.
-Never deploy a localhost URL or copy the private local connection file into an image. Verify the
+Hosted discovery requires one visible deployment named `metatables` in the caller's resolved
+Environment. A same-named API in another Environment is expected and is not a duplicate.
+If none exists, deploy MetaTables in that Environment; if several exist within it, resolve
+the duplicates before continuing. The client never falls back to another Environment.
+`METATABLES_API_URL` is only a local loopback override; remove hosted overrides instead of
+using one to bypass discovery. Never deploy a localhost URL or copy the private local connection
+file into an image. Verify the
 selected DataSource independently of `/deployment-context`; branch assignment is not a database
 connection. Confirm migration head `0003` is applied there.
 The API code and its profile MetaTable are one feature: deploying the route without its migration

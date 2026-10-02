@@ -115,11 +115,11 @@ keyring==25.7.0
     #   mainsequence-metatable
 linkify-it-py==2.2.0
     # via markdown-it-py
-mainsequence==9.0.1
+mainsequence==9.0.2.dev32
     # via
     #   mainsequence-metatable
     #   mainsequence-sdk-tutorial
-mainsequence-metatable==0.1.5
+mainsequence-metatable==0.1.6
     # via mainsequence-sdk-tutorial
 mako==1.4.1
     # via alembic
@@ -140,7 +140,7 @@ more-itertools==11.1.0
     # via
     #   jaraco-classes
     #   jaraco-functools
-ms-tau-sdk==1.2.7.dev10
+ms-tau-sdk==1.2.14.dev25
     # via mainsequence-sdk-tutorial
 multitasking==0.0.13
     # via yfinance

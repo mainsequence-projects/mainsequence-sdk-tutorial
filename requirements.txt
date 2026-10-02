@@ -50,7 +50,9 @@ colorama==0.4.6 ; sys_platform == 'win32'
     #   tqdm
     #   typer
 concurrent-log-handler==0.9.29
-    # via mainsequence
+    # via
+    #   mainsequence
+    #   ms-tau-sdk
 cryptography==50.0.1
     # via
     #   mainsequence-metatable
@@ -113,11 +115,11 @@ keyring==25.7.0
     #   mainsequence-metatable
 linkify-it-py==2.2.0
     # via markdown-it-py
-mainsequence==9.0.1
+mainsequence==9.0.2
     # via
     #   mainsequence-metatable
     #   mainsequence-sdk-tutorial
-mainsequence-metatable==0.1.5
+mainsequence-metatable==0.1.6
     # via mainsequence-sdk-tutorial
 mako==1.4.3
     # via alembic
@@ -138,7 +140,7 @@ more-itertools==11.1.0
     # via
     #   jaraco-classes
     #   jaraco-functools
-ms-tau-sdk==1.2.3
+ms-tau-sdk==1.2.14
     # via mainsequence-sdk-tutorial
 multitasking==0.0.13
     # via yfinance
@@ -245,8 +247,6 @@ pyjwt==2.14.0
     #   mcp
 pyodbc==5.3.0
     # via mainsequence-metatable
-pypdf==6.19.0
-    # via ms-tau-sdk
 python-dateutil==2.9.0.post0
     # via pandas
 python-dotenv==1.2.3

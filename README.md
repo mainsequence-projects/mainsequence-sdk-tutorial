@@ -35,14 +35,22 @@ Install both libraries: `mainsequence` supplies platform identity, Jobs, release
 migrations, SQL operations, and time-index updates. Application migration code runs client-side
 from this repository; the API authorizes the selected database connection and finalizes table
 bindings. Its own system initialization is a separate operation. Checkpoints 3–5 use the packaged local API
-with a real SQLite database; checkpoint 8 explains the hosted connection required by
-deployed consumers and Jobs.
+with a real SQLite database and `metatables --local` commands; checkpoint 8 explains the hosted
+connection required by deployed consumers and Jobs. Hosted databases are migrated only by the
+migration Job in the deployment workflow, never by hand and never at application startup.
 
 That release policy is versioned with the CodeRepository under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
 the exact CodeRepositoryBranch that was pushed: FastAPI opts in to automatic redeployment, and the
-Tutorial Helper is declared as an automatically deployed Harness Agent. Both branches maintain
-their own Job, API, and Tutorial Helper.
+Tutorial Helper is declared as an automatically deployed Harness Agent. Every push first runs the
+migration Job (`scripts/migrate_tutorial.py`) from the new image, then deploys the API and the
+Tutorial Helper; a failed migration stops both. Both branches maintain their own Jobs, API, and
+Tutorial Helper.
+
+Publishing is a plain `git push`; the workflow file decides what deploys. Since SDK 9.0.5,
+`mainsequence code-repository sync` only refreshes `uv.lock`, the local environment, and
+`requirements.txt` after a dependency change. It does not change the version, commit, tag, or
+push.
 
 The one FastAPI release carries the ordinary HTTP routes and two WebSocket lessons. A browser
 obtains a one-time platform ticket for the exact path, then either observes trusted branch-owned

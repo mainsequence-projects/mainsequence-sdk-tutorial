@@ -26,9 +26,15 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The declared ranges are `mainsequence>=9.0.1,<10` and `mainsequence-metatable>=0.1.6,<0.2`;
-the `main` lock and runtime requirements currently resolve `9.0.2` and `0.1.6`. The baseline above
-predates that lock: repeat the live local gate before recording these versions as verified.
+The declared ranges are `mainsequence>=9.0.5,<10` and `mainsequence-metatable>=0.1.14,<0.2`;
+the `main` lock and runtime requirements resolve `9.0.5` and `0.1.14`. On 2026-10-03 that lock
+passed the live local gate against a fresh, initialized local SQLite runtime: application
+revisions `0001` through `0003`, six active provider bindings, real Yahoo ingestion,
+independently checked measurements, repeated updates and migration head, and the authenticated
+developer's preferences. After an API restart and before any new write, the same DataSource still
+held the six active bindings, the market rows and the saved profile. The deployment migration Job
+script, run against that runtime, reported `already current`. The platform and Command Center
+items in the list above were not re-checked on that date.
 Passing this live local gate does not verify hosted deployments, branch delivery, database-specific
 permissions, WebSocket gateways or agent communication.
 
@@ -153,9 +159,10 @@ persists each result before the next action so a later process resumes rather th
 successful deletes.
 
 Partial profiles cover API, undeclared releases, scheduled pipeline, Harness Agent,
-deployments, and data. Full branch teardown composes those same tested selectors. It removes releases before their
-generated Jobs, Harness Agent releases before project images, and
-provider tables before the Alembic registry. The data target set comes from
+deployments (which also include the migration Job), and data. Full branch teardown composes
+those same tested selectors. It removes releases before their generated Jobs, the pipeline and
+migration Jobs and Harness Agent releases before project images, and provider tables before the
+Alembic registry. The data target set comes from
 `migration.metatable_models` plus the provider registry, so immutable migration history such as
 the legacy daily-price table is included even though it is no longer a learner product table.
 
@@ -283,17 +290,19 @@ source; they are not listed as source-card skills and are not a second MCP
 server. Neither the source card, CLI, nor Tau tools select a CodeRepositoryBranch or Organization Environment. The deployed Harness Agent derives that context
 from its persisted CodeRepositoryBranch.
 
-The Harness Agent release is repository-managed. Each CodeRepositoryBranch first synchronizes
-`api/tau/main.py` so Django indexes that path for the exact commit. Its direct workflow file,
-`.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `2.3.0` and declares
+The Harness Agent release is repository-managed. Each CodeRepositoryBranch first receives a push
+containing `api/tau/main.py` so Django indexes that path for the exact commit. Its direct
+workflow file, `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `2.3.0`
+and declares
 exactly one `kind: harness_agent` with that `source_path` and an explicit provider, model, and
 thinking level. The workflow contains no platform UID. Django resolves the indexed source and
 creates and binds the Agent identity
 and Harness Agent release for the branch whose repository event applies the file. `main` and
 `development` therefore deploy independent helpers even though both use the same source card and
-display name. The declaration enables automatic deployment and accepts every synchronized commit;
-repository processing builds the ordinary exact-commit project image, creates an immutable release
-revision, deploys it, and activates it after readiness succeeds.
+display name. The declaration enables automatic deployment and accepts every pushed commit;
+repository processing builds the ordinary exact-commit project image in the helper's own
+`agent_image` step, waits for the `migrate` step, creates an immutable release revision, deploys
+it, and activates it after readiness succeeds.
 Learner documentation links to [Main Sequence](https://main-sequence.app) only as the place to use
 the verified deployed helper. It must not depend on screenshots or changeable interface navigation;
 deployment remains repository-managed.
@@ -316,6 +325,8 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Daily market-metric TimeIndexMetaTable | `mainsequence_sdk_tutorial__daily_market_metric` |
 | Tutorial user-profile MetaTable | `mainsequence_sdk_tutorial__user_profile` |
 | Migration provider | `mainsequence_sdk_tutorial.migrations:migration` |
+| Migration Job | `MainSequence SDK Tutorial - Migrations`, workflow key `tutorial-migration-job` |
+| Migration Job entrypoint | `scripts/migrate_tutorial.py` |
 | Symbols | `SPY`, `QQQ`, `IWM` |
 | Source TimeIndexTableUpdater | `DailyMarketBar` |
 | Transformation TimeIndexTableUpdater | `DailyMarketMetric` |
@@ -353,6 +364,26 @@ and preference writes must preserve binding UIDs, source identity and rows. Keep
 revisions immutable and serialize migration processes per provider/database. Connection
 credentials stay private; the environment login's actual DDL privileges apply, not a presumed
 catalog-grant sandbox. Do not present downgrade as routine beginner cleanup.
+
+Hosted runtimes are migrated only by the migration Job in this repository's deployment workflow.
+`scripts/migrate_tutorial.py` calls `metatables.upgrade_application` for every provider the
+repository owns, in dependency order (today only `mainsequence_sdk_tutorial.migrations:migration`),
+and prints one line per provider with its revision, whether it migrated, and the DataSource UID.
+The workflow runs it from the candidate image after the `image` step and before both `deploy_api`
+and `deploy_agent`; an exception fails the Job and blocks both rollouts while the previous releases
+keep serving. A database already at head reports `already current`. No developer or agent session
+runs `metatables migrations upgrade` or `downgrade` against a hosted runtime,
+`mainsequence-tutorial-data migrate` refuses to run without `--local`, and no API or agent
+entrypoint migrates at startup. Local development runs
+`metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
+
+Because the previous release keeps serving during and after a rollout, every revision must stay
+usable by it: add tables and nullable or defaulted columns first; drop or rename in a later release.
+Redeploying an older image does not roll back the schema, and a hosted downgrade is a separately
+requested operation, never a deployment step. Revisions are written once for the hosted engine;
+raw PostgreSQL SQL must branch on `op.get_bind().dialect.name` so the same revision also runs on
+local SQLite. Revisions `0001` through `0003` create tables from the SQLAlchemy models and need no
+such branch.
 
 Local acceptance starts with `mainsequence-tutorial-data --local verify` against a real initialized
 SQLite API. It includes real Yahoo ingestion, independently checked measurements, repeat update,
@@ -665,7 +696,8 @@ The learner-facing promise must be explained before the implementation details:
   Environment UID;
 - both areas may use the same table names while keeping their rows separate only when distinct
   MetaTables DataSources have been configured and verified;
-- the API follows synchronized code updates automatically on both branches;
+- the API follows pushed code updates automatically on both branches, after the branch's
+  migration Job has brought its hosted tables to the matching revision;
 - each branch workflow owns one daily market-pipeline Job so its separate tables remain current;
 - a DeploymentRun is the human-readable receipt proving what was deployed and whether it worked.
 
@@ -681,15 +713,25 @@ The tutorial configures every declared application release for automatic deploym
 
 | Resource | Branches used in the tutorial | Automatic deployment |
 |---|---|---|
-| FastAPI | `main` and `development` | Enabled for every synchronized commit on each branch-owned release |
+| FastAPI | `main` and `development` | Enabled for every pushed commit on each branch-owned release, after the migration Job succeeds |
 
 The branch-owned deployment policy is maintained as code in the direct workflow file
 `.mainsequence/workflows/tutorial-releases.yaml`, not as a sequence of ad hoc release commands.
 Both branch versions declare one FastAPI release with `automatic_deployment: true`,
 `automatic_redeployment.enabled: true`, and `tag_regex: null`. The repository-relative
 `source_path` identifies the application entrypoint; the backend resolves its branch-owned indexed
-resource and builds the image for the exact synchronized commit. Generated resource, release,
+resource and builds the image for the exact pushed commit. Generated resource, release,
 image, and deployment UIDs are backend results and never version-controlled inputs.
+
+The same file declares the migration Job `tutorial-migration-job` and an `execution` graph that
+orders one push: `image` prepares the FastAPI image, `migrate` runs the migration Job from that
+image, and `deploy_api` needs `migrate`. The Harness Agent has its own `agent_image` step, and
+`deploy_agent` needs `migrate` and `agent_image`, because a deploy step must use its own
+resource's image. The backend admits the connected graph only when every member's policy admits
+the push, so the migration Job declares the same `automatic_redeployment` policy (`enabled: true`,
+`tag_regex: null`) as the two releases it gates. The scheduled market-pipeline Job is outside the
+graph and keeps deploying on its own. Resource keys and the workflow path are durable identities:
+the backend binds Jobs and releases by file path plus key, so neither is renamed or moved.
 
 That one FastAPI resource contains the tutorial's HTTP and both WebSocket routes. WebSocket support is a
 standard runtime capability, not another release kind or workflow option. The workflow must not add
@@ -717,14 +759,20 @@ Automatic deployment means repository-driven source promotion for one durable re
 deploy an environment and does not copy environment state. Runtime release creation resolves or
 builds the current branch image. A later repository event performs the automatic rotation:
 
-1. `mainsequence code-repository sync` resolves the current Git branch to its CodeRepositoryBranch;
-2. the SDK saves and pushes the tested branch commit;
-3. Git notifies Main Sequence about that exact saved commit;
-4. the signed repository event synchronizes the exact full commit SHA and discovered resource;
-5. the backend sees `tag_regex: null`, so every synchronized commit is eligible for each declared
-   release on that branch;
-6. it builds or reuses the matching image and records a DeploymentRun with source
-   `repository_event` before rotating each release.
+1. the maintainer commits the tested change and runs `git push` on that branch;
+2. Git notifies Main Sequence about that exact pushed commit;
+3. the signed repository event synchronizes the exact full commit SHA and discovered resources;
+4. the backend sees `tag_regex: null`, so every pushed commit is eligible for each declared
+   target on that branch;
+5. it builds or reuses the matching image and runs the migration Job from it;
+6. after that JobRun succeeds, it records a DeploymentRun with source `repository_event`
+   before rotating each release.
+
+Publishing is that plain `git push`. Since SDK 9.0.5, `mainsequence code-repository sync` only
+refreshes dependency files after a dependency change: it runs `uv lock`, `uv sync`, and
+`uv export --locked --no-dev --no-hashes` into `requirements.txt`. It sends nothing to the
+platform and never changes the version, commits, tags, or pushes. Versions belong to the
+repository, and the workflow files decide what each push deploys.
 
 The tutorial intentionally selects every-commit behavior instead of tag-gated promotion. A
 release-create response with `automatic_deployment=true` proves configuration only; the
@@ -735,13 +783,13 @@ label changes from `PRODUCTION` to `DEVELOPMENT PREVIEW`, while the logical Code
 the same. This isolates the lesson: two branch-owned APIs, two derived environments, and
 branch-scoped automation.
 
-The learner tutorial must not lead with phrases such as “branch-aware tag policy,” “signed
+The learner tutorial must not lead with phrases such as “tag policy,” “signed
 repository event,” “exact full commit SHA,” or “automatic rotation.” When those phrases are needed
 for verification, introduce them after the plain-language sequence and immediately explain:
 
 | Technical phrase | Required beginner explanation |
 |---|---|
-| Branch-aware tag policy | The backend gives each branch the correct version-label rule |
+| Tag policy | The workflow's rule for which pushes deploy; `tag_regex: null` means every push |
 | Repository event | Git notified Main Sequence that a saved version changed |
 | Exact commit SHA | The unique identity of the saved code |
 | Automatic rotation | The existing API release moved to that saved code |
@@ -780,7 +828,7 @@ portion required for the product and links advanced detail outside the required 
 | 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
 | 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented JobRun and simulated-price WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
 | 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
-| 8 | Revision, image, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, successful API-triggered run, resources, and the single FastAPI release; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
+| 8 | Revision, image, deployment migration Job, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, migration JobRun, successful API-triggered run, resources, and the single FastAPI release; the migration JobRun succeeded before both deployments; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches, explicit separate MetaTables connections, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; verified distinct DataSources before profile/market isolation claims; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change |
 | 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and Tau tool use | CLI and three strict Tau tools return equivalent canonical evidence; runtime loads the extension without diagnostics; deployed helper answers through semantic tool calls without claiming documentation is live state |
 
@@ -799,7 +847,8 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate B — live source and platform data
 
 - authenticated canonical CodeRepository context;
-- migration at current head;
+- migration at current head, applied locally with `--local` and in hosted runtimes only by the
+  deployment migration Job;
 - live Yahoo request succeeds or is classified as an external-source blocker;
 - the asset, market-bar, market-metric, and user-profile MetaTables resolve in the intended API
   and DataSource, with active finalized bindings;
@@ -829,6 +878,9 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate D — versioned operation
 
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
+- the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
+  `0003` for the intended DataSource, and finished before the `deploy_api` and `deploy_agent`
+  steps started;
 - JobRun reaches a successful terminal state with inspected sanitized logs;
 - an API-triggered JobRun populates or refreshes the two updaters, and a following query creates
   no new run: it is either `fresh/not_needed` or, across a closed-market gap,
@@ -844,8 +896,9 @@ without Gates B through F, all of which require the configured backend or deploy
 - neither branch retains an undeclared application release;
 - both branch versions of `.mainsequence/workflows/tutorial-releases.yaml` pass the live backend
   validator and the repository event records successful workflow application;
-- a later sync records a successful DeploymentRun with source `repository_event` and the expected
-  exact commit for the FastAPI release declared on that branch;
+- a later push records a successful migration JobRun and then a successful DeploymentRun with
+  source `repository_event` and the expected exact commit for the FastAPI release declared on
+  that branch;
 - the two API URLs display the same logical CodeRepository UID but distinct CodeRepositoryBranch and Organization
   Environment identities without accepting an Environment selector;
 - the same authenticated human can save different application preferences in main and development,
@@ -879,14 +932,14 @@ without Gates B through F, all of which require the configured backend or deploy
 - `pyproject.toml` and `uv.lock` contain the resolved `ms-tau-sdk` distribution,
   `.agents/skills/ms_tau_sdk/PINNED_FROM.txt` records that same version, and `api/tau/main.py`
   exposes `ms_tau_sdk.create_app`;
-- the first synchronization indexes that Tau entrypoint for the exact branch;
+- the first push indexes that Tau entrypoint for the exact branch;
 - the branch workflow passes live validation at API `2.3.0`, declares exactly one
   UID-free `harness_agent` with `source_path`, `llm_provider`, `llm_model`, and `llm_thinking`, and
   enables automatic deployment;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;
-- a later synchronization creates and activates a new Harness Agent release revision whose commit
-  equals that later Git commit;
+- a later push creates and activates a new Harness Agent release revision whose commit equals
+  that later Git commit, after that commit's migration JobRun succeeded;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
 - runtime diagnostics report extensions enabled, exactly one loaded repository extension, exactly

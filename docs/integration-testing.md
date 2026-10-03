@@ -35,15 +35,19 @@ When refreshing `development`, select each published development version explici
 'ms-tau-sdk==VERSION.devN'`. Then run `uv sync`, `uv run ms-tau skills sync --path .`, and
 `uv export --locked --no-dev --no-hashes --format requirements-txt -o requirements.txt`.
 For `main`, refresh only stable releases and never carry the development lockfile through a
-merge. Run `uv run pytest tests/test_sdk_release_channel.py` before CodeRepository sync on
-either branch. The check rejects a stable fallback on `development`, a prerelease on `main`,
-or a mismatch between the lockfile, deployment requirements, and Tau skill pin. This is a
-source/release guard, not evidence that live platform operations pass.
+merge. `mainsequence code-repository sync --path .` runs the same `uv lock`, `uv sync`, and
+export steps without upgrading anything; since SDK 9.0.5 it never bumps the version, commits,
+tags, or pushes. Run `uv run pytest tests/test_sdk_release_channel.py` before committing and
+pushing a dependency refresh on either branch. The check rejects a stable fallback on
+`development`, a prerelease on `main`, or a mismatch between the lockfile, deployment
+requirements, and Tau skill pin. This is a source/release guard, not evidence that live platform
+operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. A stable minimum such as `mainsequence>=9.0.1` excludes `9.0.1.dev31`; stop a
-development refresh if no compatible dev artifact exists instead of silently installing stable.
+branch. A stable minimum such as `mainsequence>=9.0.5` excludes `9.0.5.dev35`, so `development`
+needs a later build such as `9.0.6.devN`; stop a development refresh if no compatible dev artifact
+exists instead of silently installing stable.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
@@ -71,13 +75,17 @@ It requires unchanged table UIDs, source UID, rows and preferences after repetit
 Measurement comparisons allow an absolute difference of `1e-10` in fractional units,
 matching the upload format's ten-decimal precision.
 Existing preferences are preserved; a new developer receives a local default profile.
-The command refuses hosted execution. Use a separate checkout or an explicitly selected
-disposable SQLite file for a fresh run; never remove the developer's existing database.
+The command refuses hosted execution, and so does `mainsequence-tutorial-data migrate`. The
+local runtime is one SQLite file per laptop, shared by every checkout and branch, so a separate
+checkout alone is not a fresh database. For a fresh run, start the API with
+`METATABLES_LOCAL_STORAGE_DIR` pointing at a disposable directory, or select a disposable SQLite
+file in Settings; never remove the developer's existing database.
 
 Restart the owned API and read existing rows before seeding to verify persistence separately.
 Record the exact tested client/API artifact or source snapshot: a passing unreleased checkout
 does not verify the older published wheel. Only after this local gate passes should an authorized
-task advance to hosted migrations, synchronization and deployed acceptance.
+task push the branch, whose deployment workflow migrates the hosted runtime with its migration
+Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand.
 
 `mainsequence-tutorial-test` provides five current commands:
 
@@ -113,7 +121,7 @@ checks smaller; it does not falsely replace them.
 | `undeclared-releases` | Any branch-owned release omitted from the current workflow | Declared API, pipeline, agent, images, data |
 | `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
 | `agent` | MainSequence Tutorial Helper Harness Agent release | Applications, pipeline, images, data |
-| `deployments` | Releases, generated Jobs, pipeline Job, helper, CodeRepository images | Migration provider and published data |
+| `deployments` | Releases, generated Jobs, pipeline Job, migration Job, helper, CodeRepository images | Migration provider tables and published data |
 | `data` | Every provider-owned tutorial table in the confirmed MetaTables API/DataSource | Deployments and CodeRepository foundations |
 | `branch` | Current branch platform state plus tables in the separately confirmed DataSource | CodeRepository, CodeRepositoryBranches, Environments, Git repository, immutable history |
 | `full` | Alias of the complete current-branch operational reset | Same foundations as `branch` |
@@ -195,6 +203,7 @@ The planner deletes consumers before dependencies:
 
 ```text
 ResourceRelease → generated Job → project image
+pipeline Job or migration Job → project image
 Harness Agent ResourceRelease → project image
 dependent provider table → parent table → Alembic registry
 ```
@@ -239,19 +248,26 @@ A second execution after success is a safe no-op.
 
 ## Rebuild through the canonical platform workflow
 
-The integration runner does not reimplement CodeRepository synchronization or backend workflow parsing.
+The integration runner does not reimplement publishing, repository-event processing, or backend
+workflow parsing.
 After a verified empty state:
 
 1. validate the current branch workflow against its live backend template;
-2. use canonical `mainsequence code-repository sync` once for the reviewed branch;
+2. push the reviewed branch commit once with `git push`; `mainsequence code-repository sync`
+   only refreshes dependency files and publishes nothing;
 3. let the signed repository event apply the workflow;
-4. observe the original durable DeploymentRuns to terminal state;
-5. independently verify the intended MetaTables runtime and DataSource, then apply the tutorial
-   provider with `metatables migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration` (add global
-   `--local` only for the explicitly initialized local lesson);
+4. follow the workflow run: the `migrate` step's JobRun must succeed and log revision `0003` for
+   the intended MetaTables DataSource before `deploy_api` and `deploy_agent` start. Verify that
+   DataSource independently. The migration Job is the only hosted migration path; never apply
+   the provider to a hosted runtime by hand;
+5. observe the original durable DeploymentRuns to terminal state;
 6. seed instruments twice and prove the second seed is stable;
 7. run the market pipeline and prove repeat execution adds no duplicate grain;
-8. create a new read-only inventory for the exact synchronized commit.
+8. create a new read-only inventory for the exact pushed commit.
+
+A `data` teardown removes the provider tables, including the Alembic registry, from the
+confirmed DataSource. The next push recreates them: its `migrate` step applies the provider from
+an empty history before the API and the Tutorial Helper deploy.
 
 Do not create a replacement DeploymentRun when the original durable run has an authorized
 lease-aware recovery path. Do not claim deployment success from Git push alone.
@@ -271,16 +287,18 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 - exactly one FastAPI release in each branch;
 - exactly one FastAPI release and no undeclared release in either branch;
 - exactly one scheduled pipeline Job;
+- exactly one deployment-workflow migration Job that runs for every push;
 - exactly one Tutorial Helper Harness Agent release;
 - automatic deployment policies and FastAPI browser origins;
-- the pipeline Job plus the active project image use the synchronized commit,
+- the pipeline Job plus the active project image use the pushed commit,
   while any images retained for revision history remain ready;
 - the complete migration-provider table set exists with active finalized physical bindings in
   one verified MetaTables API/DataSource;
 - no JobRun or DeploymentRun remains active.
 
-This is only the durable-inventory portion of acceptance. The complete maintenance run must still
-verify API behavior, real data and transformation values, identity/preferences, CORS, one
+This is only the durable-inventory portion of acceptance. The migration Job's exact-commit run is
+proved by the workflow run's `migrate` step, not by inventory. The complete maintenance run must
+still verify API behavior, real data and transformation values, identity/preferences, CORS, one
 API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, the loaded
 tutorial Tau extension and three-tool catalog, and the four direct A2A questions with semantic
 project-tool evidence on both branches.

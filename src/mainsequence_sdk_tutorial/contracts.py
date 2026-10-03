@@ -35,6 +35,10 @@ DAILY_PRICE_TABLE_NAME = LEGACY_DAILY_PRICE_TABLE_NAME
 DAILY_PRICE_TABLE_IDENTIFIER = LEGACY_DAILY_PRICE_TABLE_IDENTIFIER
 
 MIGRATION_PROVIDER = "mainsequence_sdk_tutorial.migrations:migration"
+# The deployment workflow runs this Job before the API and Tutorial Helper roll out.
+# It is the only process that migrates a hosted MetaTables runtime.
+MIGRATION_JOB_NAME = "MainSequence SDK Tutorial - Migrations"
+MIGRATION_JOB_ENTRYPOINT = "scripts/migrate_tutorial.py"
 JOB_NAME = "MainSequence SDK Tutorial - Market Pipeline Update"
 JOB_ENTRYPOINT = "scripts/market_pipeline_launcher.py"
 FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"

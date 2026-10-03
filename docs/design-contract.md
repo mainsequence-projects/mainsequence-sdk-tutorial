@@ -359,8 +359,9 @@ market history. The seed only inserts instruments or refreshes their names, and 
 deletes one.
 
 It is not a MetaTables limitation. Since `mainsequence-metatable` 0.1.17, a foreign key may also
-use `CASCADE`, `SET NULL` or `SET DEFAULT`. The referencing table's own foreign key decides what
-happens to its rows, and write access to a table depends only on that table's own grants.
+use `CASCADE`, `SET NULL` or `SET DEFAULT`; the referencing table's own foreign key decides what
+happens to its rows. Since 0.1.18, write access to a table depends only on that table's own
+grants, however many tables reference it.
 `MetaTable.get_impact(action=...)` previews `delete_rows`, `update_keys` or `drop_table`: it lists
 every table the action reaches and the effect on each, and reports cascade and `restrict` effects
 as information, not blockers. For the instrument table, `delete_rows` lists the three `restrict`

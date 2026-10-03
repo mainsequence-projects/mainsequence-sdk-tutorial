@@ -26,15 +26,17 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The declared ranges are `mainsequence>=9.0.5,<10` and `mainsequence-metatable>=0.1.14,<0.2`;
-the `main` lock and runtime requirements resolve `9.0.5` and `0.1.14`. On 2026-10-03 that lock
-passed the live local gate against a fresh, initialized local SQLite runtime: application
-revisions `0001` through `0003`, six active provider bindings, real Yahoo ingestion,
-independently checked measurements, repeated updates and migration head, and the authenticated
-developer's preferences. After an API restart and before any new write, the same DataSource still
-held the six active bindings, the market rows and the saved profile. The deployment migration Job
-script, run against that runtime, reported `already current`. The platform and Command Center
-items in the list above were not re-checked on that date.
+The declared ranges are `mainsequence>=9.0.5,<10` and `mainsequence-metatable>=0.1.18,<0.2`;
+the `main` lock and runtime requirements resolve `9.0.5` and `0.1.18`. On 2026-10-03 that lock
+passed the live local gate against a fresh local SQLite runtime initialized to MetaTables system
+revision `0010_cascade_targets`: application revisions `0001` through `0003`, six active provider
+bindings, real Yahoo ingestion, independently checked measurements, repeated updates and migration
+head, and the authenticated developer's preferences. After an API restart and before any new
+write, the same DataSource still held the six active bindings, the market rows and the saved
+profile. The deployment migration Job script, run against that runtime, reported
+`already current`. The impact pre-flight and a refused instrument delete confirmed the
+[instrument foreign keys](#instrument-foreign-keys). The platform and Command Center items in the
+list above were not re-checked on that date.
 Passing this live local gate does not verify hosted deployments, branch delivery, database-specific
 permissions, WebSocket gateways or agent communication.
 
@@ -347,6 +349,26 @@ SDK 7 is a hard cut in the Python update-process vocabulary. The tutorial uses
 pre-v7 names. This refactor does not change the current SQLAlchemy table shapes, so it does not
 invent an empty Alembic revision; migration head remains `0003` until an actual schema change is
 required.
+
+### Instrument foreign keys
+
+The market-bar, market-metric and legacy daily-price tables reference `Asset.asset_identifier`
+with `ON DELETE RESTRICT`. This is the tutorial's choice: the database refuses to delete an
+instrument while observations reference it, so removing an instrument can never silently remove
+market history. The seed only inserts instruments or refreshes their names, and no checkpoint
+deletes one.
+
+It is not a MetaTables limitation. Since `mainsequence-metatable` 0.1.17, a foreign key may also
+use `CASCADE`, `SET NULL` or `SET DEFAULT`. The referencing table's own foreign key decides what
+happens to its rows, and write access to a table depends only on that table's own grants.
+`MetaTable.get_impact(action=...)` previews `delete_rows`, `update_keys` or `drop_table`: it lists
+every table the action reaches and the effect on each, and reports cascade and `restrict` effects
+as information, not blockers. For the instrument table, `delete_rows` lists the three `restrict`
+edges; the delete itself then fails with a foreign-key error while those rows exist. With the
+options teardown uses, which disable dropping referencing tables, the confirmed cascade delete
+refuses to drop the instrument table (`retained_referencing_table`) while a referencing table
+remains; teardown therefore removes the dependent tables first. A different foreign-key action
+would be a schema change and needs a new revision; applied revisions stay immutable.
 
 ## Real market-data contract
 

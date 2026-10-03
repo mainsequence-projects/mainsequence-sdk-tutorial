@@ -44,6 +44,17 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   confirmation gates.
 - Treat `0001_initial_tutorial_product.py` as immutable migration history. Evolve the schema with a
   new revision.
+- Hosted MetaTables runtimes are migrated only by the deployment workflow's migration Job
+  (`tutorial-migration-job`, `scripts/migrate_tutorial.py`), which runs before the FastAPI release
+  and the Tutorial Helper deploy. Never run `metatables migrations upgrade` or `downgrade` without
+  `--local`, and never migrate at application startup. Local development runs
+  `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
+- Keep every revision usable by the release that is still deployed: add first, then drop or rename
+  in a later release. Never rename a workflow resource key or move it to another workflow file;
+  the backend binds Jobs and releases by file path plus key.
+- Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
+  `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
+  `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.
 - Pin external Command Center wire contracts under `contracts/command-center-sdk/` and validate API
   discovery and responses against the pinned schemas. Do not recreate those schemas in Python.
 - Keep FastAPI entrypoints under `api/**/main.py` so platform discovery can find them.

@@ -209,8 +209,9 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-Use MetaTables `>=0.1.6` with a matching client/API build supporting application-owned migrations.
-The [design contract](design-contract.md) records the published versions tested together.
+This repository locks `mainsequence-metatable` `0.1.14` or newer. The `metatables` client and the
+local API it starts come from that one installed package. The [design contract](design-contract.md)
+records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
 
@@ -285,6 +286,12 @@ shows `0003`; the second upgrade finds the same head and leaves the existing tab
 intact. This is safe repetition, not a second installation. Neither the application migration
 nor the service's catalog initialization seeds market prices.
 
+Every migration command in this checkpoint carries `--local`, so it changes only your local SQLite
+database. You never run `metatables migrations upgrade` or `downgrade` against a hosted
+environment. Hosted databases are migrated by a Job in the deployment workflow, which you meet in
+Checkpoint 8: each push runs it from the new version's image before the API and the Tutorial
+Helper go online.
+
 The same client operation is available in Python:
 
 ```python
@@ -296,8 +303,8 @@ print(result["revision"], result["migrated"])
 ```
 
 The tutorial wraps it as `uv run mainsequence-tutorial-data --local migrate` with the provider
-identity kept in its own code. Use a MetaTables client/API build supporting application-owned
-migrations for this checkpoint; the wrapper reports a clear error if that capability is missing.
+identity kept in its own code. The wrapper refuses to run without `--local`, because only the
+deployment's migration Job migrates a hosted database.
 
 Run migrations deliberately, one process at a time for this provider and database. A migration
 connection uses the database login supplied by the environment operator; that login must have
@@ -786,11 +793,11 @@ Caller-supplied identity headers are never authentication evidence: the public g
 them, validates the release Bearer token through Main Sequence, and installs the trusted human identity.
 
 The plain Uvicorn commands earlier in this checkpoint are local contract and data checks. They do
-not reproduce the deployment launcher and therefore do not prove request identity. Before the Job
-workflow is synchronized, local refresh metadata can also report `job_not_configured`; that is an
-honest description of this checkpoint's current platform state. Exercise `/market/refresh`,
-`/me/`, and `/me/profile` through the released platform route, or through the platform launcher
-with a real supported Bearer credential. The tutorial never invents a token, accepts a UID in
+not reproduce the deployment launcher and therefore do not prove request identity. Before the
+workflow file has been pushed and applied, local refresh metadata can also report
+`job_not_configured`; that is an honest description of this checkpoint's current platform state.
+Exercise `/market/refresh`, `/me/`, and `/me/profile` through the released platform route, or
+through the platform launcher with a real supported Bearer credential. The tutorial never invents a token, accepts a UID in
 request JSON, or installs its own authentication middleware.
 
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
@@ -844,6 +851,7 @@ Before the commands, meet the objects involved:
 | Image | A packaged, runnable copy of one saved snapshot |
 | Job | The instructions for what to run and when to run it |
 | JobRun | The record of one attempt to follow those instructions |
+| Migration Job | A Job that brings the hosted tables up to date before a new version goes online |
 | Release | A stable online home for an API |
 | Automatic deployment | Permission for a release to follow a later eligible Git update without being rebuilt manually |
 
@@ -859,30 +867,42 @@ separate deployment command.
 So the rule is:
 
 ```text
-Main FastAPI release → follows every synchronized main update automatically
-Development FastAPI  → follows every synchronized development update automatically
+Main FastAPI release → follows every pushed main update automatically
+Development FastAPI  → follows every pushed development update automatically
 ```
 
-### Save and package the tested code
+### Save and publish the tested code
 
-First run all local gates and preview the Git/backend-visible sync:
+First run all local gates:
 
 ```bash
 uv run pytest
 uv run ruff check .
 uv run --group docs mkdocs build --strict
 git diff --check
-
-mainsequence code-repository sync --path . \
-  --message "Enhance the real market-data tutorial" \
-  --dry-run
 ```
 
-`--dry-run` is a rehearsal. It shows what would be published but changes nothing. Continue only
-when the preview contains this tutorial and no unrelated files.
+Publishing is ordinary Git. The next commands change Git: `git commit` saves a snapshot of the
+files you staged, and `git push` sends that snapshot to the shared repository, which starts a
+deployment:
 
-Run the same command without `--dry-run`. The command saves the files in Git, gives the saved
-version the platform-approved label, and pushes both to the remote repository.
+```bash
+git status --short
+git add <the files you changed>
+git commit -m "Enhance the real market-data tutorial"
+git push
+```
+
+`git status --short` lists every changed file. Stage only the files that belong to this change,
+and never stage `.env`. There is no separate release command: the workflow files under
+`.mainsequence/workflows/` decide what each push deploys, and this tutorial's file deploys every
+push.
+
+You may also meet `mainsequence code-repository sync`. It publishes nothing. Run it only after you
+change the dependencies in `pyproject.toml`: it refreshes `uv.lock`, your local environment, and
+the `requirements.txt` file that deployments install (`uv lock`, `uv sync`, then
+`uv export --locked --no-dev --no-hashes`). It does not change the version, commit, tag, or push;
+you commit and push the refreshed files yourself.
 
 ### Schedule the market pipeline
 
@@ -989,9 +1009,9 @@ Each branch version contains one application release declaration:
 In plain language:
 
 - `source_path` identifies the FastAPI entrypoint in this repository. The backend resolves its
-  indexed resource for the exact synchronized commit; the workflow never stores its generated UID.
+  indexed resource for the exact pushed commit; the workflow never stores its generated UID.
 - `enabled: true` opts the API release into repository-driven deployment.
-- `tag_regex: null` means every synchronized commit on that exact CodeRepositoryBranch is eligible.
+- `tag_regex: null` means every commit pushed to that exact CodeRepositoryBranch is eligible.
 - `cors_allowed_origins` lets browser JavaScript from any deployed development or production
   Main Sequence static-site UID hostname call the FastAPI release or open one of its WebSockets. It
   does not replace the release Bearer token or the one-time WebSocket ticket.
@@ -1033,6 +1053,8 @@ automatic-deployment rules are checked
         ↓
 matching image is built or reused
         ↓
+the migration Job brings the hosted tables up to date
+        ↓
 the FastAPI release moves to the new version
         ↓
 DeploymentRun keeps the receipt
@@ -1049,30 +1071,99 @@ Do not combine a successful Job from an older commit with API evidence from a ne
 one. The pushed commit, image provenance, Job, CodeRepository resources, and releases must describe one
 revision.
 
-Before releasing this version, verify that the API and its pipeline Job discover the initialized
-MetaTables API in their backend-assigned Organization Environment and use its intended DataSource,
-following the copied package connection skill.
-Run the reviewed application migrations from this tutorial's installed Python environment:
+### Let the deployment migrate the hosted tables
 
-```bash
-uv run metatables migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration
-uv run metatables migrations current --provider mainsequence_sdk_tutorial.migrations:migration
+In Checkpoint 3 you migrated your local database yourself. The hosted database is different: you
+never run `metatables migrations upgrade` or `downgrade` against it, and neither does a coding
+agent. The deployment migrates it with one more Job, declared in the same workflow file:
+
+```yaml
+- key: tutorial-migration-job
+  kind: job
+  spec:
+    name: MainSequence SDK Tutorial - Migrations
+    execution_path: scripts/migrate_tutorial.py
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
 ```
 
-The client runs the same revision files using the connection authorized by that API and finalizes
-the resulting catalog bindings. Install the provider in the application environment, not in the
-MetaTables service; the service needs no application-specific provider configuration or redeploy.
+`scripts/migrate_tutorial.py` is a few lines long. It calls the same `upgrade_application`
+operation you used locally, for the one migration provider this repository owns, and prints one
+line per provider, such as
+`mainsequence_sdk_tutorial.migrations:migration: 0003 (already current) on <DATA_SOURCE_UID>`.
+
+The `execution` section at the end of the workflow file sets the order:
+
+```yaml
+execution:
+  steps:
+    image:
+      prepare_image: tutorial-fastapi-release
+    migrate:
+      run_job: tutorial-migration-job
+      image_from: image
+      needs: [image]
+    deploy_api:
+      deploy: tutorial-fastapi-release
+      image_from: image
+      needs: [migrate]
+    agent_image:
+      prepare_image: tutorial-harness-agent
+    deploy_agent:
+      deploy: tutorial-harness-agent
+      image_from: agent_image
+      needs: [migrate, agent_image]
+```
+
+In plain language:
+
+- `image` packages the pushed commit.
+- `migrate` runs the migration Job from that same package, so it applies exactly the revisions the
+  new code ships with.
+- `deploy_api` and `deploy_agent` wait for `migrate` (`needs`). If the migration fails, neither the
+  API nor the Tutorial Helper moves, and the previous version of both keeps serving.
+- The Tutorial Helper has its own `agent_image` step because each deployment must use an image
+  step prepared for its own release.
+- The scheduled market-pipeline Job is not in the list. Each push still updates it on its own, and
+  it keeps running on its daily schedule.
+
+The migration runs on every push. When the database is already at the newest revision, it changes
+nothing and reports `already current`. It never runs when the API starts: several copies of the
+API could start at the same moment, and a failure there would not stop the rollout.
+
+Every revision must keep working with the version that is still online, because that version keeps
+serving while the new one rolls out, and after a failed rollout. Add tables and optional columns
+first; remove or rename them in a later release. Redeploying an older version does not undo a
+migration.
+
+The migration Job, the API, and the pipeline Job all need the initialized MetaTables API in their
+backend-assigned Organization Environment and its intended DataSource, following the copied
+package connection skill. The Job runs this repository's revision files using the connection
+authorized by that API and finalizes the resulting catalog bindings. The provider is installed in
+the application image, not in the MetaTables service; the service needs no application-specific
+provider configuration or redeploy.
 Hosted discovery requires one visible deployment named `metatables` in the caller's resolved
 Environment. A same-named API in another Environment is expected and is not a duplicate.
 If none exists, deploy MetaTables in that Environment; if several exist within it, resolve
 the duplicates before continuing. The client never falls back to another Environment.
 `METATABLES_API_URL` is only a local loopback override; remove hosted overrides instead of
 using one to bypass discovery. Never deploy a localhost URL or copy the private local connection
-file into an image. Verify the
-selected DataSource independently of `/deployment-context`; branch assignment is not a database
-connection. Confirm migration head `0003` is applied there.
-The API code and its profile MetaTable are one feature: deploying the route without its migration
-would leave preference reads and writes without their governed storage.
+file into an image.
+
+After the push, find the migration Job and read the log of its latest run:
+
+```bash
+mainsequence code-repository jobs list --path .
+mainsequence code-repository jobs runs list <MIGRATION_JOB_UID>
+mainsequence code-repository jobs runs logs <JOB_RUN_UID>
+```
+
+The log line must name revision `0003` and the DataSource you expect. Verify that DataSource
+independently of `/deployment-context`; branch assignment is not a database connection.
+The API code and its profile MetaTable are one feature, which is why the API waits for the
+migration: deploying the route without its table would leave preference reads and writes without
+their governed storage.
 
 Checkpoint proof: one API-triggered JobRun succeeds and a following query starts no new run. It
 reports either `fresh/not_needed` or, across a closed-market gap, `stale/recently_succeeded` with
@@ -1081,8 +1172,9 @@ viewer and terminal status, and closes normally. A separate fresh ticket complet
 ready/start/point/stop cycle and shows the same last point in a graph and table. The image, Job, and
 single HTTP/WebSocket FastAPI
 release point to the intended saved commit. The workflow passes backend validation and its
-repository-event action succeeds. The API says `automatic_deployment=true`, and its successful
-DeploymentRun points to the expected commit.
+repository-event action succeeds. The migration Job's run for that commit succeeded and logged
+revision `0003` before the API and the Tutorial Helper deployed. The API says
+`automatic_deployment=true`, and its successful DeploymentRun points to the expected commit.
 
 ## Checkpoint 9 — see the same CodeRepository in development and production
 
@@ -1144,9 +1236,13 @@ That last item is something you confirm, not something you enter.
 
 ### Build independent development data
 
-Use a second checkout for `development`. Repeat checkpoints 3 and 4 with its own local API:
+Use a second checkout for `development`, and give its local API a database of its own. The local
+MetaTables runtime is one SQLite file per laptop: every checkout and branch uses that same file
+unless `METATABLES_LOCAL_STORAGE_DIR` points the API at another directory. In the development
+checkout, start a second local API with its own directory and port:
 
 ```bash
+export METATABLES_LOCAL_STORAGE_DIR="$HOME/.local/share/metatables-tutorial-development"
 uv run metatables init --local
 uv run metatables serve --local --port 18574 --no-open-browser
 ```
@@ -1154,8 +1250,9 @@ uv run metatables serve --local --port 18574 --no-open-browser
 Keep that terminal open. In another terminal in the same development checkout, initialize and
 migrate the API as in checkpoint 3, then run `mainsequence-tutorial-data --local seed`,
 `mainsequence-tutorial-data --local update`, and `mainsequence-tutorial-data --local read`.
-The local runtime identifies the workspace by checkout root, so the two checkouts have separate
-SQLite DataSources. Switching branches in one checkout is not evidence of separate databases.
+`uv run metatables --local runtime status` must report a different DataSource UID in each
+checkout. Switching branches in one checkout, or opening a second checkout without its own
+storage directory, is not evidence of separate databases.
 
 The table names stay the same because the product still means the same thing. Each MetaTable belongs
 to the selected DataSource. For hosted installations, configure distinct DataSources for main and
@@ -1170,22 +1267,22 @@ working area starts with only the resources explicitly created there.
 
 ### Declare the development runtime targets
 
-Publish the tested development files and let the repository workflow build the exact image needed
-by each automatic target:
+Commit and push the tested development files. The push lets the development workflow build the
+exact image, run the migration Job against the development database, and then deploy each
+automatic target:
 
 ```bash
-mainsequence code-repository sync --path . \
-  --message "Prepare the development tutorial API" \
-  --dry-run
-
-mainsequence code-repository sync --path . \
-  --message "Prepare the development tutorial API"
+git status --short
+git add <the files you changed>
+git commit -m "Prepare the development tutorial API"
+git push
 
 mainsequence code-repository resources list --path .
 ```
 
 Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it declares
-the scheduled market Job, FastAPI release, and Tutorial Helper agent.
+the scheduled market Job, the migration Job, the FastAPI release, and the Tutorial Helper agent,
+with the same `execution` order as `main`.
 
 The FastAPI part of the `development` workflow contains this release intent:
 
@@ -1211,8 +1308,8 @@ middleware or put `FASTAPI_CORS_ALLOW_ORIGINS` in workflow `env_vars`.
 The complete declaration records the development API entrypoint without copying a generated
 resource or release UID into Git. Because automatic deployment is enabled, the backend resolves
 the exact-commit indexed resource and builds the verified development image for each eligible
-pushed commit. Repository processing creates or updates the development FastAPI release and
-preserves its branch-aware automatic-redeployment policy.
+pushed commit. Repository processing creates or updates the development FastAPI release with the
+automatic-redeployment policy that this branch's workflow file declares.
 
 Open the development FastAPI URL and inspect:
 
@@ -1276,16 +1373,16 @@ derived by the deployed runtime.
 Turning on a setting is not proof that the behavior works. We need a later saved version and a
 successful deployment receipt.
 
-Run one more development sync. The command advances the CodeRepository version, asks the backend for the
-correct development version label, and pushes the saved commit plus that label:
+Make one more small, tested change on `development`. Raising the project version is a good one:
+the version belongs to this repository, and no platform command raises it for you.
+`uv version --bump patch` updates `pyproject.toml` and `uv.lock`. Then commit and push. Every push
+deploys because the workflow sets `tag_regex: null`, so no version label or Git tag is needed:
 
 ```bash
-mainsequence code-repository sync --path . \
-  --message "Verify automatic development API deployment" \
-  --dry-run
-
-mainsequence code-repository sync --path . \
-  --message "Verify automatic development API deployment"
+uv version --bump patch
+git add pyproject.toml uv.lock
+git commit -m "Verify automatic development API deployment"
+git push
 
 git rev-parse HEAD
 ```
@@ -1301,6 +1398,9 @@ development FastAPI release. Read it as a receipt:
 | Commit | The value printed by `git rev-parse HEAD` | The API used the expected code |
 | State | Successful terminal state | The deployment finished rather than merely starting |
 | Target | Development FastAPI release | The correct release moved |
+
+The workflow run that started this deployment also shows its `migrate` step: the migration Job's
+run for the same commit finished successfully before the API deployment began.
 
 Refresh `<DEVELOPMENT_FASTAPI_URL>/deployment-context` and the market query. They must still answer
 from `development`.
@@ -1322,8 +1422,9 @@ mainsequence code-repository current --debug
 ```
 
 Moving tested code from `development` to `main` happens through the normal reviewed Git process.
-It does not copy development data or configuration into production. After an approved merge, the
-main FastAPI release follows the synchronized main update automatically.
+It does not copy development data or configuration into production. When an approved merge is
+pushed to `main`, the main migration Job runs first and the main FastAPI release then follows that
+update automatically.
 
 You should now be able to explain the whole product without code:
 
@@ -1335,8 +1436,8 @@ You should now be able to explain the whole product without code:
 6. Command Center and other authorized clients consume that same API.
 7. Each CodeRepositoryBranch participates in one backend-assigned Organization Environment; operational
    resources resolve only inside that exact partition while Jobs and releases remain branch-owned.
-8. Repository events rotate every release declared automatic on that exact branch and record
-   exact-commit DeploymentRuns.
+8. Each push to a branch first runs that branch's migration Job, then rotates every release declared
+   automatic on that branch and records exact-commit DeploymentRuns.
 9. The same FastAPI release can keep authenticated WebSockets open to report changes for an exact
    branch-owned JobRun and to exchange start/stop commands for a bounded simulated-price graph and
    table, without exposing credentials or creating another deployment.
@@ -1352,8 +1453,9 @@ When this tutorial is maintained, the agent must refresh evidence at five indepe
 - **measurement truth:** formulas, warm-up, grain, and incremental behavior still agree;
 - **API truth:** pinned discovery and response schemas still validate and Command Center executes
   them in direct mode;
-- **delivery truth:** both branch-owned API releases are automatic, and a later
-  synchronized event produces the expected successful DeploymentRuns for that branch's targets;
+- **delivery truth:** both branch-owned API releases are automatic, and a later push produces a
+  successful migration JobRun followed by the expected successful DeploymentRuns for that branch's
+  targets;
 - **beginner truth:** a new learner can understand why each object exists, what changed, and how the
   result connects to the next checkpoint.
 
@@ -1476,11 +1578,13 @@ Agent SDK to that workspace:
 
 ```bash
 uv add ms-tau-sdk
+mainsequence code-repository sync --path .
 ```
 
 The dependency is recorded in `pyproject.toml`, and `uv.lock` records the complete environment used
-to build the branch's project image. The repository exposes the SDK application through
-`api/tau/main.py`:
+to build the branch's project image. Because the dependencies changed, `sync` refreshes the lock,
+your environment, and `requirements.txt`; commit those files with the change. The repository
+exposes the SDK application through `api/tau/main.py`:
 
 ```python
 from ms_tau_sdk import create_app
@@ -1488,8 +1592,8 @@ from ms_tau_sdk import create_app
 app = create_app()
 ```
 
-Synchronize this entrypoint first. Main Sequence indexes it as a branch-owned FastAPI resource for
-that exact commit. The Harness Agent declaration names the repository path; Main Sequence resolves the
+Commit and push this entrypoint first. Main Sequence indexes it as a branch-owned FastAPI resource
+for that exact commit. The Harness Agent declaration names the repository path; Main Sequence resolves the
 matching indexed resource. Generated resource, Agent, release, image, and deployment UIDs are
 results of reconciliation and never belong in the workflow file.
 
@@ -1516,9 +1620,9 @@ The versioned deployment intent lives beside the branch's Job and application AP
 
 This CodeRepository uses workflow API `2.3.0`. When the workflow is applied, Main Sequence creates the
 branch-owned Agent identity and Harness Agent release, binds them to the indexed Tau resource, and
-deploys the branch's ordinary project image at the exact synchronized commit. `main` and
-`development` therefore receive independent helpers built from their own branch source and
-Environment.
+deploys the branch's ordinary project image at the exact pushed commit, after that commit's
+migration Job has succeeded. `main` and `development` therefore receive independent helpers
+built from their own branch source and Environment.
 
 The source path selects repository code. The provider, model, and thinking fields select the
 Tutorial Helper's runtime defaults. They are required configuration, not identity. Main Sequence validates
@@ -1527,10 +1631,12 @@ UID, release UID, image UID, branch UID, cluster UID, or `release_kind`; Main Se
 identities and returns them after reconciliation.
 
 `automatic_deployment: true` activates repository-event deployment. The nested policy accepts
-every synchronized commit, so a later correction to the tutorial, lookup service, Tau extension,
-or agent instructions creates a new immutable release revision automatically. The learner proves
-redeployment by synchronizing a later commit and observing a successful Harness Agent
-DeploymentRun whose commit equals that new Git commit.
+every pushed commit, so a later correction to the tutorial, lookup service, Tau extension, or
+agent instructions creates a new immutable release revision automatically. The helper's
+`deploy_agent` step waits for the same `migrate` step as the API, so a failed migration leaves
+both on their previous version together. The learner proves redeployment by pushing a later
+commit and observing a successful Harness Agent DeploymentRun whose commit equals that new Git
+commit.
 
 The committed `.agents/agent_card.json` is the **source card**. The deployed runtime produces the
 complete A2A Agent Card by adding its real interface URLs, protocol information, security

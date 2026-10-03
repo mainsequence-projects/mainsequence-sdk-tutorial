@@ -215,8 +215,11 @@ Provider-owned MetaTables require the MetaTables client's explicit confirmed cas
 Alembic owns their schema lifecycle. The runner enables only the schema-management override for
 the exact UID already present in the reviewed plan. It disables deletion of referencing MetaTables
 and TimeIndexMetaTables, so the operation cannot expand beyond the plan; dependencies must already have been
-removed in the order shown above. Normal deletion protection and organization-admin authorization
-remain enforced.
+removed in the order shown above. While a referencing table remains, the API refuses the drop with
+`retained_referencing_table`. It also requires Writer access to the dropped table, and the runner
+never overrides ordinary deletion protection. To see the outcome before deleting anything, call
+`MetaTable.get_impact(action="drop_table", ...)` on the table with the same three options; it
+returns the same blockers the confirmed delete would.
 
 ## Apply or resume the exact plan
 

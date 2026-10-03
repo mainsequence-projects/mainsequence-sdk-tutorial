@@ -209,7 +209,7 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository locks `mainsequence-metatable` `0.1.14` or newer. The `metatables` client and the
+This repository locks `mainsequence-metatable` `0.1.18` or newer. The `metatables` client and the
 local API it starts come from that one installed package. The [design contract](design-contract.md)
 records the published versions tested together.
 

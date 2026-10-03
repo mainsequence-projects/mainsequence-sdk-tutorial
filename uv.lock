@@ -607,7 +607,7 @@ wheels = [
 
 [[package]]
 name = "mainsequence"
-version = "9.0.2.dev32"
+version = "9.0.6.dev39"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachetools" },
@@ -622,25 +622,21 @@ dependencies = [
     { name = "psutil" },
     { name = "pydantic" },
     { name = "pygments" },
+    { name = "pyjwt", extra = ["crypto"] },
     { name = "pyyaml" },
     { name = "requests" },
     { name = "structlog" },
     { name = "typer" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9a/e0/f80cdc254ed09d69b5e5d472c360df52850ffc4a3e1e8f4fff258222f7fd/mainsequence-9.0.2.dev32.tar.gz", hash = "sha256:62e9558f5e096bc0fbe19c4f1d5a59e49c12d63d5f82cbd9f5d60fb05153fa3b", size = 352881, upload-time = "2026-10-01T13:47:25.657Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/46/2a/214db281e81ed9e2abac5c1746a0e95b38c85fb94811e18de28e77e04f53/mainsequence-9.0.6.dev39.tar.gz", hash = "sha256:6811f3f3c03e4b60b3889f0e8c958eba4d58e856ed6ea58e37e9d93b7e3c6e41", size = 360744, upload-time = "2026-10-03T10:34:21.948Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ba/16/f82ed9224135fc9a22dac227c8a19e6028fe95b1413f8ac42e3c4f76cfcd/mainsequence-9.0.2.dev32-py3-none-any.whl", hash = "sha256:cd2e4ec877de7bf239ccd90f37a158331395385c9f62b3d72c568be833b60c4a", size = 247840, upload-time = "2026-10-01T13:47:23.726Z" },
-]
-
-[package.optional-dependencies]
-server = [
-    { name = "pyjwt", extra = ["crypto"] },
+    { url = "https://files.pythonhosted.org/packages/25/b2/5ef6c05b2c3759dbcae815cc8c1ea13f6e3635e2dc148992fdcd5e7aebb4/mainsequence-9.0.6.dev39-py3-none-any.whl", hash = "sha256:af27e09475c887cb844ce40feae10b45ecea07eeaff428eabbf109a54c462345", size = 255449, upload-time = "2026-10-03T10:34:20.308Z" },
 ]
 
 [[package]]
 name = "mainsequence-metatable"
-version = "0.1.6"
+version = "0.1.10"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -649,7 +645,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "httpx" },
     { name = "keyring" },
-    { name = "mainsequence", extra = ["server"] },
+    { name = "mainsequence" },
     { name = "numpy" },
     { name = "opentelemetry-api" },
     { name = "opentelemetry-exporter-otlp" },
@@ -670,9 +666,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a5/eb/6dde6301b3af9894b42da3a400f50fb08227626b96e68554e5a79cb782b1/mainsequence_metatable-0.1.6.tar.gz", hash = "sha256:fce6859519a0a0a0f920797cbcb226eb4b8ac2b093a8895f38ee650dea581e87", size = 954024, upload-time = "2026-10-01T14:27:05.323Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/21/96/af192b5ffae8a6fccafadb34d49f7eb5be96054d712a9670a972101a287d/mainsequence_metatable-0.1.10.tar.gz", hash = "sha256:c506f9c63e0fb71e5ceadb1ca5113b8c813dc3e3eabc1982afb5f80451d92a95", size = 987173, upload-time = "2026-10-03T11:48:53.009Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/48/9a/f2077025525faaa721e906f585c828f360c97339de82a4cd81f6cfba34d3/mainsequence_metatable-0.1.6-py3-none-any.whl", hash = "sha256:f55894dfe680db066326e080de90c6097c8027fb327ddd0a1f4a42decd6f917c", size = 1887815, upload-time = "2026-10-01T14:27:03.597Z" },
+    { url = "https://files.pythonhosted.org/packages/65/9d/4a4bc239ca602e973322727589be1a722518ebfa11471364a55a8dd13f00/mainsequence_metatable-0.1.10-py3-none-any.whl", hash = "sha256:36f0cd1eb0a62f2527c9f823722e1301a8bf9abbab0db246f82a06865a03fc1e", size = 1994464, upload-time = "2026-10-03T11:48:50.91Z" },
 ]
 
 [[package]]

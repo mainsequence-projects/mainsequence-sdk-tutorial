@@ -119,7 +119,7 @@ mainsequence==9.0.6.dev39
     # via
     #   mainsequence-metatable
     #   mainsequence-sdk-tutorial
-mainsequence-metatable==0.1.10
+mainsequence-metatable==0.1.14
     # via mainsequence-sdk-tutorial
 mako==1.4.1
     # via alembic

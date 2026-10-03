@@ -636,7 +636,7 @@ wheels = [
 
 [[package]]
 name = "mainsequence-metatable"
-version = "0.1.10"
+version = "0.1.14"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -666,9 +666,9 @@ dependencies = [
     { name = "urllib3" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/21/96/af192b5ffae8a6fccafadb34d49f7eb5be96054d712a9670a972101a287d/mainsequence_metatable-0.1.10.tar.gz", hash = "sha256:c506f9c63e0fb71e5ceadb1ca5113b8c813dc3e3eabc1982afb5f80451d92a95", size = 987173, upload-time = "2026-10-03T11:48:53.009Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f7/df/ae3aa82e83b533f0fd4cd0d672fec5767079a16e352e7ea174de1210ce64/mainsequence_metatable-0.1.14.tar.gz", hash = "sha256:c1c37b4370130c57f9ad11a250acf848a61deb512516da9e73cf4cb46084b8b8", size = 993650, upload-time = "2026-10-03T14:32:46.095Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/65/9d/4a4bc239ca602e973322727589be1a722518ebfa11471364a55a8dd13f00/mainsequence_metatable-0.1.10-py3-none-any.whl", hash = "sha256:36f0cd1eb0a62f2527c9f823722e1301a8bf9abbab0db246f82a06865a03fc1e", size = 1994464, upload-time = "2026-10-03T11:48:50.91Z" },
+    { url = "https://files.pythonhosted.org/packages/70/d3/30fac91b2b751f666b41fbb79c390f1734407fa90d67f90bb33d8042a0cf/mainsequence_metatable-0.1.14-py3-none-any.whl", hash = "sha256:dcf3c1921e23f059ac9a5e41760099560fa54149d60bcd2ac41b56b2400b3749", size = 2004189, upload-time = "2026-10-03T14:32:44.39Z" },
 ]
 
 [[package]]
@@ -701,8 +701,8 @@ docs = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
-    { name = "mainsequence", specifier = ">=9.0.1,<10" },
-    { name = "mainsequence-metatable", specifier = ">=0.1.6,<0.2" },
+    { name = "mainsequence", specifier = ">=9.0.5,<10" },
+    { name = "mainsequence-metatable", specifier = ">=0.1.14,<0.2" },
     { name = "ms-tau-sdk", specifier = ">=1.2.3" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "uvicorn", specifier = ">=0.34,<1" },

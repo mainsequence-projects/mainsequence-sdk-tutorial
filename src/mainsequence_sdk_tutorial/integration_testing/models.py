@@ -10,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 class ResourceKind(StrEnum):
@@ -24,6 +24,7 @@ class Component(StrEnum):
     API = "api"
     UNDECLARED_RELEASE = "undeclared_release"
     PIPELINE = "pipeline"
+    MIGRATION = "migration"
     AGENT = "agent"
     IMAGE = "image"
     DATA = "data"

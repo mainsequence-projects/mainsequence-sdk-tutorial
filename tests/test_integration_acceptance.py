@@ -4,6 +4,8 @@ from mainsequence_sdk_tutorial.contracts import (
     CODE_REPOSITORY_NAME,
     EXPECTED_CODE_REPOSITORY_UID,
     EXPECTED_REPOSITORY,
+    MIGRATION_JOB_ENTRYPOINT,
+    MIGRATION_JOB_NAME,
 )
 from mainsequence_sdk_tutorial.integration_testing.acceptance import (
     evaluate_rebuilt_inventory,
@@ -40,7 +42,9 @@ def _resource(
     )
 
 
-def _inventory(*, include_current_project_image: bool = True) -> Inventory:
+def _inventory(
+    *, include_current_project_image: bool = True, include_migration_job: bool = True
+) -> Inventory:
     resources = [
         _resource(
             "api-release",
@@ -90,6 +94,21 @@ def _inventory(*, include_current_project_image: bool = True) -> Inventory:
             },
         ),
     ]
+    if include_migration_job:
+        resources.append(
+            _resource(
+                "migration-job",
+                ResourceKind.JOB,
+                Component.MIGRATION,
+                MIGRATION_JOB_NAME,
+                {
+                    "execution_path": MIGRATION_JOB_ENTRYPOINT,
+                    "automatic_deployment": True,
+                    "automatic_redeployment_tag_regex": None,
+                    "commit": CURRENT_COMMIT,
+                },
+            )
+        )
     if include_current_project_image:
         resources.append(
             _resource(
@@ -154,3 +173,13 @@ def test_acceptance_requires_a_current_project_image() -> None:
     }
 
     assert checks["current-images-ready-with-retained-history"].passed is False
+
+
+def test_acceptance_requires_the_deployment_migration_job() -> None:
+    checks = {
+        check.id: check
+        for check in evaluate_rebuilt_inventory(_inventory(include_migration_job=False))
+    }
+
+    assert checks["exact-migration-job"].passed is False
+    assert checks["migration-job-automatic"].passed is False

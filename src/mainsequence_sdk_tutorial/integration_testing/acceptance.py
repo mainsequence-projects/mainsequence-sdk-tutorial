@@ -71,6 +71,11 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             "The branch must own exactly one scheduled market-pipeline Job.",
         ),
         _check(
+            "exact-migration-job",
+            counts[(ResourceKind.JOB, Component.MIGRATION)] == 1,
+            "The branch must own exactly one deployment-workflow migration Job.",
+        ),
+        _check(
             "exact-harness-agent-release",
             counts[(ResourceKind.RESOURCE_RELEASE, Component.AGENT)] == 1,
             "The branch must own exactly one MainSequence Tutorial Helper Harness Agent release.",
@@ -116,6 +121,21 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             and pipeline_jobs[0].metadata.get("automatic_redeployment_tag_regex") is None
             and pipeline_jobs[0].metadata.get("commit") == inventory.git_commit,
             "The scheduled Job must be automatic and point at the synchronized commit.",
+        )
+    )
+
+    migration_jobs = [
+        resource
+        for resource in resources
+        if resource.kind is ResourceKind.JOB and resource.component is Component.MIGRATION
+    ]
+    checks.append(
+        _check(
+            "migration-job-automatic",
+            len(migration_jobs) == 1
+            and migration_jobs[0].metadata.get("automatic_deployment") is True
+            and migration_jobs[0].metadata.get("automatic_redeployment_tag_regex") is None,
+            "The migration Job must run for every push that deploys the API and Tutorial Helper.",
         )
     )
 

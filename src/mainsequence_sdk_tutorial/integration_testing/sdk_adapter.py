@@ -29,6 +29,8 @@ from mainsequence_sdk_tutorial.contracts import (
     EXPECTED_REPOSITORY,
     JOB_ENTRYPOINT,
     JOB_NAME,
+    MIGRATION_JOB_ENTRYPOINT,
+    MIGRATION_JOB_NAME,
 )
 from mainsequence_sdk_tutorial.migrations import migration
 
@@ -226,6 +228,11 @@ class SDKIntegrationAdapter:
                 component = release_job_components[job_uid]
             elif job.name == JOB_NAME and job.execution_path == JOB_ENTRYPOINT:
                 component = Component.PIPELINE
+            elif (
+                job.name == MIGRATION_JOB_NAME
+                and job.execution_path == MIGRATION_JOB_ENTRYPOINT
+            ):
+                component = Component.MIGRATION
             else:
                 continue
             tutorial_jobs.append(job)

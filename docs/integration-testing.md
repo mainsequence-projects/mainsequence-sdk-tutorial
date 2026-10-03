@@ -77,9 +77,15 @@ matching the upload format's ten-decimal precision.
 Existing preferences are preserved; a new developer receives a local default profile.
 The command refuses hosted execution, and so does `mainsequence-tutorial-data migrate`. The
 local runtime is one SQLite file per laptop, shared by every checkout and branch, so a separate
-checkout alone is not a fresh database. For a fresh run, start the API with
-`METATABLES_LOCAL_STORAGE_DIR` pointing at a disposable directory, or select a disposable SQLite
-file in Settings; never remove the developer's existing database.
+checkout alone is not a fresh database. `METATABLES_LOCAL_STORAGE_DIR` chooses the file only
+until the API saves a selection, which it does when a runtime is initialized or a file is selected
+in Settings. The selection lives in `.local/runtime-data-sources.json` next to
+`configuration.yaml`, and the API reopens that file on every restart, whatever the variable says.
+For a fresh run, select a disposable SQLite file in Settings, or start the API with
+`--configuration` pointing at a copy of `configuration.yaml` in a disposable directory and
+`METATABLES_LOCAL_STORAGE_DIR` pointing at another empty one. Confirm the DataSource UID in
+`metatables --local runtime status` before treating a run as fresh, and never remove the
+developer's existing database.
 
 Restart the owned API and read existing rows before seeding to verify persistence separately.
 Record the exact tested client/API artifact or source snapshot: a passing unreleased checkout

@@ -1247,6 +1247,10 @@ uv run metatables init --local
 uv run metatables serve --local --port 18574 --no-open-browser
 ```
 
+Set the variable before this checkout's API starts for the first time. When you initialize the
+runtime, the API writes down which file it uses, in the checkout's private `.local/` folder, and
+reopens that same file on every restart, even if the variable later changes.
+
 Keep that terminal open. In another terminal in the same development checkout, initialize and
 migrate the API as in checkpoint 3, then run `mainsequence-tutorial-data --local seed`,
 `mainsequence-tutorial-data --local update`, and `mainsequence-tutorial-data --local read`.

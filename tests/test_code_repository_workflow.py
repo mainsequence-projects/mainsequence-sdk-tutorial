@@ -2,7 +2,19 @@ from pathlib import Path
 
 import yaml
 
+from mainsequence_sdk_tutorial.contracts import (
+    JOB_ENTRYPOINT,
+    JOB_NAME,
+    MIGRATION_JOB_ENTRYPOINT,
+    MIGRATION_JOB_NAME,
+)
+
 WORKFLOW_PATH = Path(".mainsequence/workflows/tutorial-releases.yaml")
+EVERY_PUSH = {"enabled": True, "tag_regex": None}
+
+
+def _resources_by_key(document: dict) -> dict[str, dict]:
+    return {resource["key"]: resource for resource in document["resources"]}
 
 
 def test_release_workflow_keeps_all_releases_automatic() -> None:
@@ -10,11 +22,19 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
 
     assert document["api_version"] == "2.3.0"
     resources = document["resources"]
+    # The backend binds Jobs and releases by workflow path plus key: never rename one.
+    assert set(_resources_by_key(document)) == {
+        "tutorial-market-pipeline-job",
+        "tutorial-migration-job",
+        "tutorial-fastapi-release",
+        "tutorial-harness-agent",
+    }
 
-    pipeline_jobs = [resource for resource in resources if resource["kind"] == "job"]
-    assert len(pipeline_jobs) == 1
-    pipeline_spec = pipeline_jobs[0]["spec"]
-    assert pipeline_spec["execution_path"] == "scripts/market_pipeline_launcher.py"
+    jobs = [resource for resource in resources if resource["kind"] == "job"]
+    assert len(jobs) == 2
+    pipeline_spec = _resources_by_key(document)["tutorial-market-pipeline-job"]["spec"]
+    assert pipeline_spec["name"] == JOB_NAME
+    assert pipeline_spec["execution_path"] == JOB_ENTRYPOINT == "scripts/market_pipeline_launcher.py"
     assert pipeline_spec["task_schedule"]["schedule"] == {
         "type": "crontab",
         "expression": "0 6 * * *",
@@ -90,3 +110,51 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
         "tag_regex": None,
     }
     assert harness_spec["revision_retention_count"] == 3
+
+
+def test_migration_job_gates_the_api_and_the_tutorial_helper() -> None:
+    document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
+    resources = _resources_by_key(document)
+
+    migration = resources["tutorial-migration-job"]
+    assert migration["kind"] == "job"
+    assert migration["spec"]["name"] == MIGRATION_JOB_NAME
+    assert migration["spec"]["execution_path"] == MIGRATION_JOB_ENTRYPOINT
+    assert Path(MIGRATION_JOB_ENTRYPOINT).is_file()
+    assert "task_schedule" not in migration["spec"]
+    assert "scheduled_command_args" not in migration["spec"]
+
+    assert document["execution"] == {
+        "steps": {
+            "image": {"prepare_image": "tutorial-fastapi-release"},
+            "migrate": {
+                "run_job": "tutorial-migration-job",
+                "image_from": "image",
+                "needs": ["image"],
+            },
+            "deploy_api": {
+                "deploy": "tutorial-fastapi-release",
+                "image_from": "image",
+                "needs": ["migrate"],
+            },
+            "agent_image": {"prepare_image": "tutorial-harness-agent"},
+            "deploy_agent": {
+                "deploy": "tutorial-harness-agent",
+                "image_from": "agent_image",
+                "needs": ["migrate", "agent_image"],
+            },
+        }
+    }
+
+    gated = {
+        step[operation]
+        for step in document["execution"]["steps"].values()
+        for operation in ("prepare_image", "run_job", "deploy")
+        if operation in step
+    }
+    assert gated == {"tutorial-fastapi-release", "tutorial-harness-agent", "tutorial-migration-job"}
+    # One connected group deploys only when every member's promotion policy admits the push.
+    for key in gated:
+        assert resources[key]["spec"]["automatic_redeployment"] == EVERY_PUSH
+    # The scheduled pipeline stays outside the graph and keeps deploying on its own.
+    assert "tutorial-market-pipeline-job" not in gated

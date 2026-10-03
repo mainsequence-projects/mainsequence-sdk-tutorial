@@ -17,6 +17,13 @@ def main(argv: list[str] | None = None) -> int:
         "action", choices=["migrate", "verify", "seed", "update", "read", "serve-api"]
     )
     args = parser.parse_args(argv)
+    if args.action == "migrate" and not args.local:
+        parser.error(
+            "migrate requires --local. Hosted environments are migrated only by the "
+            "deployment workflow's migration Job (scripts/migrate_tutorial.py)."
+        )
+    if args.action == "verify" and not args.local:
+        parser.error("verify requires --local; it must not write to hosted data.")
     configure_tutorial_tables(local=args.local)
     if args.action == "migrate":
         from .migration_operations import apply_tutorial_migrations
@@ -24,8 +31,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(apply_tutorial_migrations(), indent=2, default=str))
         return 0
     if args.action == "verify":
-        if not args.local:
-            parser.error("verify requires --local; it must not write to hosted data.")
         from .local_verification import verify_local_product
 
         print(json.dumps(verify_local_product(), indent=2, default=str))

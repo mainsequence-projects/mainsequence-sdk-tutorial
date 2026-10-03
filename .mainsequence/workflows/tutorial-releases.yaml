@@ -19,6 +19,19 @@ resources:
         type: crontab
         expression: '0 6 * * *'
         timezone: UTC
+- key: tutorial-migration-job
+  kind: job
+  spec:
+    name: MainSequence SDK Tutorial - Migrations
+    description: Applies the tutorial's MetaTables migrations before the API and Tutorial Helper roll out.
+    execution_path: scripts/migrate_tutorial.py
+    cpu_request: '0.25'
+    memory_request: '0.5'
+    max_runtime_seconds: 1800
+    spot: false
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
 - key: tutorial-fastapi-release
   kind: fastapi
   spec:
@@ -49,3 +62,24 @@ resources:
       enabled: true
       tag_regex: null
     revision_retention_count: 3
+# Every push runs the migration Job from the new image before the API and the
+# Tutorial Helper deploy. A failed migration stops both rollouts. The scheduled
+# market-pipeline Job is outside this graph and deploys on its own.
+execution:
+  steps:
+    image:
+      prepare_image: tutorial-fastapi-release
+    migrate:
+      run_job: tutorial-migration-job
+      image_from: image
+      needs: [image]
+    deploy_api:
+      deploy: tutorial-fastapi-release
+      image_from: image
+      needs: [migrate]
+    agent_image:
+      prepare_image: tutorial-harness-agent
+    deploy_agent:
+      deploy: tutorial-harness-agent
+      image_from: agent_image
+      needs: [migrate, agent_image]

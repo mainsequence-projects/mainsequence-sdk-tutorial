@@ -26,15 +26,24 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The declared ranges are `mainsequence>=9.0.5,<10` and `mainsequence-metatable>=0.1.18,<0.2`;
-the `main` lock and runtime requirements resolve `9.0.5` and `0.1.18`. On 2026-10-03 that lock
-passed the live local gate against a fresh local SQLite runtime initialized to MetaTables system
-revision `0010_cascade_targets`: application revisions `0001` through `0003`, six active provider
-bindings, real Yahoo ingestion, independently checked measurements, repeated updates and migration
-head, and the authenticated developer's preferences. After an API restart and before any new
-write, the same DataSource still held the six active bindings, the market rows and the saved
-profile. The deployment migration Job script, run against that runtime, reported
-`already current`. The impact pre-flight and a refused instrument delete confirmed the
+The declared ranges are `mainsequence>=9.0.6,<10` and `mainsequence-metatable>=0.1.20,<0.2`;
+the `main` lock and runtime requirements resolve `9.0.6` and `0.1.20`, with `ms-tau-sdk`
+`1.2.14`. That lock has not yet passed the live local gate: on 2026-10-04 the `0.1.20` local API
+could not start, because it resolves the developer through the platform backend at startup and
+the backend did not answer. Offline, the lock passes Gate A, and the workflow passes a replay of
+the backend's workflow validator, including `validate_execution`. Until the live local gate runs
+again, the latest passing one is the `0.1.18` gate below. A deployment of this lock needs the
+Environment's MetaTables API on `0.1.19` or later; see
+[application migration execution](#application-migration-execution).
+
+On 2026-10-03 the previous lock, `9.0.5` and `0.1.18`, passed the live local gate against a fresh
+local SQLite runtime initialized to MetaTables system revision `0010_cascade_targets`: application
+revisions `0001` through `0003`, six active provider bindings, real Yahoo ingestion,
+independently checked measurements, repeated updates and migration head, and the authenticated
+developer's preferences. After an API restart and before any new write, the same DataSource still
+held the six active bindings, the market rows and the saved profile. The deployment migration Job
+script, run against that runtime, reported `already current`. The impact pre-flight and a refused
+instrument delete confirmed the
 [instrument foreign keys](#instrument-foreign-keys). The platform and Command Center items in the
 list above were not re-checked on that date.
 Passing this live local gate does not verify hosted deployments, branch delivery, database-specific
@@ -400,6 +409,15 @@ runs `metatables migrations upgrade` or `downgrade` against a hosted runtime,
 entrypoint migrates at startup. Local development runs
 `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 
+The Environment's MetaTables API must run `0.1.19` or later before a commit with this lock is
+pushed; `0.1.20` matches the lock. The `0.1.20` client validates `/runtime-context/` with a model
+that forbids unknown fields, and an API on `0.1.18` or older still sends
+`runtime_switch_available`, `runtime_switch_error` and `hosted_environment_target`, which `0.1.19`
+removed (MetaTables issue #33). `upgrade_application` reads that context first, so against an
+older API the migration Job fails before it migrates anything and neither `deploy_api` nor
+`deploy_agent` runs. The market-pipeline Job is outside the graph: it moves to the pushed commit
+anyway and its updaters fail on the same check at their next run.
+
 Because the previous release keeps serving during and after a rollout, every revision must stay
 usable by it: add tables and nullable or defaulted columns first; drop or rename in a later release.
 Redeploying an older image does not roll back the schema, and a hosted downgrade is a separately
@@ -630,6 +648,9 @@ and after an ambiguous start response. Because the current public start operatio
 idempotency key or atomic `run-if-idle` contract, the tutorial does not claim distributed
 exactly-once behavior across several API replicas. A backend conflict followed by an observable
 active JobRun is treated as `already_running`; the non-idempotent start request is never retried.
+Since SDK 9.0.6 the shared SDK transport also sends it only once: it never replays a POST, PUT,
+PATCH or DELETE after a timeout, connection failure or server error. Earlier SDK releases could
+replay the start inside the transport, below the tutorial's own code.
 
 In plain local Uvicorn, no authenticated deployed CodeRepositoryBranch context exists. Stale or empty
 data therefore reports `unavailable` and tells the learner to run
@@ -754,7 +775,9 @@ resource's image. The backend admits the connected graph only when every member'
 the push, so the migration Job declares the same `automatic_redeployment` policy (`enabled: true`,
 `tag_regex: null`) as the two releases it gates. The scheduled market-pipeline Job is outside the
 graph and keeps deploying on its own. Resource keys and the workflow path are durable identities:
-the backend binds Jobs and releases by file path plus key, so neither is renamed or moved.
+the backend binds Jobs and releases by file path plus key, so neither is renamed or moved. A
+rename or move deletes the old target and creates a new one with a new UID and URL; only the
+branch's Harness Agent keeps its Agent and release while any workflow file declares it.
 
 That one FastAPI resource contains the tutorial's HTTP and both WebSocket routes. WebSocket support is a
 standard runtime capability, not another release kind or workflow option. The workflow must not add
@@ -774,9 +797,12 @@ CodeRepository workflow `env_vars` must never reproduce that reserved setting.
 Before either branch version is committed, the maintainer or CodeRepository coding agent retrieves the
 current template from that exact CodeRepositoryBranch's `workflow-template` endpoint and sends the
 proposed path and content to its `validate-workflow` endpoint. Only a valid direct `.yaml` or
-`.yml` child is committed. Repository processing owns application and records the result. Removing
-a declaration does not delete an existing release, and a successful Git push alone does not prove
-deployment success.
+`.yml` child is committed. Repository processing owns application and records the result. A
+declaration owns its target: a push of the
+branch head that no longer declares a release or Job, because its declaration or file was removed
+or a `scope` excludes the branch's Environment, deletes it after the push's own declarations are
+applied, and the repository-event result lists it under `deletions`. An invalid file deletes
+nothing. A successful Git push alone does not prove deployment success.
 
 Automatic deployment means repository-driven source promotion for one durable release. It does not
 deploy an environment and does not copy environment state. Runtime release creation resolves or
@@ -900,6 +926,8 @@ without Gates B through F, all of which require the configured backend or deploy
 
 ### Gate D — versioned operation
 
+- before the push, each branch Environment's MetaTables API runs `0.1.19` or later, as the locked
+  `0.1.20` client requires;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
   `0003` for the intended DataSource, and finished before the `deploy_api` and `deploy_agent`

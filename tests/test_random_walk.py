@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime
-from types import SimpleNamespace
+import json
 
 import pytest
 from pydantic import ValidationError
@@ -14,6 +14,8 @@ from mainsequence_sdk_tutorial.random_walk import (
 )
 
 USER_UID = "8f5d6b54-2f5e-4a8b-bb10-0b17f3f4c123"
+# The platform gateway forwards the human whose one-time ticket opened the connection.
+WEBSOCKET_CALLER = {"X-User-UID": USER_UID, "X-Username": "jose"}
 
 
 class FixedRandom:
@@ -21,28 +23,12 @@ class FixedRandom:
         return 0.347
 
 
-class FakeWebSocket:
-    def __init__(self, commands: list[dict]) -> None:
-        self.state = SimpleNamespace(
-            user_uid=USER_UID,
-            user=SimpleNamespace(uid=USER_UID, username="jose"),
-        )
-        self.commands = iter(commands)
-        self.accepted = False
-        self.sent: list[dict] = []
-        self.close_code: int | None = None
-
-    async def accept(self) -> None:
-        self.accepted = True
-
-    async def send_json(self, payload: dict) -> None:
-        self.sent.append(payload)
-
-    async def receive_json(self) -> dict:
-        return next(self.commands)
-
-    async def close(self, *, code: int) -> None:
-        self.close_code = code
+def _sent_events(messages: list[dict]) -> list[dict]:
+    return [
+        json.loads(message["text"])
+        for message in messages
+        if message["type"] == "websocket.send"
+    ]
 
 
 def test_random_walk_command_accepts_only_start_or_stop() -> None:
@@ -71,8 +57,10 @@ def test_random_walk_point_is_small_positive_and_timestamped() -> None:
     assert point.observed_at == observed_at
 
 
-def test_random_walk_stream_starts_emits_a_point_and_stops(monkeypatch) -> None:
-    websocket = FakeWebSocket([{"action": "start"}, {"action": "stop"}])
+def test_random_walk_stream_starts_emits_a_point_and_stops(
+    monkeypatch,
+    websocket_session,
+) -> None:
     wait_calls = 0
 
     async def wait_once_before_stop(tasks, *, timeout):
@@ -88,37 +76,47 @@ def test_random_walk_stream_starts_emits_a_point_and_stops(monkeypatch) -> None:
     monkeypatch.setattr(main, "_repository_branch", lambda: "development")
     monkeypatch.setattr(main.random, "Random", FixedRandom)
 
-    asyncio.run(main.random_walk_stream(websocket))
+    messages = websocket_session(
+        main.app,
+        path="/ws/random-walk",
+        headers=WEBSOCKET_CALLER,
+        commands=[{"action": "start"}, {"action": "stop"}],
+    )
+    sent = _sent_events(messages)
 
-    assert websocket.accepted
-    assert websocket.close_code == 1000
-    assert [event["event"] for event in websocket.sent] == [
+    assert messages[0] == {"type": "websocket.accept", "subprotocol": None, "headers": []}
+    assert messages[-1] == {"type": "websocket.close", "code": 1000, "reason": ""}
+    assert [event["event"] for event in sent] == [
         "random_walk.ready",
         "random_walk.started",
         "random_walk.point",
         "random_walk.stopped",
     ]
-    point = websocket.sent[2]["point"]
+    point = sent[2]["point"]
     assert point["sequence"] == 1
     assert point["simulated_price"] == 100.35
     assert point["change"] == 0.35
-    assert websocket.sent[0]["viewer"] == {"uid": USER_UID, "username": "jose"}
-    assert all(event["repository_branch"] == "development" for event in websocket.sent)
-    serialized = str(websocket.sent).lower()
+    assert sent[0]["viewer"] == {"uid": USER_UID, "username": "jose"}
+    assert all(event["repository_branch"] == "development" for event in sent)
+    serialized = str(sent).lower()
     assert "organization_environment_uid" not in serialized
     assert "code_repository_branch_uid" not in serialized
     assert "credential" not in serialized
     assert "ticket" not in serialized
 
 
-def test_random_walk_stream_rejects_an_invalid_command(monkeypatch) -> None:
-    websocket = FakeWebSocket([{"action": "pause"}])
+def test_random_walk_stream_rejects_an_invalid_command(monkeypatch, websocket_session) -> None:
     monkeypatch.setattr(main, "_repository_branch", lambda: "main")
 
-    asyncio.run(main.random_walk_stream(websocket))
+    messages = websocket_session(
+        main.app,
+        path="/ws/random-walk",
+        headers=WEBSOCKET_CALLER,
+        commands=[{"action": "pause"}],
+    )
 
-    assert websocket.close_code == 1003
-    assert [event["event"] for event in websocket.sent] == [
+    assert messages[-1] == {"type": "websocket.close", "code": 1003, "reason": ""}
+    assert [event["event"] for event in _sent_events(messages)] == [
         "random_walk.ready",
         "random_walk.error",
     ]

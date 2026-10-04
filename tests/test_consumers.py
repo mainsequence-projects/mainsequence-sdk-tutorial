@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import dataclasses
 import datetime
 import json
@@ -31,112 +30,10 @@ from mainsequence_sdk_tutorial.market_refresh import (
 from mainsequence_sdk_tutorial.user_profiles import StoredUserProfile
 
 USER_UID = "8f5d6b54-2f5e-4a8b-bb10-0b17f3f4c123"
-OTHER_USER_UID = "9f5d6b54-2f5e-4a8b-bb10-0b17f3f4c123"
-
-
-def _request_api(
-    *,
-    method: str,
-    path: str,
-    headers: dict[str, str] | None = None,
-    json_body: dict | None = None,
-    user_uid: str = USER_UID,
-    username: str | None = None,
-) -> tuple[int, dict]:
-    messages: list[dict] = []
-    body = json.dumps(json_body).encode() if json_body is not None else b""
-    request_sent = False
-    request_headers = {
-        **(headers or {}),
-        **({"Content-Type": "application/json"} if json_body is not None else {}),
-    }
-    scope = {
-        "type": "http",
-        "asgi": {"version": "3.0"},
-        "http_version": "1.1",
-        "method": method,
-        "scheme": "http",
-        "path": path,
-        "raw_path": path.encode(),
-        "root_path": "",
-        "query_string": b"",
-        "headers": [
-            (key.lower().encode(), value.encode()) for key, value in request_headers.items()
-        ],
-        "client": ("testclient", 50000),
-        "server": ("testserver", 80),
-        # The deployed platform launcher installs this state before
-        # CodeRepository route code runs. Unit tests provide the same trusted boundary
-        # without adding application authentication middleware.
-        "state": {
-            "user": SimpleNamespace(uid=user_uid, username=username),
-            "user_uid": user_uid,
-        },
-    }
-
-    async def receive():
-        nonlocal request_sent
-        if not request_sent:
-            request_sent = True
-            return {"type": "http.request", "body": body, "more_body": False}
-        return {"type": "http.disconnect"}
-
-    async def send(message):
-        messages.append(message)
-
-    asyncio.run(main.app(scope, receive, send))
-    status = next(
-        message["status"] for message in messages if message["type"] == "http.response.start"
-    )
-    response_body = b"".join(
-        message.get("body", b"")
-        for message in messages
-        if message["type"] == "http.response.body"
-    )
-    return status, json.loads(response_body)
-
-
-def _request_websocket(
-    *,
-    path: str,
-    user_uid: str = USER_UID,
-    username: str | None = None,
-) -> list[dict]:
-    messages: list[dict] = []
-    connected = False
-    scope = {
-        "type": "websocket",
-        "asgi": {"version": "3.0"},
-        "http_version": "1.1",
-        "scheme": "ws",
-        "path": path,
-        "raw_path": path.encode(),
-        "root_path": "",
-        "query_string": b"",
-        "headers": [],
-        "client": ("testclient", 50000),
-        "server": ("testserver", 80),
-        "subprotocols": [],
-        # The platform runtime supplies the same trusted identity boundary for
-        # WebSocket scopes. The application itself installs no auth middleware.
-        "state": {
-            "user": SimpleNamespace(uid=user_uid, username=username),
-            "user_uid": user_uid,
-        },
-    }
-
-    async def receive():
-        nonlocal connected
-        if not connected:
-            connected = True
-            return {"type": "websocket.connect"}
-        return {"type": "websocket.disconnect", "code": 1000}
-
-    async def send(message):
-        messages.append(message)
-
-    asyncio.run(main.app(scope, receive, send))
-    return messages
+# The platform gateway admits the browser's one-time WebSocket ticket and forwards the
+# authenticated human in these headers. The API's request identity binds that caller for
+# User.get_logged_user() while the connection is open.
+WEBSOCKET_CALLER = {"X-User-UID": USER_UID, "X-Username": "jose"}
 
 
 def test_shared_consumer_serializes_recorded_bar(market_bars_frame) -> None:
@@ -246,6 +143,8 @@ def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_fram
 def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
     monkeypatch,
     market_bars_frame,
+    local_platform,
+    http_request,
 ) -> None:
     metrics = build_market_metric_frame(market_bars_frame)
     started = RefreshDecision(
@@ -265,14 +164,15 @@ def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
         SimpleNamespace(request_refresh=lambda *_args, **_kwargs: started),
     )
 
-    status, payload = _request_api(
+    response = http_request(
+        main.app,
         method="POST",
         path="/market/refresh",
-        user_uid=USER_UID,
-        username="jose",
+        headers={"Authorization": local_platform.authorization},
     )
 
-    assert status == 200
+    assert response.status == 200
+    payload = response.json()
     assert payload["action"] == "started"
     assert payload["job_run_uid"] == "00000000-0000-4000-8000-000000000999"
     assert payload["repository_branch"] == "development"
@@ -296,6 +196,7 @@ def test_openapi_exposes_refresh_action_and_status() -> None:
 
 def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
     monkeypatch,
+    websocket_session,
 ) -> None:
     job_run_uid = "00000000-0000-4000-8000-000000000999"
     inspection = RefreshInspection(
@@ -329,10 +230,10 @@ def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
     )
     monkeypatch.setattr(main, "_repository_branch", lambda: "development")
 
-    messages = _request_websocket(
+    messages = websocket_session(
+        main.app,
         path=f"/ws/market-refresh/{job_run_uid}",
-        user_uid=USER_UID,
-        username="jose",
+        headers=WEBSOCKET_CALLER,
     )
 
     assert inspected_uids == [job_run_uid]
@@ -364,6 +265,7 @@ def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
 
 def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
     monkeypatch,
+    websocket_session,
 ) -> None:
     job_run_uid = "00000000-0000-4000-8000-000000000999"
     unavailable = RefreshInspection(
@@ -383,13 +285,18 @@ def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
         SimpleNamespace(inspect_run=lambda *_args, **_kwargs: unavailable),
     )
 
-    messages = _request_websocket(path=f"/ws/market-refresh/{job_run_uid}")
+    messages = websocket_session(
+        main.app,
+        path=f"/ws/market-refresh/{job_run_uid}",
+        headers=WEBSOCKET_CALLER,
+    )
 
     assert messages == [{"type": "websocket.close", "code": 1008, "reason": ""}]
 
 
 def test_market_refresh_websocket_sends_only_status_changes_until_finished(
     monkeypatch,
+    websocket_session,
 ) -> None:
     job_run_uid = "00000000-0000-4000-8000-000000000999"
     pending = RefreshInspection(
@@ -440,7 +347,11 @@ def test_market_refresh_websocket_sends_only_status_changes_until_finished(
     monkeypatch.setattr(main, "_repository_branch", lambda: "development")
     monkeypatch.setattr(main, "REFRESH_STREAM_POLL_SECONDS", 0)
 
-    messages = _request_websocket(path=f"/ws/market-refresh/{job_run_uid}")
+    messages = websocket_session(
+        main.app,
+        path=f"/ws/market-refresh/{job_run_uid}",
+        headers=WEBSOCKET_CALLER,
+    )
     payloads = [
         json.loads(message["text"])
         for message in messages
@@ -459,16 +370,28 @@ def test_market_refresh_websocket_sends_only_status_changes_until_finished(
     ]
 
 
-def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> None:
-    monkeypatch.setattr(main, "read_user_profile", lambda _user_uid: None)
-
-    status, payload = _request_api(
-        method="GET",
-        path="/me/",
-        username="jose",
+def test_personalized_application_uses_defaults_for_new_user(
+    monkeypatch,
+    local_platform,
+    http_request,
+) -> None:
+    profile_reads: list[str] = []
+    monkeypatch.setattr(
+        main,
+        "read_user_profile",
+        lambda user_uid: profile_reads.append(user_uid),
     )
 
-    assert status == 200
+    response = http_request(
+        main.app,
+        method="GET",
+        path="/me/",
+        headers={"Authorization": local_platform.authorization},
+    )
+
+    assert response.status == 200
+    payload = response.json()
+    assert profile_reads == [USER_UID]
     assert payload["identity"] == {
         "uid": USER_UID,
         "username": "jose",
@@ -485,18 +408,7 @@ def test_personalized_application_uses_defaults_for_new_user(monkeypatch) -> Non
     }
 
 
-def test_code_repository_app_does_not_install_request_identity_middleware() -> None:
-    # The platform supplies request.state.user_uid; the app installs no SDK identity middleware.
-    sdk_middleware = [
-        middleware.cls.__module__
-        for middleware in main.app.user_middleware
-        if middleware.cls.__module__.split(".")[0] == "mainsequence"
-    ]
-
-    assert sdk_middleware == []
-
-
-def test_command_center_debug_origins_can_read_the_discovery_contract() -> None:
+def test_cors_admits_only_the_local_command_center_debug_origins() -> None:
     cors = next(
         middleware
         for middleware in main.app.user_middleware
@@ -511,25 +423,11 @@ def test_command_center_debug_origins_can_read_the_discovery_contract() -> None:
     assert cors.kwargs["allow_credentials"] is False
 
 
-def test_personalized_application_uses_platform_state_not_identity_headers(
+def test_preference_update_is_scoped_to_authenticated_user(
     monkeypatch,
+    local_platform,
+    http_request,
 ) -> None:
-    monkeypatch.setattr(main, "read_user_profile", lambda _user_uid: None)
-
-    status, payload = _request_api(
-        method="GET",
-        path="/me/",
-        headers={"X-User-UID": OTHER_USER_UID, "X-Username": "spoofed"},
-        user_uid=USER_UID,
-        username="jose",
-    )
-
-    assert status == 200
-    assert payload["identity"]["uid"] == USER_UID
-    assert payload["identity"]["username"] == "jose"
-
-
-def test_preference_update_is_scoped_to_authenticated_user(monkeypatch) -> None:
     captured: dict[str, object] = {}
 
     def _save(user_uid, preferences):
@@ -544,10 +442,11 @@ def test_preference_update_is_scoped_to_authenticated_user(monkeypatch) -> None:
         )
 
     monkeypatch.setattr(main, "save_user_preferences", _save)
-    status, payload = _request_api(
+    response = http_request(
+        main.app,
         method="PUT",
         path="/me/profile",
-        username="jose",
+        headers={"Authorization": local_platform.authorization},
         json_body={
             "experience_level": "comfortable",
             "preferred_symbol": "QQQ",
@@ -555,7 +454,8 @@ def test_preference_update_is_scoped_to_authenticated_user(monkeypatch) -> None:
         },
     )
 
-    assert status == 200
+    assert response.status == 200
+    payload = response.json()
     assert captured == {
         "user_uid": USER_UID,
         "preferences": {
@@ -570,7 +470,11 @@ def test_preference_update_is_scoped_to_authenticated_user(monkeypatch) -> None:
     )
 
 
-def test_preference_update_rejects_caller_supplied_user_uid(monkeypatch) -> None:
+def test_preference_update_rejects_caller_supplied_user_uid(
+    monkeypatch,
+    local_platform,
+    http_request,
+) -> None:
     save_calls: list[str] = []
     monkeypatch.setattr(
         main,
@@ -578,9 +482,11 @@ def test_preference_update_rejects_caller_supplied_user_uid(monkeypatch) -> None
         lambda *_args: save_calls.append("called"),
     )
 
-    status, _payload = _request_api(
+    response = http_request(
+        main.app,
         method="PUT",
         path="/me/profile",
+        headers={"Authorization": local_platform.authorization},
         json_body={
             "user_uid": "b63979e5-4341-47bd-9e83-c08685404385",
             "experience_level": "advanced",
@@ -589,5 +495,5 @@ def test_preference_update_rejects_caller_supplied_user_uid(monkeypatch) -> None
         },
     )
 
-    assert status == 422
+    assert response.status == 422
     assert save_calls == []

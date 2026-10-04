@@ -8,8 +8,10 @@ import random
 from typing import Any
 from uuid import UUID
 
-from fastapi import FastAPI, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from mainsequence.client import RequestUserIdentity, User
+from mainsequence.server.fastapi import install_request_identity
 from pydantic import ValidationError
 
 from mainsequence_sdk_tutorial.command_center_api import (
@@ -67,9 +69,17 @@ app = FastAPI(
     version="1.3.0",
 )
 
+# The application installs Main Sequence request identity exactly once, where it is created;
+# the platform launcher refuses to serve an app without it. From then on every route except an
+# OPTIONS preflight runs only for an authenticated caller. A released service verifies the caller
+# assertion that Main Sequence signs for this release. A local run without deployment markers
+# validates the request's own `Authorization: Bearer` token against MAINSEQUENCE_ENDPOINT.
+# Routes ask for the caller with User.get_logged_user() and never read identity headers.
+install_request_identity(app)
+
 # Debug Direct runs in the learner's browser, so the local Command Center origins
-# must be allowed explicitly. This is transport policy, not authentication:
-# deployed request identity is still installed by the Main Sequence platform.
+# must be allowed explicitly. This is transport policy, not authentication. Added after
+# request identity, it wraps it: a browser can read a rejected request's 401 response.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -91,7 +101,7 @@ def _symbols(symbol: str | None) -> list[str] | None:
 
 
 def _personalized_application_response(
-    request: Request,
+    user: RequestUserIdentity,
     stored_profile: StoredUserProfile | None,
 ) -> dict[str, Any]:
     preferences = stored_profile or default_user_preferences()
@@ -99,12 +109,11 @@ def _personalized_application_response(
         mode="json",
         include={"experience_level", "preferred_symbol", "preferred_metric"},
     )
-    username = request.state.user.username
-    greeting_name = username or "Main Sequence user"
+    greeting_name = user.username or "Main Sequence user"
     return {
         "identity": {
-            "uid": request.state.user_uid,
-            "username": username,
+            "uid": user.uid,
+            "username": user.username,
             "source": "Main Sequence authenticated request context",
         },
         "application_profile": {
@@ -132,22 +141,21 @@ def _personalized_application_response(
 
 
 @app.get("/me/", operation_id="getMyTutorialProfile")
-def get_my_tutorial_profile(request: Request) -> dict[str, Any]:
+def get_my_tutorial_profile() -> dict[str, Any]:
     """Show trusted platform identity together with this application's preferences."""
 
-    profile = read_user_profile(request.state.user_uid)
-    return _personalized_application_response(request, profile)
+    user = User.get_logged_user()
+    profile = read_user_profile(user.uid)
+    return _personalized_application_response(user, profile)
 
 
 @app.put("/me/profile", operation_id="replaceMyTutorialProfile")
-def replace_my_tutorial_profile(
-    request: Request,
-    preferences: UserPreferences,
-) -> dict[str, Any]:
+def replace_my_tutorial_profile(preferences: UserPreferences) -> dict[str, Any]:
     """Replace preferences for the caller; the caller never submits a user UID."""
 
-    profile = save_user_preferences(request.state.user_uid, preferences)
-    return _personalized_application_response(request, profile)
+    user = User.get_logged_user()
+    profile = save_user_preferences(user.uid, preferences)
+    return _personalized_application_response(user, profile)
 
 
 @app.get("/health", operation_id="health")
@@ -223,9 +231,10 @@ def _refresh_stream_event(
     response_model=RefreshActionResponse,
     tags=["Market refresh"],
 )
-def run_market_refresh(request: Request) -> RefreshActionResponse:
+def run_market_refresh() -> RefreshActionResponse:
     """Ask the platform to run the existing market pipeline Job now."""
 
+    user = User.get_logged_user()
     bars, metrics = _all_market_frames()
     decision = market_refresh_coordinator.request_refresh(
         [bars, metrics],
@@ -239,10 +248,7 @@ def run_market_refresh(request: Request) -> RefreshActionResponse:
         job_run_status=decision.job_run_status,
         latest_observation_at=decision.latest_observation_at,
         repository_branch=_repository_branch(),
-        requested_by=RefreshRequester(
-            uid=request.state.user_uid,
-            username=request.state.user.username,
-        ),
+        requested_by=RefreshRequester(uid=user.uid, username=user.username),
         message=decision.message,
         retry_after_seconds=decision.retry_after_seconds,
         stale_after_seconds=int(MARKET_STALE_AFTER.total_seconds()),
@@ -293,10 +299,8 @@ async def watch_market_refresh(websocket: WebSocket, job_run_uid: UUID) -> None:
         await websocket.close(code=1008)
         return
 
-    viewer = RefreshRequester(
-        uid=websocket.state.user_uid,
-        username=websocket.state.user.username,
-    )
+    user = User.get_logged_user()
+    viewer = RefreshRequester(uid=user.uid, username=user.username)
     repository_branch = _repository_branch()
     await websocket.accept()
     await websocket.send_json(
@@ -416,10 +420,8 @@ def _random_walk_event(
 async def random_walk_stream(websocket: WebSocket) -> None:
     """Stream a bounded simulated price after explicit start and until explicit stop."""
 
-    viewer = RandomWalkViewer(
-        uid=websocket.state.user_uid,
-        username=websocket.state.user.username,
-    )
+    user = User.get_logged_user()
+    viewer = RandomWalkViewer(uid=user.uid, username=user.username)
     repository_branch = _repository_branch()
     current_price = RANDOM_WALK_INITIAL_PRICE
     sequence = 0

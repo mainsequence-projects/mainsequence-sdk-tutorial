@@ -50,7 +50,9 @@ Tutorial Helper.
 Publishing is a plain `git push`; the workflow file decides what deploys. Since SDK 9.0.5,
 `mainsequence code-repository sync` only refreshes `uv.lock`, the local environment, and
 `requirements.txt` after a dependency change. It does not change the version, commit, tag, or
-push.
+push. The lock installs `mainsequence-metatable` 0.1.20, which needs the Environment's MetaTables
+API on 0.1.19 or later: against an older API the migration Job fails before it migrates anything,
+so neither the API nor the Tutorial Helper rolls out. Confirm that version before pushing.
 
 The one FastAPI release carries the ordinary HTTP routes and two WebSocket lessons. A browser
 obtains a one-time platform ticket for the exact path, then either observes trusted branch-owned

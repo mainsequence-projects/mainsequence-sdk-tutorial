@@ -51,10 +51,15 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 - Keep every revision usable by the release that is still deployed: add first, then drop or rename
   in a later release. Never rename a workflow resource key or move it to another workflow file;
-  the backend binds Jobs and releases by file path plus key.
+  the backend binds Jobs and releases by file path plus key, and a push that renames or moves one
+  deletes the old target and creates a new one. Only the Tutorial Helper's Agent and release
+  follow a moved declaration.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
   `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
   `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.
+- The locked `mainsequence-metatable` 0.1.20 client needs the Environment's MetaTables API on
+  0.1.19 or later. Confirm that before a push: against an older API the migration Job fails before
+  it migrates anything, and neither the API nor the Tutorial Helper rolls out.
 - Pin external Command Center wire contracts under `contracts/command-center-sdk/` and validate API
   discovery and responses against the pinned schemas. Do not recreate those schemas in Python.
 - Keep FastAPI entrypoints under `api/**/main.py` so platform discovery can find them.

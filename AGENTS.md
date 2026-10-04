@@ -63,6 +63,17 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
 - Pin external Command Center wire contracts under `contracts/command-center-sdk/` and validate API
   discovery and responses against the pinned schemas. Do not recreate those schemas in Python.
 - Keep FastAPI entrypoints under `api/**/main.py` so platform discovery can find them.
+- The tutorial API installs request identity itself: `api/tutorial_api/main.py` calls
+  `mainsequence.server.fastapi.install_request_identity(app)` exactly once, where it creates the
+  app, and routes read the caller with `User.get_logged_user()`. The Pod Deployment Orchestrator
+  refuses to serve a FastAPI app without that declaration. Route code never reads identity headers
+  or `request.state` identity and never uses the process's own SDK session as the caller. Public
+  routes exist only through the workflow's `public_ingress`, which the tutorial leaves empty, so
+  every route needs a caller, locally too (a Bearer token from `mainsequence auth token`).
+  `tests/test_request_identity.py` builds the app in local and simulated released modes. The
+  copied SDK 9.0.6 `api_surfaces` skill still describes platform-injected `request.state`; follow
+  the SDK's FastAPI request-identity guide (ADR-0036) and treat the stale skill as an SDK issue
+  candidate.
 - Do not add credentials, `.env` contents, backend-private payloads, organization-environment
   selectors, or workstation-specific paths to source or documentation. A CodeRepositoryBranch implies
   its backend-assigned environment.

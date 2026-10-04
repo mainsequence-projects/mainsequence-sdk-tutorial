@@ -466,17 +466,34 @@ Start the API:
 uv run --env-file .env mainsequence-tutorial-data --local serve-api
 ```
 
-In another terminal, inspect the API boundaries:
+The API answers only a signed-in caller, on your laptop too; [a later section of this
+checkpoint](#see-how-the-same-api-becomes-personal) explains how it checks. In another terminal,
+keep a short-lived access token from your saved session in a shell variable.
+`mainsequence auth token` prints one for local tools such as `curl`, and `$(...)` hands it to the
+variable without showing it on screen:
 
 ```bash
-curl http://127.0.0.1:8001/health
-curl http://127.0.0.1:8001/deployment-context
-curl http://127.0.0.1:8001/.well-known/command-center/connection-contract
-curl 'http://127.0.0.1:8001/market/bars?symbol=SPY&max_rows=5'
-curl 'http://127.0.0.1:8001/market/metrics?symbol=SPY&max_rows=5'
-curl 'http://127.0.0.1:8001/market/latest?symbol=SPY'
-curl http://127.0.0.1:8001/market/refresh/status
+TOKEN="$(uv run --env-file .env mainsequence auth token)"
 ```
+
+Send it with each request to inspect the API boundaries:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8001/health
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8001/deployment-context
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8001/.well-known/command-center/connection-contract
+curl -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8001/market/bars?symbol=SPY&max_rows=5'
+curl -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8001/market/metrics?symbol=SPY&max_rows=5'
+curl -H "Authorization: Bearer $TOKEN" 'http://127.0.0.1:8001/market/latest?symbol=SPY'
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8001/market/refresh/status
+```
+
+The token lasts a few minutes. When a request that worked starts to answer `401`, run the
+`TOKEN=` line again. A request without the header also answers `401`, with the detail
+`Authenticated request user could not be resolved.` That means the API refused a caller it could
+not identify, not that the API is broken. Never print the variable or paste its value anywhere. It
+is for your local API only; the released API in Checkpoint 8 admits requests with a credential that
+Main Sequence binds to that release.
 
 `/health` proves only that the API process can answer; its text says so. The three `/market/...`
 routes prove that the process can read the connected MetaTables data. Their bodies already contain
@@ -516,11 +533,18 @@ After a recent successful update, the API waits one day before trying again; tha
 weekends and market holidays, when the newest valid market date remains old even though the Job
 worked. A recent failure gets a ten-minute cooldown so every reader does not repeat it.
 
-You can also request an update explicitly. While plain Uvicorn is running, open
-`http://127.0.0.1:8001/docs` and inspect `POST /market/refresh`. FastAPI generates that operation
-from the same OpenAPI contract another application can call. Do not execute it against plain
-Uvicorn: the POST records the requesting human and therefore requires the trusted request identity
-installed by the Main Sequence runtime launcher.
+You can also request an update explicitly through `POST /market/refresh`. FastAPI generates that
+operation from the same OpenAPI contract another application can call. A browser cannot attach
+your token to an ordinary page visit, so the local `http://127.0.0.1:8001/docs` page answers `401`.
+Read the generated contract with the token instead and find `/market/refresh` under `paths`:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8001/openapi.json
+```
+
+Do not execute the POST against your local API. It records you, the caller resolved from your
+token, as the requester, and it asks Main Sequence to start this branch's real market Job. You run
+and watch that platform work in Checkpoint 8, through the released API.
 
 After Checkpoint 8 releases the API, use **Try it out → Execute** from the released `/docs` page or
 call the released authenticated route:
@@ -617,10 +641,12 @@ still active, `market_refresh.watch_window_elapsed` explains that the client sho
 a new ticket. Deployments can also disconnect a healthy WebSocket, so reconnecting is normal
 client behavior rather than evidence that the Job failed.
 
-Main Sequence authenticates the connection and places the same trusted human identity on
-`websocket.state.user` and `websocket.state.user_uid` before the tutorial route runs. The route
-does not parse credentials or install middleware. It also verifies that the requested public
-JobRun belongs to this API's branch-owned tutorial Job; a JobRun from another branch is rejected.
+Main Sequence authenticates the connection: its gateway validates and consumes the ticket and
+forwards the human the ticket belongs to. The API's request identity binds that human for as long
+as the connection stays open, and the route reads it with the same `User.get_logged_user()` call
+the HTTP routes use. A connection that arrives without that identity is closed before the route
+runs. The route never parses credentials. It also verifies that the requested public JobRun
+belongs to this API's branch-owned tutorial Job; a JobRun from another branch is rejected.
 
 This WebSocket is an application-owned operational contract, not a Command Center tabular-frame
 contract and not a general platform event bus. It sends small status messages, while the market
@@ -687,9 +713,9 @@ connection and a new one-time ticket. If the learner leaves it running, the serv
 points—five minutes—so one forgotten tutorial tab cannot stream forever. Only `start` and `stop` are
 valid; extra fields are rejected instead of being silently ignored.
 
-This route uses the same platform-installed `websocket.state.user` identity and the same branch
-resolution as the JobRun route. The browser never sends a user, branch, Environment, credential,
-ticket, random seed, symbol, or price in its application messages.
+This route reads the connection's human with the same `User.get_logged_user()` call and uses the
+same branch resolution as the JobRun route. The browser never sends a user, branch, Environment,
+credential, ticket, random seed, symbol, or price in its application messages.
 
 The API never accepts a CodeRepositoryBranch or Environment selector. When Uvicorn runs inside a
 registered CodeRepository worktree, the SDK reads the Git remote, attached branch, and exact commit,
@@ -737,23 +763,51 @@ session from `.env`; those credentials are never sent to the browser.
 ### See how the same API becomes personal
 
 Main Sequence already knows which signed-in human made a request. The tutorial does not add a
-login screen and it does not ask the user to type a UID. In a released FastAPI service, the Main
-Sequence gateway authenticates the human and the Pod Deployment Orchestrator wraps the whole
-application with the platform request-identity layer. CodeRepository code does not import or install an
-authentication middleware. It simply receives two trusted request-state values before a route
-runs:
+login screen and it does not ask the user to type a UID. Instead, the application asks the Main
+Sequence SDK to check every request. `api/tutorial_api/main.py` does that with one call, right
+where it creates the application, and each route that needs the caller asks for it:
 
-```text
-request.state.user      → public UID plus an optional username
-request.state.user_uid  → the same canonical public UID as a string
+```python
+from fastapi import FastAPI
+from mainsequence.client import User
+from mainsequence.server.fastapi import install_request_identity
+
+app = FastAPI(title="MainSequence tutorial market API")
+install_request_identity(app)
+
+
+@app.get("/me/")
+def get_my_tutorial_profile():
+    user = User.get_logged_user()
+    ...
 ```
 
-There is no numeric `request.state.user_id`. The UID describes the human making this request, not
-the release owner, CodeRepositoryBranch, runtime credential, or Organization Environment.
+`install_request_identity(app)` runs once. From then on no route code runs until the caller is
+known, and `User.get_logged_user()` returns that caller: a public `uid` and an optional
+`username`. How the SDK knows the caller depends on where the API runs:
+
+| Where the API runs | What proves who is calling |
+|---|---|
+| Released by Main Sequence | The gateway checks the release credential. Main Sequence then signs a caller assertion: a short-lived statement of who is calling, valid only for this release and its Environment. The SDK checks that signature. The assertion names no username, so `username` is `null`. |
+| Your laptop, in this checkpoint | The request's own `Authorization: Bearer` token. The SDK asks the Main Sequence backend named by `MAINSEQUENCE_ENDPOINT` whose token it is. |
+
+A request without valid proof is answered with `401` before any route code runs. The API never
+uses its own SDK session or an identity header as a substitute caller. The Pod Deployment
+Orchestrator, which starts the released API, refuses to serve an application that has not
+installed this check.
+
+There is no numeric user ID. The UID describes the human making this request, not the release
+owner, CodeRepositoryBranch, runtime credential, or Organization Environment.
 
 The personalized area uses that UID to join trusted platform identity to a small application-owned
-profile in the API's connected MetaTables DataSource. First read it through `GET /me/`. A new user
-receives documented defaults without a row being created:
+profile in the API's connected MetaTables DataSource. First read it through `GET /me/`, locally with
+the token from earlier in this checkpoint:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8001/me/
+```
+
+A new user receives documented defaults without a row being created:
 
 ```json
 {
@@ -784,8 +838,16 @@ Then replace the application preferences through `PUT /me/profile` with this JSO
 }
 ```
 
+Locally, send it with the same token:
+
+```bash
+curl -X PUT -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  --data '{"experience_level": "comfortable", "preferred_symbol": "QQQ", "preferred_metric": "return_20d"}' \
+  http://127.0.0.1:8001/me/profile
+```
+
 The body intentionally contains no `user_uid`, CodeRepositoryBranch UID, or Environment UID. The route
-takes the human UID from the authenticated request; the independent table client resolves the
+takes the human UID from `User.get_logged_user()`; the independent table client resolves the
 profile in its configured DataSource. One user cannot choose another user's profile or database
 by changing JSON. It inserts the row the first time and updates the same row later. A
 following `GET /me/` shows `status: "saved"`, suggests `/market/latest?symbol=QQQ`, focuses on
@@ -795,18 +857,19 @@ The three allowed symbols match the real instruments already used by the tutoria
 metrics match measurements this product actually publishes. This is a small but real example of
 customizing an application per user rather than merely printing an identity.
 
-The platform owns authenticated transport to the released API. Every non-`OPTIONS` route in that
-released service passes through the platform launcher, including `/market/...` and `/me/...`.
-Caller-supplied identity headers are never authentication evidence: the public gateway removes
-them, validates the release Bearer token through Django, and installs the trusted human identity.
+Every route except an `OPTIONS` preflight needs that proof, released or local: `/market/...`,
+`/me/...`, the discovery document, `/health`, and FastAPI's own `/docs` and `/openapi.json`. The
+workflow declares no public route. Caller-supplied identity headers are never authentication
+evidence: a released API takes the caller only from the signed assertion, and a local API refuses
+a request whose `X-User-UID` names anyone other than the owner of its token.
 
-The plain Uvicorn commands earlier in this checkpoint are local contract and data checks. They do
-not reproduce the deployment launcher and therefore do not prove request identity. Before the
-workflow file has been pushed and applied, local refresh metadata can also report
-`job_not_configured`; that is an honest description of this checkpoint's current platform state.
-Exercise `/market/refresh`, `/me/`, and `/me/profile` through the released platform route, or
-through the platform launcher with a real supported Bearer credential. The tutorial never invents a token, accepts a UID in
-request JSON, or installs its own authentication middleware.
+The plain Uvicorn commands earlier in this checkpoint are local contract and data checks. They show
+that the application resolves its caller and keeps each caller's preferences apart; they do not
+prove the released transport, which Checkpoint 8 checks. Before the workflow file has been pushed
+and applied, local refresh metadata can also report `job_not_configured`; that is an honest
+description of this checkpoint's current platform state. Exercise `/market/refresh` through the
+released platform route. The tutorial never invents a token, accepts a UID in request JSON, or
+reads identity headers in its own code.
 
 Checkpoint proof: discovery lists `listMarketBars`, `listMarketMetrics`, and
 `latestMarketSnapshot`, every declared query returns `core.tabular_frame@v1` with refresh metadata,
@@ -814,10 +877,10 @@ the generated OpenAPI exposes explicit refresh and status operations while both 
 WebSockets are deliberately absent from OpenAPI, the local deployment
 diagnostic makes no false claim about a deployed Environment, the released diagnostic resolves and
 cross-checks the exact CodeRepositoryBranch and Organization Environment, and the personalized area
-derives the UID from request context, saves valid preferences, and rejects caller-supplied identity
-or Environment selection. After release, separate authenticated ticket cycles prove the JobRun
-status stream and the simulated ready/start/point/stop flow; local route tests do not satisfy that
-live proof.
+derives the UID from the verified caller, saves valid preferences, and rejects caller-supplied
+identity or Environment selection. A request without a token answers `401` before any route runs.
+After release, separate authenticated ticket cycles prove the JobRun status stream and the
+simulated ready/start/point/stop flow; local route tests do not satisfy that live proof.
 
 ## Checkpoint 7 — use the API in Command Center
 
@@ -831,20 +894,25 @@ Debug API base URL: http://127.0.0.1:8001
 Secrets: none
 ```
 
-Choose **Discover contract**. The browser loads the well-known route, so it can render the three
-query operations without provider-specific frontend code. Execute `latestMarketSnapshot`, then
-`listMarketBars` and `listMarketMetrics` for SPY.
+Choose **Discover contract**. Debug Direct is deliberately browser-to-local-API and uses
+`credentials: omit`. The tutorial API allows the local Command Center development origins on port
+5173, so the browser can read the API's answer: `401`, with the detail
+`Authenticated request user could not be resolved.` This is request identity doing its job. Every
+route needs a signed-in caller, also locally, and Debug Direct sends no token. The tutorial does not
+add a token field or teach browser authentication, so it does not try to make this connection
+pass.
 
-Debug Direct is deliberately browser-to-local-API and uses `credentials: omit`. The tutorial API
-allows the local Command Center development origins on port 5173. It does not add a token field or
-teach browser authentication.
+Command Center therefore displays the data through the released API. After Checkpoint 8 releases
+it at a backend-reachable HTTPS URL, create the same connection type with **Backend Proxy**
+transport. The connection identity and operation payloads stay the same; the Command Center backend
+then owns discovery, policy, execution, and any future secret injection. Choose
+**Discover contract**: the well-known route lets Command Center render the three query operations
+without provider-specific frontend code. Execute `latestMarketSnapshot`, then `listMarketBars` and
+`listMarketMetrics` for SPY.
 
-After the API is released at a backend-reachable HTTPS URL, the same connection type can use
-**Backend Proxy** transport. The connection identity and operation payloads stay the same; the
-Command Center backend then owns discovery, policy, execution, and any future secret injection.
-
-Checkpoint proof: Command Center discovers the contract and displays the same SPY values returned
-by the direct curl requests.
+Checkpoint proof: the local Debug Direct connection receives the API's `401` instead of data, and
+after Checkpoint 8 the Backend Proxy connection discovers the contract and displays the same SPY
+values the released API returns.
 
 ## Checkpoint 8 — put one tested version online
 

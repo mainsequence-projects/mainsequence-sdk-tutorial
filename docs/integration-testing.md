@@ -45,9 +45,10 @@ operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. A stable minimum such as `mainsequence>=9.0.5` excludes `9.0.5.dev35`, so `development`
-needs a later build such as `9.0.6.devN`; stop a development refresh if no compatible dev artifact
-exists instead of silently installing stable.
+branch. `mainsequence-metatable` `0.1.20` requires `mainsequence>=9.0.6`, and a stable minimum
+such as that excludes every `9.0.6.devN` build, so `development` needs a later build such as
+`9.0.7.devN`; stop a development refresh if no compatible dev artifact exists instead of silently
+installing stable.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
@@ -60,6 +61,13 @@ Start the packaged local MetaTables API from the tutorial checkout with
 `metatables init --local` then `metatables serve --local`. In a second terminal, inspect
 `metatables --local runtime status`, explicitly initialize a fresh catalog with
 `metatables --local runtime initialize`, and confirm Local mode, SQLite and readiness.
+
+Since `mainsequence-metatable` `0.1.19` a laptop runs one local API per storage directory. The
+launcher publishes the API's address and private token in `server.json` in
+`METATABLES_LOCAL_STORAGE_DIR` (default `~/.local/share/metatables`), and `--local` and
+`configure_local_client()` read that file from any checkout. When an API is already running for
+that directory, `serve --local` prints `MetaTables API already running` and exits. Commits and
+branch switches need no API restart.
 
 Then execute the repository-owned live routine:
 
@@ -76,22 +84,30 @@ Measurement comparisons allow an absolute difference of `1e-10` in fractional un
 matching the upload format's ten-decimal precision.
 Existing preferences are preserved; a new developer receives a local default profile.
 The command refuses hosted execution, and so does `mainsequence-tutorial-data migrate`. The
-local runtime is one SQLite file per laptop, shared by every checkout and branch, so a separate
-checkout alone is not a fresh database. `METATABLES_LOCAL_STORAGE_DIR` chooses the file only
-until the API saves a selection, which it does when a runtime is initialized or a file is selected
-in Settings. The selection lives in `.local/runtime-data-sources.json` next to
-`configuration.yaml`, and the API reopens that file on every restart, whatever the variable says.
-For a fresh run, select a disposable SQLite file in Settings, or start the API with
-`--configuration` pointing at a copy of `configuration.yaml` in a disposable directory and
-`METATABLES_LOCAL_STORAGE_DIR` pointing at another empty one. Confirm the DataSource UID in
-`metatables --local runtime status` before treating a run as fresh, and never remove the
-developer's existing database.
+local runtime is one SQLite file and one API per laptop, shared by every checkout and branch, so a
+separate checkout alone is not a fresh database. `METATABLES_LOCAL_STORAGE_DIR` decides which API
+a `--local` command reaches, through the `server.json` in that directory. It also chooses the file
+a new API opens, but only until the API saves a selection, which it does when a runtime is
+initialized or a file is selected in Settings. The selection lives in
+`.local/runtime-data-sources.json` next to the `configuration.yaml` the API started with, and the
+API reopens that file on every restart, whatever the variable says.
+For a fresh run, start a separate API: export `METATABLES_LOCAL_STORAGE_DIR` pointing at an empty
+directory, and start the API with `--configuration` pointing at a copy of `configuration.yaml` in
+another disposable directory and a free `--port`. Export the same variable in every terminal of the
+run; a command without it reaches the developer's own API in the default directory. Selecting a
+disposable SQLite file in Settings also gives a fresh database, but it changes the one API that
+every checkout shares. Confirm the DataSource UID in `metatables --local runtime status` before
+treating a run as fresh, and never remove the developer's existing database.
 
 Restart the owned API and read existing rows before seeding to verify persistence separately.
 Record the exact tested client/API artifact or source snapshot: a passing unreleased checkout
 does not verify the older published wheel. Only after this local gate passes should an authorized
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
-Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand.
+Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
+push, confirm that the Environment's MetaTables API runs `0.1.19` or later; `0.1.20` matches the
+lock. The locked `0.1.20` client rejects the runtime context of an older API, so the migration Job
+would fail before it migrates anything and neither the API nor the Tutorial Helper would roll out
+(see the [design contract](design-contract.md#application-migration-execution)).
 
 `mainsequence-tutorial-test` provides five current commands:
 
@@ -136,6 +152,11 @@ checks smaller; it does not falsely replace them.
 This includes the immutable revision-0001 legacy table even though the learner no longer publishes
 to it. Hard-coding only the four current learner tables would not prove migration from zero.
 
+A backend that implements tdag-django ADR-077, which the SDK 9.0.6 skills teach, deletes a
+workflow-bound release or Job on the push whose branch head no longer declares it.
+`undeclared-releases` covers what that leaves behind: a release created outside the workflow, or
+one whose deletion the repository-event result reports as `deletion_blocked`.
+
 ## Preserved foundations
 
 Even a full teardown does not delete:
@@ -170,7 +191,9 @@ conditions hold:
 
 The runner never sends an Environment selector through CodeRepository code, never uses raw database or
 Kubernetes deletion, never disables table deletion protection, and never retries an ambiguous
-destructive call blindly.
+destructive call blindly. Since SDK 9.0.6 the SDK transport underneath it, which the MetaTables
+client also uses, never replays a write request either; a resumed run first checks whether a
+target whose delete failed still exists.
 
 A data reset affects all consumers of the confirmed DataSource, not merely this Git branch.
 Do not approve it when another branch or application still uses those tables. Use separate

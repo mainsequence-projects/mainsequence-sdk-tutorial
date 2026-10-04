@@ -209,9 +209,9 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository locks `mainsequence-metatable` `0.1.18` or newer. The `metatables` client and the
-local API it starts come from that one installed package. The [design contract](design-contract.md)
-records the published versions tested together.
+This repository requires `mainsequence-metatable` `0.1.20` or newer, and its `main` lock installs
+`0.1.20`. The `metatables` client and the local API it starts come from that one installed
+package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
 
@@ -224,6 +224,13 @@ Keep that terminal running. The installed package starts the MetaTables API; no 
 checkout or container image is needed. The checked-in `configuration.yaml` enables local
 development. Your application's models and migration files stay in this tutorial package.
 
+Your laptop runs one local MetaTables API, just as it keeps one local database. If you already
+started it from another checkout or project, `serve --local` prints
+`MetaTables API already running:` with that API's address and exits instead of starting a second
+one; keep using the running API. Its launcher keeps a private connection file in your local
+MetaTables storage folder, and every checkout's `--local` commands find the API through it.
+Committing or switching branches never requires restarting it.
+
 In a second terminal in the same checkout:
 
 ```bash
@@ -235,8 +242,9 @@ uv run metatables --local runtime status
 Before initialization, a fresh catalog reports `migration_required`. Afterwards, require
 `local_mode: true`, `dialect: sqlite`, an active DataSource, and bootstrap status `ready`.
 Initialization creates the service's own catalog. Starting the service alone does not do that.
-The `--local` flag selects the launcher's private connection; it does not itself prove that the
-service is still using SQLite, so always read the reported runtime state first.
+The `--local` flag selects the running local API through that private connection; it does not
+itself prove that the service is still using SQLite, so always read the reported runtime state
+first.
 
 The launcher manages its private token. Do not paste tokens into commands, publish its connection
 file, or point the Main Sequence SDK at the MetaTables URL. The SDK still supplies your platform
@@ -1038,9 +1046,14 @@ retrieve the live template for the exact CodeRepositoryBranch, edit the advertis
 backend's read-only workflow validator. Commit only when the response says `valid: true` with no
 errors. The backend—not the learner—owns parsing and applying the declaration.
 
-Pushing a valid workflow creates or updates what it declares. Removing a declaration later does
-not delete an existing release. A successful push also does **not** prove that an automatic update
-works; you will prove that in checkpoint 9 with a later eligible Git update and its DeploymentRun.
+Pushing a valid workflow creates or updates what it declares, and each declaration owns what it
+created. When a push of the branch's newest commit no longer declares a release or Job, because
+its declaration or its whole file was removed, the platform deletes that release or Job. Renaming
+the file or a `key` deletes the old one and creates a new one with a new UID and URL, so keep both
+names stable. The Tutorial Helper is the one exception: its Agent stays as long as some workflow
+file of the branch declares it. An invalid file deletes nothing. A successful push also does
+**not** prove that an automatic update works; you will prove that in checkpoint 9 with a later
+eligible Git update and its DeploymentRun.
 
 When that later update happens, the platform should do this:
 
@@ -1151,6 +1164,13 @@ the duplicates before continuing. The client never falls back to another Environ
 using one to bypass discovery. Never deploy a localhost URL or copy the private local connection
 file into an image.
 
+That deployment must run MetaTables `0.1.19` or later; `0.1.20` matches this repository's lock.
+Confirm its version before you push. The locked `0.1.20` client rejects the runtime description
+that older releases send, because they still report fields of a runtime switch that `0.1.19`
+removed. Against an older API the migration Job fails before it migrates anything, so neither the
+API nor the Tutorial Helper moves, and the market-pipeline Job, which follows each push on its
+own, fails at its next run.
+
 After the push, find the migration Job and read the log of its latest run:
 
 ```bash
@@ -1236,10 +1256,12 @@ That last item is something you confirm, not something you enter.
 
 ### Build independent development data
 
-Use a second checkout for `development`, and give its local API a database of its own. The local
-MetaTables runtime is one SQLite file per laptop: every checkout and branch uses that same file
-unless `METATABLES_LOCAL_STORAGE_DIR` points the API at another directory. In the development
-checkout, start a second local API with its own directory and port:
+Use a second checkout for `development`, and give it a local API and database of its own. The
+local MetaTables runtime is one SQLite file and one API per laptop: every checkout and branch uses
+the same ones unless `METATABLES_LOCAL_STORAGE_DIR` names another storage folder. That folder holds
+the API's private connection file as well as the default database, so the variable decides which
+API a `--local` command reaches, not only which file a new API opens. In the development checkout,
+start a second local API with its own folder and port:
 
 ```bash
 export METATABLES_LOCAL_STORAGE_DIR="$HOME/.local/share/metatables-tutorial-development"
@@ -1247,16 +1269,23 @@ uv run metatables init --local
 uv run metatables serve --local --port 18574 --no-open-browser
 ```
 
+Without the variable, `serve --local` works with the default folder that your `main` checkout
+uses: it prints `MetaTables API already running` and exits when `main`'s API is up, and otherwise
+starts the default API itself.
+
 Set the variable before this checkout's API starts for the first time. When you initialize the
 runtime, the API writes down which file it uses, in the checkout's private `.local/` folder, and
 reopens that same file on every restart, even if the variable later changes.
 
-Keep that terminal open. In another terminal in the same development checkout, initialize and
+Keep that terminal open. Export the same variable in every terminal you use for the development
+checkout, including one that restarts its API: without it, a `--local` command reaches the API of
+the default folder, the one your `main` checkout uses, or fails when that API is not running. In
+another terminal in the same development checkout, with the variable exported, initialize and
 migrate the API as in checkpoint 3, then run `mainsequence-tutorial-data --local seed`,
 `mainsequence-tutorial-data --local update`, and `mainsequence-tutorial-data --local read`.
 `uv run metatables --local runtime status` must report a different DataSource UID in each
 checkout. Switching branches in one checkout, or opening a second checkout without its own
-storage directory, is not evidence of separate databases.
+storage folder, is not evidence of separate databases.
 
 The table names stay the same because the product still means the same thing. Each MetaTable belongs
 to the selected DataSource. For hosted installations, configure distinct DataSources for main and

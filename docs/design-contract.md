@@ -28,24 +28,29 @@ versions and commits it actually verifies.
 
 The declared ranges are `mainsequence>=9.0.6,<10` and `mainsequence-metatable>=0.1.20,<0.2`;
 the `main` lock and runtime requirements resolve `9.0.6` and `0.1.20`, with `ms-tau-sdk`
-`1.2.14`. That lock has not yet passed the live local gate: on 2026-10-04 the `0.1.20` local API
-could not start, because it resolves the developer through the platform backend at startup and
-the backend did not answer. Offline, the lock passes Gate A, and the workflow passes a replay of
-the backend's workflow validator, including `validate_execution`. Until the live local gate runs
-again, the latest passing one is the `0.1.18` gate below. A deployment of this lock needs the
-Environment's MetaTables API on `0.1.19` or later; see
+`1.2.14`. On 2026-10-04 that lock passed the live local gate against a fresh local SQLite
+runtime initialized to MetaTables system revision `0010_cascade_targets`, with the local API
+started against the development platform backend: application revisions `0001` through `0003`,
+six active provider bindings, real Yahoo ingestion (567 market-bar and 507 market-metric rows),
+independently checked measurements, repeated updates and an instrument seed repeated without
+duplicates, a repeated `migrations upgrade head` that did not migrate again, and the
+authenticated developer's preferences. After an API restart and before any new write, the same
+DataSource still held the six active bindings, identical market rows and the saved profile. The
+deployment migration Job script, run against that runtime through `configure_local_client()`,
+reported `0003 (already current)`. The impact pre-flight and a refused instrument delete
+(`FOREIGN KEY constraint failed`, all rows kept) confirmed the
+[instrument foreign keys](#instrument-foreign-keys). The same run checked the `0.1.20` local
+API: the launcher published `server.json` in the local storage folder, a second
+`serve --local` reported `MetaTables API already running` and exited, a client from another
+checkout at the previous commit reached the same DataSource without an API restart, and a
+stopped launcher removed `server.json`. Offline, the lock also passes Gate A, and the workflow
+passes a replay of the backend's workflow validator, including `validate_execution`. A deployment
+of this lock needs the Environment's MetaTables API on `0.1.19` or later; see
 [application migration execution](#application-migration-execution).
 
-On 2026-10-03 the previous lock, `9.0.5` and `0.1.18`, passed the live local gate against a fresh
-local SQLite runtime initialized to MetaTables system revision `0010_cascade_targets`: application
-revisions `0001` through `0003`, six active provider bindings, real Yahoo ingestion,
-independently checked measurements, repeated updates and migration head, and the authenticated
-developer's preferences. After an API restart and before any new write, the same DataSource still
-held the six active bindings, the market rows and the saved profile. The deployment migration Job
-script, run against that runtime, reported `already current`. The impact pre-flight and a refused
-instrument delete confirmed the
-[instrument foreign keys](#instrument-foreign-keys). The platform and Command Center items in the
-list above were not re-checked on that date.
+The previous lock, `9.0.5` and `0.1.18`, passed the same live local gate on 2026-10-03, without
+the `0.1.20` local API checks. The platform and Command Center items in the list above were not
+re-checked on either date.
 Passing this live local gate does not verify hosted deployments, branch delivery, database-specific
 permissions, WebSocket gateways or agent communication.
 

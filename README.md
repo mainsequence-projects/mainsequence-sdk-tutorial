@@ -59,6 +59,13 @@ obtains a one-time platform ticket for the exact path, then either observes trus
 JobRun status or starts and stops a bounded simulated-price stream for a live graph and recent-price
 table. WebSocket support does not add another workflow resource or a second deployment.
 
+The API installs the Main Sequence SDK's request identity itself, once, where
+`api/tutorial_api/main.py` creates the app, and its routes read the caller with
+`User.get_logged_user()`. Every route then needs a verified caller: a released API checks the
+caller assertion that Main Sequence signs for it, and a local API checks the request's own Bearer
+token, which `mainsequence auth token` supplies for `curl`. The platform launcher refuses to serve
+a FastAPI app that has not installed it.
+
 The CodeRepository is also enriched with CodeRepository-local Main Sequence skills. Those skills tell a coding
 agent which current platform and SDK contracts govern FastAPI releases,
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters

@@ -51,6 +51,15 @@ of this lock needs the Environment's MetaTables API on `0.1.19` or later; see
 The previous lock, `9.0.5` and `0.1.18`, passed the same live local gate on 2026-10-03, without
 the `0.1.20` local API checks. The platform and Command Center items in the list above were not
 re-checked on either date.
+
+On 2026-10-04 the API adopted the SDK `9.0.6` [request identity](#request-identity) that the platform launcher requires before it serves any FastAPI app; without it, every new API
+revision stopped at startup with `Application request identity is not installed`. Repository
+tests cover the installed declaration, caller resolution and rejection in both modes, and the
+WebSocket identity contract. The launcher's startup checks accepted the app in a simulated
+hosted environment, and local-mode resolution was checked against the development backend. No
+hosted deployment of this change has been observed. Released HTTP requests also depend on the
+platform gateway forwarding the signed caller assertion, which is a platform rollout outside
+this repository.
 Passing this live local gate does not verify hosted deployments, branch delivery, database-specific
 permissions, WebSocket gateways or agent communication.
 
@@ -560,8 +569,8 @@ supported refresh states are `not_needed`, `started`, `already_running`, `recent
 `POST /market/refresh` is intentionally different from the conditional query path: an
 authenticated caller explicitly asks for a run, so fresh data does not suppress it. Active-run
 deduplication still applies. The response names the requesting human from
-`request.state.user_uid` and `request.state.user`, but the API's runtime SDK session performs the
-branch-owned Job operation. The request accepts no user UID, Job UID, CodeRepositoryBranch UID,
+`User.get_logged_user()`, resolved before any work starts, but the API's runtime SDK session
+performs the branch-owned Job operation. The request accepts no user UID, Job UID, CodeRepositoryBranch UID,
 Organization Environment UID, or platform credential. For this low-cost tutorial endpoint, the
 route authorization policy is that every platform-authenticated caller allowed to invoke the
 tutorial API may request its refresh.
@@ -586,9 +595,11 @@ caller may supply the public JobRun UID returned by the API, but never supplies 
 CodeRepositoryBranch UID, Organization Environment UID, user UID, credential, or ticket in an
 application message.
 
-Main Sequence authenticates the WebSocket before CodeRepository code runs. The runtime places the
-human on `websocket.state.user` and `websocket.state.user_uid`, just as it places HTTP identity on
-request state. The application installs no authentication middleware and parses no identity or
+Main Sequence authenticates the WebSocket before CodeRepository code runs: the gateway validates
+and consumes the ticket and forwards the human in its trusted identity headers. The application's
+[request identity](#request-identity) binds that human for the life of the connection and closes a
+connection that arrives without a valid identity before the route runs. The route reads the human
+with `User.get_logged_user()`, the same call the HTTP routes use, and parses no identity or
 authorization header. Browser clients obtain a short-lived, one-time ticket from the platform for
 the exact FastAPI release, browser Origin, and WebSocket path. The ticket travels as the reserved
 WebSocket subprotocol and must never be placed in a URL, query string, event body, log, or tutorial
@@ -662,37 +673,61 @@ data therefore reports `unavailable` and tells the learner to run
 `scripts/market_pipeline_launcher.py` locally. Local code never invents a branch or activates a
 runtime environment from request input.
 
-The local direct-debug flow is deliberately unauthenticated from the browser, uses no declared
-secrets, and allows only the documented local Command Center development origins. The API process
-uses its own CodeRepository SDK context for governed reads. Browser code never receives `.env`, an SDK
-token, or Command Center-managed secret.
+### Request identity
 
-The `/me/` application area teaches a separate concept without changing that Command Center flow.
-Main Sequence already authenticates the human request. The public gateway validates the FastAPI
-release credential and the platform launcher installs trusted
-`request.state.user` and canonical string `request.state.user_uid` before CodeRepository routes run.
-Application code does not import or install request-identity middleware, parse headers, implement
-login, or choose between local and deployed identity modes. The tutorial never uses a numeric
-`user_id`.
+The application verifies who is calling; the platform supplies the proof.
+`api/tutorial_api/main.py` calls `mainsequence.server.fastapi.install_request_identity(app)`
+exactly once, where it creates the app, and every route that needs the caller reads it with
+`User.get_logged_user()` (SDK `9.0.6`). The SDK, not route code, chooses the mode from
+the deployment's environment:
+
+- a released service runs in `assertion` mode. The public gateway validates the FastAPI release
+  credential, Main Sequence signs a caller assertion for the exact release and Environment (EdDSA, at
+  most five minutes, no username), and the SDK verifies it against the trusted issuer and public
+  keys that the deployment projects. A UID header is not proof and is never a fallback;
+- without deployment markers the API runs in `local` mode and validates the request's own
+  `Authorization: Bearer` token against `MAINSEQUENCE_ENDPOINT/api/v1/users/me/`; an
+  `X-User-UID` that names someone else is rejected. A deployment cannot select local mode;
+- WebSockets keep the gateway's ticket and identity-header contract, and the human stays bound
+  for the life of the connection.
+
+Missing or invalid proof is `401` and unavailable verification is `503`, both before route code
+runs; a WebSocket without a valid identity is closed with `1008`. Neither the API's own SDK session
+nor an identity header ever stands in for the caller. Every route except an `OPTIONS` preflight
+requires a caller, including `/health`, discovery, `/docs`, and `/openapi.json`, because the
+workflow declares no `public_ingress`. Before serving, the platform launcher requires
+`app.state.mainsequence_request_identity` to declare `installed`, the mode the deployment expects,
+and a `public_ingress` equal to the deployment's `FASTAPI_PUBLIC_INGRESS`; it refuses the app
+otherwise. Route code does not parse identity headers or implement login, and the tutorial never
+uses a numeric `user_id`.
+
+The local direct-debug flow uses no declared secrets and allows only the documented local Command
+Center development origins. The CORS middleware wraps request identity, so the browser can read the
+API's answer, and that answer is `401`: Debug Direct sends no credential, and the scope boundaries
+exclude authentication tokens in browsers. Command Center therefore executes the query operations
+through Backend Proxy against the released API. The API process uses its own CodeRepository SDK
+context for governed reads; that session never stands in for the caller. Browser code never
+receives `.env`, an SDK token, or Command Center-managed secret.
 
 The `mainsequence_sdk_tutorial__user_profile` MetaTable stores only application-owned fields:
 `experience_level`, `preferred_symbol`, `preferred_metric`, and `updated_at`, keyed by the public
 `user_uid`. It does not copy email, organization, permissions, account profile, release owner, or
 runtime identity. The application behavior is exact:
 
-- `GET /me/` derives the UID from request context and returns documented defaults when no row
-  exists; reading does not create data;
+- `GET /me/` derives the UID from `User.get_logged_user()` and returns documented defaults when no
+  row exists; reading does not create data;
 - `PUT /me/profile` accepts the three preference fields and rejects `user_uid` as an extra field;
-- the write is an idempotent upsert whose key always comes from `request.state.user_uid`;
+- the write is an idempotent upsert whose key always comes from the verified caller's UID;
 - both operations compile SQL against the table's resolved physical binding and actual dialect,
   with an explicit DataSource UID and a predicate on the authenticated user's UUID. A caller cannot select another
   user's row through request input;
 - the response shows how preferred symbol, metric, and explanation level customize an application.
 
-The personalization routes live on the same FastAPI application as the market routes. In a
-released service, the platform launcher authenticates every non-`OPTIONS` route. Plain local
-Uvicorn remains only a contract/data development check and is not evidence that deployed request
-identity works. This is an application-personalization lesson, not an authentication tutorial.
+The personalization routes live on the same FastAPI application as the market routes, behind the
+same request identity. Plain local Uvicorn is a contract/data development check: it shows that the
+application resolves its caller from a Bearer token and scopes preferences to that caller, not that
+the released transport works. This is an application-personalization lesson, not an
+authentication tutorial.
 
 `deploymentContext` is a tutorial diagnostic, not a Command Center query operation. Git repository
 identity, attached branch, and exact commit resolve one registered CodeRepositoryBranch through the SDK;
@@ -709,6 +744,8 @@ questions. `/me/` answers “Who is making this request?” while `/deployment-c
 operational partition is serving it?” Human identity never selects data scope. CodeRepositoryBranch and
 Environment identity never replace per-user authorization.
 
+### Command Center contract pins
+
 Before a Command Center contract pin is changed, the maintenance run must:
 
 1. record the exact new Git commit;
@@ -716,7 +753,7 @@ Before a Command Center contract pin is changed, the maintenance run must:
 3. compile the selected schemas with JSON Schema draft 2020-12;
 4. accept every selected valid fixture and reject every selected invalid fixture;
 5. validate the tutorial's discovery and all response bodies;
-6. execute the local direct-debug flow in the actual Command Center frontend.
+6. execute the Backend Proxy flow against a released API in the actual Command Center frontend.
 
 ## Consumer contract
 
@@ -881,7 +918,7 @@ portion required for the product and links advanced detail outside the required 
 | 4 | Source and transformation TimeIndexTableUpdater dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
 | 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented JobRun and simulated-price WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
-| 7 | Command Center direct-debug connection | Actual frontend discovers and executes all three query operations |
+| 7 | Command Center connection | Local Debug Direct receives the API's `401`; after release, Backend Proxy in the actual frontend discovers and executes all three query operations |
 | 8 | Revision, image, deployment migration Job, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, migration JobRun, successful API-triggered run, resources, and the single FastAPI release; the migration JobRun succeeded before both deployments; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches, explicit separate MetaTables connections, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; verified distinct DataSources before profile/market isolation claims; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change |
 | 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and Tau tool use | CLI and three strict Tau tools return equivalent canonical evidence; runtime loads the extension without diagnostics; deployed helper answers through semantic tool calls without claiming documentation is live state |
@@ -921,13 +958,17 @@ without Gates B through F, all of which require the configured backend or deploy
   the runtime branch's tutorial Job, and emits the documented application events;
 - the simulated-price WebSocket is also absent from OpenAPI, accepts only strict start/stop commands,
   emits chart-and-table points, and enforces its bounded close behavior;
-- route tests inject the same trusted WebSocket user state supplied by the platform and prove that
-  CodeRepository code installs no identity middleware or credential parsing;
-- the personalization area resolves the platform request user, returns defaults without writing,
+- route tests run through the installed request identity: the app installs it exactly once,
+  its declaration matches what the launcher requires in local and released modes, released routes
+  accept only a valid signed caller assertion and local routes only a Bearer token the platform
+  validates, every HTTP route answers `401` without proof, identity headers never replace or
+  rename the caller, WebSockets keep the gateway identity contract, and route code parses no
+  credential;
+- the personalization area resolves the verified caller, returns defaults without writing,
   persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
 - `/deployment-context` resolves the current CodeRepositoryBranch from Git, derives the Environment from
   that branch, and exposes no selector;
-- Command Center direct-debug discovery and each operation execute in the real frontend.
+- Command Center Debug Direct against the local API receives the API's `401` instead of data.
 
 ### Gate D — versioned operation
 
@@ -942,6 +983,9 @@ without Gates B through F, all of which require the configured backend or deploy
   no new run: it is either `fresh/not_needed` or, across a closed-market gap,
   `stale/recently_succeeded`;
 - released API discovery and responses still validate;
+- the released API answers `401` to a request without a caller, `/me/` names the authenticated
+  human with a null username, and Command Center Backend Proxy discovers and executes each query
+  operation in the real frontend;
 - the stable FastAPI release completes one authenticated WebSocket ticket, upgrade, message, and
   close cycle for the API-triggered JobRun; local ASGI tests or a successful DeploymentRun alone do
   not satisfy this live proof;

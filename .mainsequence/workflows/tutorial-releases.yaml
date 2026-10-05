@@ -34,6 +34,10 @@ resources:
       enabled: true
       tag_regex: null
     revision_retention_count: 3
+  access:
+    resources:
+    - key: tutorial-market-pipeline-job
+      level: edit
 - key: tutorial-harness-agent
   kind: harness_agent
   spec:
@@ -49,3 +53,7 @@ resources:
       enabled: true
       tag_regex: null
     revision_retention_count: 3
+  access:
+    resources:
+    - key: tutorial-fastapi-release
+      level: view

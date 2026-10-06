@@ -21,6 +21,14 @@ teardown algorithm.
 Every evaluation starts by contacting the configured backend. Local code checks and ordinary CI
 are not tutorial evaluation evidence and satisfy no live checkpoint.
 
+Inventory has two explicit coverage scopes. The default `--scope full` contacts both Main Sequence
+and the resolved MetaTables API. `--scope deployments` contacts Main Sequence only, so an
+unavailable data service does not prevent removal of tutorial deployments. It records
+`data_inventory_status: "not_checked"`; it never interprets an unavailable service as no tables.
+The scope is part of the inventory hash and cannot change while a plan resumes. A deployment-only
+inventory cannot authorize the `data`, `branch`, or `full` profile or pass rebuilt-tutorial
+acceptance. Full teardown still requires live table inventory and its separate storage confirmations.
+
 ## SDK release channels
 
 The two branches intentionally exercise different releases of the two platform/agent libraries:
@@ -216,6 +224,39 @@ Inspect `inventory-before.json`. It contains only public resource identities and
 configuration facts. It must never contain tokens, headers, runtime-access credentials, provider
 credentials, or `.env` contents.
 
+If MetaTables is unavailable and the immediate goal is deployment cleanup, take an explicitly
+narrower inventory and plan:
+
+```bash
+uv run mainsequence-tutorial-test inventory \
+  --scope deployments --code-repository-root . --output-dir "$RUN_DIR"
+uv run mainsequence-tutorial-test plan \
+  --inventory "$RUN_DIR/inventory-before.json" \
+  --profile deployments --output-dir "$RUN_DIR"
+```
+
+Apply it with the same exact confirmations below. The runner restores its scope from the sealed
+plan; there is no flag to widen it during deletion. Afterwards report deployments removed and
+tables **not checked**, not "everything removed". When MetaTables recovers, take a new full
+inventory in a new run directory and plan the remaining data reset.
+
+Use the SDK's existing saved session. Loading `.env` is optional configuration, not a requirement
+to put tokens in that file. If old credential lines override a usable saved session, the supported
+`mainsequence refresh-token` command renews that session and removes those obsolete lines without
+printing token values. A login or permission failure blocks live execution; do not bypass it.
+
+The read-only live cleanup preflight exercises real backend discovery, snapshot serialization,
+profile selection, partial-coverage rejection and rejection of an altered plan:
+
+```bash
+TUTORIAL_LIVE_TESTS=1 uv run pytest tests/live/test_teardown_inventory.py -m live
+```
+
+Run it separately in both checkouts. Without that opt-in it is skipped, never passed. It uses
+neither mocked clients nor synthetic inventories. The subsequent confirmed teardown command is
+the live destructive test of deletion and resume; the preflight alone does not prove those writes.
+Inventory schema 6 seals coverage. Regenerate older inventories and plans before using this runner.
+
 ## Generate a dry-run plan
 
 ```bash
@@ -239,6 +280,14 @@ dependent provider table → parent table → Alembic registry
 
 Deletion of a ResourceRelease may remove its generated Job. The later Job action then records
 `already_absent`; it does not treat the documented cascade as a failure.
+
+The current `agent` selector inventories the Harness Agent's release, not the separate durable
+Agent identity. Direct release deletion can clear that identity's runtime binding without deleting
+the Agent itself. Verify Agent absence separately before calling a reset complete, using fresh
+authorized discovery and exact branch ownership; record denied or unavailable discovery as blocked.
+Never assume release absence proves Agent absence or hand-delete around the runner's safety gates.
+Complete Agent-identity teardown coverage remains a required runner extension before a full
+cold-reset result can be certified.
 
 Provider-owned MetaTables require the MetaTables client's explicit confirmed cascade-delete operation because
 Alembic owns their schema lifecycle. The runner enables only the schema-management override for
@@ -277,6 +326,10 @@ repeat earlier deletes merely to bypass it.
 After the owner fix is available, run the same command with the same plan and run directory. The
 runner verifies that completed targets remain absent and resumes from the first unfinished action.
 A second execution after success is a safe no-op.
+
+An action list is re-derived from the sealed inventory and selected profile before any deletion.
+Rehashing a manually shortened or expanded action list does not authorize it. Deployment-only
+cleanup retains every active-run, identity, clean-worktree, hash, ownership and confirmation gate.
 
 ## Rebuild through the canonical platform workflow
 
@@ -400,6 +453,19 @@ default or another model. Inventory, API, Job, WebSocket, data, and other checks
 that do not execute an agent have no model selection.
 
 ## Two-branch completion sequence
+
+For each branch, record declared-access application separately from runtime behavior. Verify the
+API workload can run the named market Job and reach the MetaTables service, while the Tutorial
+Helper has only its declared read-only branch access. Test a denied action against a designated
+unshared test target in an authorized test Environment; never select an unrelated user's resource.
+Record that target, the principal and the expected denial without leaking credentials. If there
+is no authorized negative-test target, mark that check blocked rather than assuming least privilege.
+
+Keep separate receipts for workflow validation/application, exact-commit image preparation,
+migration JobRun, each release activation, runtime access after scale-to-zero, the first real-data
+JobRun, HTTP caller/preferences operations, both WebSocket examples, and each branch's fresh A2A
+session with semantic `tutorial_*` calls. A successful deployment or inventory count does not
+satisfy the other checks. Do not execute model calls merely to inspect or tear down deployments.
 
 Use clean independent worktrees when practical:
 

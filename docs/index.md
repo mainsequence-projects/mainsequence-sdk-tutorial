@@ -546,13 +546,11 @@ Do not execute the POST against your local API. It records you, the caller resol
 token, as the requester, and it asks Main Sequence to start this branch's real market Job. You run
 and watch that platform work in Checkpoint 8, through the released API.
 
-After Checkpoint 8 releases the API, use **Try it out → Execute** from the released `/docs` page or
-call the released authenticated route:
-
-```bash
-curl -X POST <RELEASE_URL>/market/refresh
-curl <RELEASE_URL>/market/refresh/status
-```
+After Checkpoint 8 releases the API, use an authenticated platform connection to call
+`POST /market/refresh`, followed by `GET /market/refresh/status`. Command Center's Backend Proxy
+is one such connection. For a programmatic client, ask Main Sequence for this release's runtime
+access, wait for permission to send the request, and use the returned URL and credential together.
+The credential belongs to that release; the local `$TOKEN` above is not its replacement.
 
 The POST deliberately requests a run even when data is fresh, while still reusing an active run.
 The status route reads the latest JobRun and never starts one. Together, these routes demonstrate
@@ -933,6 +931,48 @@ Before the commands, meet the objects involved:
 These objects stay separate so you can answer practical questions: Which code is online? Did the
 daily update run? Did it succeed? Did the API move to a newer version?
 
+### Give each running component the access it needs
+
+There are two people to keep apart: **you**, the signed-in person using the API, and a
+**workload User**, the platform identity used by a running program. The API can display your
+name and save your preferences, while its workload User asks the platform to run the market Job.
+Seeing your own profile does not automatically give that program permission to run a Job.
+
+The workflow records those permissions beside the component that needs them. This is part of the
+saved application design, so the same permissions can be checked again on each push:
+
+```yaml
+- key: tutorial-fastapi-release
+  kind: fastapi
+  access:
+    branch: view
+    branches:
+    - repository: MetaTables
+      level: view
+    resources:
+    - key: tutorial-market-pipeline-job
+      level: edit
+  spec:
+    source_path: api/tutorial_api/main.py
+```
+
+`access` sits beside `spec`, not inside it. `branch: view` allows read-only inspection of the
+API's own branch. The `MetaTables` entry lets its workload reach that repository's service in the
+same Organization Environment. The Job entry allows it to start the one named market Job;
+it does not grant edit access to the whole branch. The pipeline and migration Job also declare
+MetaTables service access. The Tutorial Helper declares only read-only access to its own branch.
+
+The Environment comes from the branch; `MetaTables` must be the actual, case-sensitive repository
+name available there. Separately, that service resolves the **DataSource**, the storage holding
+the table rows. Permission to reach a service neither selects a different database nor grants
+permission to every table operation. Verify the active DataSource and the permitted operations.
+
+The person publishing the change must be allowed to grant the declared access. If the platform
+reports `declared_access_not_granted`, read the named entry and its reason: for example, a missing
+repository in this Environment is `not_found`. Correct the entry or obtain the access, then
+publish again. Repeating the push does not create permission. Removing an entry on a later push
+removes the grant managed by that declaration.
+
 ### Why the released API updates automatically
 
 The FastAPI service is the shared doorway to the data. After a tested update is published, the
@@ -987,6 +1027,11 @@ therefore declares one recurring Job beside the releases:
 ```yaml
 - key: tutorial-market-pipeline-job
   kind: job
+  access:
+    branch: view
+    branches:
+    - repository: MetaTables
+      level: view
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
     description: Fetches daily market data and derives the tutorial's 20-session analytics.
@@ -1070,8 +1115,18 @@ Each branch version contains one application release declaration:
 ```yaml
 - key: tutorial-fastapi-release
   kind: fastapi
+  access:
+    branch: view
+    branches:
+    - repository: MetaTables
+      level: view
+    resources:
+    - key: tutorial-market-pipeline-job
+      level: edit
   spec:
     source_path: api/tutorial_api/main.py
+    min_scale: 0
+    public_ingress: []
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
@@ -1146,6 +1201,42 @@ A **DeploymentRun** is the receipt for one deployment attempt. It records which 
 targeted, which exact Git commit was selected, why the attempt started, and whether it succeeded.
 The Organization Environment is not what gets deployed; only the branch-owned API release moves to
 a newer code version.
+
+### Read the deployment receipts before testing the application
+
+One push starts a sequence, not one all-purpose success signal:
+
+| Check | What it proves |
+|---|---|
+| Workflow validation | The declaration matches the platform's current schema |
+| Repository processing | Main Sequence received the pushed commit, granted the declared access and applied its workflow |
+| Image preparation | The runnable package contains that exact saved version |
+| Migration JobRun | The hosted table schema is ready for that version |
+| Release DeploymentRun and active revision | The API or helper moved to that version |
+| Runtime access and application response | An authorized caller can use the activated service |
+| Market-pipeline JobRun and table query | The observations and measurements actually exist |
+
+Inspect the workflow's named steps and the JobRun or DeploymentRun each step references. A failed
+`migrate` step prevents the API and helper deployment steps from running; diagnose that JobRun
+before publishing another change. A ready API can still have empty tables because schema migration
+does not fetch Yahoo observations. That is why the first market update is a separate proof.
+
+### Let an idle service sleep
+
+The API and helper use `min_scale: 0`: the platform may stop their idle runtime and wake it when
+someone asks to use it. This is the economical tutorial default. A successful deployment receipt
+does not mean a process stays running forever.
+
+Before a released HTTP request, the client asks Main Sequence for runtime access. If the result is
+`waking`, wait for the backend's suggested delay and ask again, within a bounded wait. Send the
+application request only when `can_request` is true, using the returned URL and its matching
+credential without displaying or saving that credential. A denied or failed result is not a
+successful wake-up. Browser clients use the platform connection; WebSocket clients still obtain
+a fresh ticket for the exact route and Origin.
+
+Changing `min_scale` to `1` keeps at least one instance warm and incurs ongoing compute cost.
+It changes idle behavior, not access rights, deployment success, or data freshness. If you choose
+that trade-off, change the workflow, validate it, and publish it like any other saved setting.
 
 Do not combine a successful Job from an older commit with API evidence from a newer
 one. The pushed commit, image provenance, Job, CodeRepository resources, and releases must describe one
@@ -1411,12 +1502,10 @@ the exact-commit indexed resource and builds the verified development image for 
 pushed commit. Repository processing creates or updates the development FastAPI release with the
 automatic-redeployment policy that this branch's workflow file declares.
 
-Open the development FastAPI URL and inspect:
-
-```bash
-curl <DEVELOPMENT_FASTAPI_URL>/deployment-context
-curl '<DEVELOPMENT_FASTAPI_URL>/market/latest?symbol=SPY'
-```
+Use the authenticated platform connection for the development API to inspect
+`GET /deployment-context` and `GET /market/latest?symbol=SPY`. Its runtime-access URL and
+credential must belong to that development release, not the main release. Wait for a sleeping
+runtime to become available before comparing responses.
 
 The first response should contain the important parts below:
 
@@ -1703,8 +1792,11 @@ The versioned deployment intent lives beside the branch's Job and application AP
 ```yaml
 - key: tutorial-harness-agent
   kind: harness_agent
+  access:
+    branch: view
   spec:
     source_path: api/tau/main.py
+    min_scale: 0
     llm_provider: openai-codex
     llm_model: gpt-5.5
     llm_thinking: medium
@@ -1747,6 +1839,25 @@ The declaration and deployment are separate proofs even though one workflow conn
 local files prove the source definition. The indexed Tau resource, applied workflow, ready project
 image, successful Harness Agent DeploymentRun, and runtime Agent Card prove the deployed platform
 surface.
+
+### Understand whose model credentials a session uses
+
+The provider and model in the workflow select how the helper answers; they do not name a
+credential or its owner. In a normal A2A conversation, Main Sequence resolves the configured
+provider credential for the person who created the AgentSession. Test the helper in one fresh
+session per branch and record the actual provider and model used.
+
+Some other applications make model calls as their workload User, outside that session path.
+For that design, a workflow can share a configured credential through `access.model_providers`:
+a built-in provider is selected by its `provider` and the configured credential's exact
+`custom_id`; a custom endpoint is selected by its provider identifier. Discover the actual
+configured entry before declaring it.
+
+Such a share gives the runtime access to the credential, and usage is billed to its owner.
+Later pushes can change the code receiving it; trust the people who can publish that code.
+Removing the share stops future delivery but cannot recall credentials already delivered.
+This documentation helper makes its model calls through AgentSessions, so its workflow contains
+the read-only branch grant it needs, rather than adding an unrelated provider-credential share.
 
 After those checks pass, open [Main Sequence](https://main-sequence.app) to interact with the
 Tutorial Helper. The repository workflow remains the durable deployment instruction even if the

@@ -10,7 +10,12 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
+
+
+class InventoryScope(StrEnum):
+    FULL = "full"
+    DEPLOYMENTS = "deployments"
 
 
 class ResourceKind(StrEnum):
@@ -111,6 +116,7 @@ class Inventory:
     git_dirty: bool
     backend_origin: str
     resources: tuple[InventoryResource, ...]
+    scope: InventoryScope = InventoryScope.FULL
     active_job_run_uids: tuple[str, ...] = ()
     active_deployment_run_uids: tuple[str, ...] = ()
     created_at: str = dataclasses.field(default_factory=utc_now)
@@ -119,6 +125,7 @@ class Inventory:
     def stable_dict(self) -> dict[str, Any]:
         return {
             "schema_version": self.schema_version,
+            "scope": self.scope.value,
             "code_repository_uid": self.code_repository_uid,
             "code_repository_name": self.code_repository_name,
             "repository": self.repository,
@@ -162,6 +169,7 @@ class Inventory:
             resources=tuple(
                 InventoryResource.from_dict(resource) for resource in value.get("resources", [])
             ),
+            scope=InventoryScope(value.get("scope", "full")),
             active_job_run_uids=tuple(str(uid) for uid in value.get("active_job_run_uids", [])),
             active_deployment_run_uids=tuple(
                 str(uid) for uid in value.get("active_deployment_run_uids", [])

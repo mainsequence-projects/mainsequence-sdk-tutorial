@@ -23,6 +23,7 @@ from .models import (
     utc_now,
     write_json,
 )
+from .planner import build_teardown_plan
 
 SUCCESS_STATUSES = frozenset({ActionStatus.DELETED, ActionStatus.ALREADY_ABSENT})
 
@@ -103,6 +104,9 @@ def _validate_confirmation(
     confirm_data_source_uid: str | None = None,
 ) -> None:
     inventory = plan.inventory
+    canonical_plan = build_teardown_plan(inventory, plan.profile)
+    if plan.stable_dict() != canonical_plan.stable_dict():
+        raise ValueError("Teardown actions do not match the canonical profile and inventory.")
     for action in plan.actions:
         if action.resource.kind is ResourceKind.META_TABLE and (
             confirm_metatables_api != action.resource.metadata.get("api_endpoint")
@@ -140,6 +144,7 @@ def _validate_live_state(
         "organization_environment_uid",
         "git_commit",
         "backend_origin",
+        "scope",
     )
     for field in identity_fields:
         if getattr(current, field) != getattr(original, field):
@@ -287,6 +292,7 @@ def execute_teardown_plan(
                     output_dir / "run.json",
                     {
                         "status": "blocked",
+                        "inventory_scope": plan.inventory.scope.value,
                         "plan_hash": plan.plan_hash,
                         "failed_action": result.to_dict(),
                     },
@@ -294,6 +300,7 @@ def execute_teardown_plan(
                 raise
 
         after = adapter.snapshot()
+        _validate_live_state(plan, after, completed)
         _verify_final_state(plan, after)
         write_json(output_dir / "inventory-after.json", after.to_dict())
         write_json(
@@ -301,6 +308,10 @@ def execute_teardown_plan(
             {
                 "status": "teardown_complete",
                 "profile": plan.profile.value,
+                "inventory_scope": after.scope.value,
+                "data_inventory_status": (
+                    "checked" if after.scope.value == "full" else "not_checked"
+                ),
                 "plan_hash": plan.plan_hash,
                 "inventory_before_hash": plan.inventory.inventory_hash,
                 "inventory_after_hash": after.inventory_hash,

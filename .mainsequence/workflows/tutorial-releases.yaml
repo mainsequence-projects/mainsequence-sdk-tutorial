@@ -3,6 +3,11 @@ name: mainsequence-sdk-tutorial-main
 resources:
 - key: tutorial-market-pipeline-job
   kind: job
+  access:
+    branch: view
+    branches:
+    - repository: MetaTables
+      level: view
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
     description: Fetches daily market data and derives the tutorial's 20-session analytics.
@@ -21,6 +26,11 @@ resources:
         timezone: UTC
 - key: tutorial-migration-job
   kind: job
+  access:
+    branch: view
+    branches:
+    - repository: MetaTables
+      level: view
   spec:
     name: MainSequence SDK Tutorial - Migrations
     description: Applies the tutorial's MetaTables migrations before the API and Tutorial Helper roll out.
@@ -34,8 +44,18 @@ resources:
       tag_regex: null
 - key: tutorial-fastapi-release
   kind: fastapi
+  access:
+    branch: view
+    branches:
+    - repository: MetaTables
+      level: view
+    resources:
+    - key: tutorial-market-pipeline-job
+      level: edit
   spec:
     source_path: api/tutorial_api/main.py
+    min_scale: 0
+    public_ingress: []
     cpu_request: '0.25'
     memory_request: '0.5'
     spot: false
@@ -49,8 +69,11 @@ resources:
     revision_retention_count: 3
 - key: tutorial-harness-agent
   kind: harness_agent
+  access:
+    branch: view
   spec:
     source_path: api/tau/main.py
+    min_scale: 0
     llm_provider: openai-codex
     llm_model: gpt-5.5
     llm_thinking: medium

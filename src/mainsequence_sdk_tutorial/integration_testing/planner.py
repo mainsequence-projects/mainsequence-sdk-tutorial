@@ -9,6 +9,7 @@ from .models import (
     Component,
     Inventory,
     InventoryResource,
+    InventoryScope,
     PlanAction,
     ResourceKind,
     TeardownPlan,
@@ -62,6 +63,8 @@ def _validate_inventory(inventory: Inventory) -> None:
             raise ValueError(f"Inventory contains duplicate resource UID {resource.uid}.")
         seen.add(resource.uid)
         if resource.kind is ResourceKind.META_TABLE:
+            if inventory.scope is InventoryScope.DEPLOYMENTS:
+                raise ValueError("Deployment-only inventory cannot contain table resources.")
             if resource.code_repository_branch_uid or resource.organization_environment_uid:
                 raise ValueError(
                     "MetaTables catalog resources do not have platform branch ownership."
@@ -121,6 +124,11 @@ def build_teardown_plan(inventory: Inventory, profile: TeardownProfile) -> Teard
 
     _validate_inventory(inventory)
     selected_components = PROFILE_COMPONENTS[profile]
+    if inventory.scope is InventoryScope.DEPLOYMENTS and Component.DATA in selected_components:
+        raise ValueError(
+            "This profile requires a full inventory including the live MetaTables API. "
+            "Deployment-only inventory cannot authorize data, branch, or full teardown."
+        )
     selected = [
         resource for resource in inventory.resources if resource.component in selected_components
     ]

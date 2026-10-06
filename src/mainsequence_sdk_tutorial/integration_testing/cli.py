@@ -9,7 +9,7 @@ from pathlib import Path
 from mainsequence_sdk_tutorial.table_connection import configure_tutorial_tables
 
 from .acceptance import acceptance_report
-from .models import Inventory, TeardownPlan, TeardownProfile, read_json, write_json
+from .models import Inventory, InventoryScope, TeardownPlan, TeardownProfile, read_json, write_json
 from .planner import build_teardown_plan
 from .runner import execute_teardown_plan
 from .sdk_adapter import SDKIntegrationAdapter
@@ -19,12 +19,14 @@ def _print(value: dict) -> None:
     print(json.dumps(value, indent=2, sort_keys=True))
 
 
-def _adapter(code_repository_root: str) -> SDKIntegrationAdapter:
-    return SDKIntegrationAdapter(Path(code_repository_root))
+def _adapter(
+    code_repository_root: str, scope: InventoryScope = InventoryScope.FULL
+) -> SDKIntegrationAdapter:
+    return SDKIntegrationAdapter(Path(code_repository_root), scope=scope)
 
 
 def _inventory(args: argparse.Namespace) -> int:
-    inventory = _adapter(args.code_repository_root).snapshot()
+    inventory = _adapter(args.code_repository_root, InventoryScope(args.scope)).snapshot()
     output_dir = Path(args.output_dir)
     path = output_dir / "inventory-before.json"
     write_json(path, inventory.to_dict())
@@ -38,6 +40,10 @@ def _inventory(args: argparse.Namespace) -> int:
             "code_repository_branch_uid": inventory.code_repository_branch_uid,
             "organization_environment_uid": inventory.organization_environment_uid,
             "resource_count": len(inventory.resources),
+            "inventory_scope": inventory.scope.value,
+            "data_inventory_status": (
+                "checked" if inventory.scope is InventoryScope.FULL else "not_checked"
+            ),
             "active_job_run_uids": list(inventory.active_job_run_uids),
             "active_deployment_run_uids": list(inventory.active_deployment_run_uids),
             "git_dirty": inventory.git_dirty,
@@ -57,6 +63,7 @@ def _plan(args: argparse.Namespace) -> int:
             "status": "plan_complete",
             "path": str(path),
             "profile": plan.profile.value,
+            "inventory_scope": inventory.scope.value,
             "code_repository_uid": inventory.code_repository_uid,
             "branch": inventory.repository_branch,
             "backend_origin": inventory.backend_origin,
@@ -84,7 +91,7 @@ def _teardown(args: argparse.Namespace) -> int:
     plan = TeardownPlan.from_dict(read_json(Path(args.plan)))
     after = execute_teardown_plan(
         plan,
-        _adapter(args.code_repository_root),
+        _adapter(args.code_repository_root, plan.inventory.scope),
         Path(args.output_dir),
         confirm_code_repository_uid=args.confirm_code_repository_uid,
         confirm_backend_origin=args.confirm_backend_origin,
@@ -96,6 +103,10 @@ def _teardown(args: argparse.Namespace) -> int:
         {
             "status": "teardown_complete",
             "profile": plan.profile.value,
+            "inventory_scope": after.scope.value,
+            "data_inventory_status": (
+                "checked" if after.scope is InventoryScope.FULL else "not_checked"
+            ),
             "plan_hash": plan.plan_hash,
             "branch": after.repository_branch,
             "remaining_resource_count": len(after.resources),
@@ -143,6 +154,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     inventory = subcommands.add_parser("inventory", help="Capture a read-only live inventory.")
     inventory.add_argument("--code-repository-root", default=".")
+    inventory.add_argument(
+        "--scope",
+        choices=[scope.value for scope in InventoryScope],
+        default=InventoryScope.FULL.value,
+        help="Full includes live MetaTables; deployments inspects only platform workloads/images.",
+    )
     inventory.add_argument("--output-dir", required=True)
     inventory.set_defaults(handler=_inventory)
 

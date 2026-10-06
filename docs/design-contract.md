@@ -174,6 +174,15 @@ contract. Before the complete maintenance run can pass, perform one full cold re
 `development` and one of `main`, then re-run the cross-branch, consumer, JobRun, and agent gates.
 Repeated full rebuilds are not a substitute for resuming the exact interrupted durable operation.
 
+Inventory schema 6 seals coverage as `full` or `deployments`. Full inventory includes both live
+platform and MetaTables discovery and fails if either is unavailable. Explicit deployment-only
+inventory skips table discovery, records data as not checked, permits only non-data teardown
+profiles, and cannot pass complete rebuilt-tutorial acceptance. The runner re-derives the exact
+action list from the sealed inventory/profile before execution and restores scope from the plan
+on resume. A data-service outage must not block independently authorized deployment cleanup or
+silently turn partial cleanup into a full-reset claim. Read-only live preflight tests contact the
+real backend; destructive proof remains the confirmed runner execution.
+
 Every destructive run is plan-based. A read-only inventory records public UIDs, CodeRepositoryBranch and
 Environment ownership for platform objects, MetaTables API endpoint and DataSource ownership for
 tables, dependencies, active-run state, Git revision, and a stable hash. Applying
@@ -820,6 +829,34 @@ graph and keeps deploying on its own. Resource keys and the workflow path are du
 the backend binds Jobs and releases by file path plus key, so neither is renamed or moved. A
 rename or move deletes the old target and creates a new one with a new UID and URL; only the
 branch's Harness Agent keeps its Agent and release while any workflow file declares it.
+
+Workflow API 2.3.0 access is declared at resource level, beside `key`, `kind` and `spec`.
+The pipeline and migration workload Users have own-branch view and view of the exact `MetaTables`
+repository branch in their Environment. The API has those grants plus edit on
+`tutorial-market-pipeline-job`, selected by same-file key, to request a JobRun. The helper has
+only own-branch view for its bounded status inspection. These are workload permissions, not the
+human caller captured by installed request identity. MetaTables service access and active
+DataSource/table-operation permission remain separate checks. The resolved pusher must be able
+to grant every declared entry; `declared_access_not_granted` blocks application/deployment and
+its named reasons must be recorded, not worked around with broader grants.
+
+Both releases explicitly set `min_scale: 0`, preserving an economical scale-to-zero default.
+API `public_ingress: []` keeps every business route private. Admission after wake-up, release
+activation and data freshness are distinct live gates. Clients use the backend's matching opaque
+runtime URL/credential only after `can_request`, with bounded backend-directed waits. Choosing
+`min_scale: 1` is an explicit ongoing-cost decision, not a readiness or authorization fix.
+
+The helper's ordinary A2A model credential comes from the AgentSession creator; its branch-view
+grant is not a provider-credential share. A future workload-owned model-calling feature must name
+the actually configured provider credential, explain owner billing and the trust placed in later
+code publishers, and verify the share before deployment. Do not add speculative credential shares
+to the current documentation helper.
+
+On 2026-10-06 these declaration and documentation changes were designed against the authenticated
+platform's current MCP deployment guidance. That guidance's older request-state identity example
+does not supersede the SDK request-identity contract above. Declaration validation and live
+cleanup evidence are recorded separately from hosted deployment acceptance; this teardown task
+does not publish or redeploy the proposed changes.
 
 That one FastAPI resource contains the tutorial's HTTP and both WebSocket routes. WebSocket support is a
 standard runtime capability, not another release kind or workflow option. The workflow must not add

@@ -87,6 +87,24 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     }
     for resource in resources:
         assert forbidden_fields.isdisjoint(resource["spec"])
+        assert "access" not in resource["spec"]
+        assert resource["access"]["branch"] == "view"
+    by_key = _resources_by_key(document)
+    for key in (
+        "tutorial-market-pipeline-job",
+        "tutorial-migration-job",
+        "tutorial-fastapi-release",
+    ):
+        assert by_key[key]["access"]["branches"] == [
+            {"repository": "MetaTables", "level": "view"}
+        ]
+    assert by_key["tutorial-fastapi-release"]["access"]["resources"] == [
+        {"key": "tutorial-market-pipeline-job", "level": "edit"}
+    ]
+    assert by_key["tutorial-harness-agent"]["access"] == {"branch": "view"}
+    assert by_key["tutorial-fastapi-release"]["spec"]["public_ingress"] == []
+    for key in ("tutorial-fastapi-release", "tutorial-harness-agent"):
+        assert by_key[key]["spec"]["min_scale"] == 0
 
 
 def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> None:

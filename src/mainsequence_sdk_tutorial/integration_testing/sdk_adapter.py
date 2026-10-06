@@ -34,7 +34,7 @@ from mainsequence_sdk_tutorial.contracts import (
 )
 from mainsequence_sdk_tutorial.migrations import migration
 
-from .models import Component, Inventory, InventoryResource, ResourceKind
+from .models import Component, Inventory, InventoryResource, InventoryScope, ResourceKind
 from .runner import normalized_origin
 
 ACTIVE_JOB_RUN_STATUSES = frozenset({"PENDING", "RUNNING"})
@@ -125,8 +125,11 @@ def _provider_table_contract() -> tuple[set[str], dict[str, set[str]], dict[str,
 class SDKIntegrationAdapter:
     """Inventory and delete tutorial-owned resources for the current Git branch."""
 
-    def __init__(self, code_repository_root: Path) -> None:
+    def __init__(
+        self, code_repository_root: Path, *, scope: InventoryScope = InventoryScope.FULL
+    ) -> None:
         self.code_repository_root = code_repository_root.resolve()
+        self.scope = InventoryScope(scope)
 
     def _context(self):
         context = get_code_repository_context(code_repository_dir=self.code_repository_root)
@@ -287,6 +290,46 @@ class SDKIntegrationAdapter:
                 )
             )
 
+        if self.scope is InventoryScope.FULL:
+            resources.extend(self._table_resources())
+
+        active_job_runs: list[str] = []
+        for job in tutorial_jobs:
+            for run in JobRun.filter(job__uid=_required_uid(job, "Job")):
+                if str(run.status or "").upper() in ACTIVE_JOB_RUN_STATUSES:
+                    active_job_runs.append(_required_uid(run, "JobRun"))
+
+        active_deployment_runs = [
+            _required_uid(run, "DeploymentRun")
+            for run in DeploymentRun.filter(code_repository_branch_uid=branch_uid)
+            if str(run.state or "").lower() in ACTIVE_DEPLOYMENT_STATES
+        ]
+        git_status = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=self.code_repository_root,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        return Inventory(
+            code_repository_uid=EXPECTED_CODE_REPOSITORY_UID,
+            code_repository_name=CODE_REPOSITORY_NAME,
+            repository=EXPECTED_REPOSITORY,
+            repository_branch=context.repository_branch,
+            code_repository_branch_uid=branch_uid,
+            organization_environment_uid=environment_uid,
+            git_commit=context.commit_sha,
+            git_dirty=bool(git_status.strip()),
+            backend_origin=_api_origin(API_ENDPOINT),
+            resources=tuple(resources),
+            scope=self.scope,
+            active_job_run_uids=tuple(sorted(active_job_runs)),
+            active_deployment_run_uids=tuple(sorted(active_deployment_runs)),
+        )
+
+    def _table_resources(self) -> list[InventoryResource]:
+        # No fallback to an empty table set: a failed full inventory stays failed.
+        resources: list[InventoryResource] = []
         identifiers, table_dependencies, table_ranks = _provider_table_contract()
         table_context = get_runtime_context()
         data_source_uid = str((table_context.data_source or {}).get("uid") or "")
@@ -334,38 +377,7 @@ class SDKIntegrationAdapter:
                 )
             )
 
-        active_job_runs: list[str] = []
-        for job in tutorial_jobs:
-            for run in JobRun.filter(job__uid=_required_uid(job, "Job")):
-                if str(run.status or "").upper() in ACTIVE_JOB_RUN_STATUSES:
-                    active_job_runs.append(_required_uid(run, "JobRun"))
-
-        active_deployment_runs = [
-            _required_uid(run, "DeploymentRun")
-            for run in DeploymentRun.filter(code_repository_branch_uid=branch_uid)
-            if str(run.state or "").lower() in ACTIVE_DEPLOYMENT_STATES
-        ]
-        git_status = subprocess.run(
-            ["git", "status", "--porcelain"],
-            cwd=self.code_repository_root,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout
-        return Inventory(
-            code_repository_uid=EXPECTED_CODE_REPOSITORY_UID,
-            code_repository_name=CODE_REPOSITORY_NAME,
-            repository=EXPECTED_REPOSITORY,
-            repository_branch=context.repository_branch,
-            code_repository_branch_uid=branch_uid,
-            organization_environment_uid=environment_uid,
-            git_commit=context.commit_sha,
-            git_dirty=bool(git_status.strip()),
-            backend_origin=_api_origin(API_ENDPOINT),
-            resources=tuple(resources),
-            active_job_run_uids=tuple(sorted(active_job_runs)),
-            active_deployment_run_uids=tuple(sorted(active_deployment_runs)),
-        )
+        return resources
 
     def _model_and_kwargs(self, resource: InventoryResource):
         if resource.kind is ResourceKind.RESOURCE_RELEASE:

@@ -13,7 +13,7 @@ from mainsequence_sdk_tutorial.contracts import (
 )
 from mainsequence_sdk_tutorial.migrations import migration
 
-from .models import Component, Inventory, ResourceKind
+from .models import Component, Inventory, InventoryScope, ResourceKind
 
 ALLOWED_FASTAPI_ORIGINS = {
     "https://*.site-dev.main-sequence.app",
@@ -41,6 +41,11 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
     resources = list(inventory.resources)
     counts = Counter((resource.kind, resource.component) for resource in resources)
     checks = [
+        _check(
+            "full-inventory-coverage",
+            inventory.scope is InventoryScope.FULL,
+            "Rebuilt-tutorial acceptance requires live platform and MetaTables inventory.",
+        ),
         _check(
             "canonical-code-repository-context",
             inventory.code_repository_uid == EXPECTED_CODE_REPOSITORY_UID

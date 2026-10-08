@@ -962,7 +962,8 @@ saved application design, so the same permissions can be checked again on each p
 API's own branch. The `MetaTables` entry lets its workload reach that repository's service in the
 same Organization Environment. The Job entry allows it to start the one named market Job;
 it does not grant edit access to the whole branch. The pipeline and migration Job also declare
-MetaTables service access. The Tutorial Helper declares only read-only access to its own branch.
+MetaTables service access. The Tutorial Helper declares read-only access to its own branch and
+the tutorial API; the API grant lets it reach that application's MCP tools.
 
 The Environment comes from the branch; `MetaTables` must be the actual, case-sensitive repository
 name available there. Separately, that service resolves the **DataSource**, the storage holding
@@ -1796,6 +1797,9 @@ The versioned deployment intent lives beside the branch's Job and application AP
   kind: harness_agent
   access:
     branch: view
+    resources:
+    - key: tutorial_api
+      level: view
   spec:
     source_path: api/tau/main.py
     min_scale: 0
@@ -1968,6 +1972,9 @@ resource uses the stable key `tutorial_api` and `spec.mcp_enabled: true`. The He
   acts_for_requester: true
   access:
     branch: view
+    resources:
+    - key: tutorial_api
+      level: view
   spec:
     source_path: api/tau/main.py
     mcp_applications:

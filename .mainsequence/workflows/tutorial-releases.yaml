@@ -73,6 +73,9 @@ resources:
   acts_for_requester: true
   access:
     branch: view
+    resources:
+    - key: tutorial_api
+      level: view
   spec:
     mcp_applications:
     - resource: tutorial_api

@@ -101,7 +101,10 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     assert by_key["tutorial_api"]["access"]["resources"] == [
         {"key": "tutorial-market-pipeline-job", "level": "edit"}
     ]
-    assert by_key["tutorial-harness-agent"]["access"] == {"branch": "view"}
+    assert by_key["tutorial-harness-agent"]["access"] == {
+        "branch": "view",
+        "resources": [{"key": "tutorial_api", "level": "view"}],
+    }
     assert by_key["tutorial_api"]["spec"]["public_ingress"] == []
     for key in ("tutorial_api", "tutorial-harness-agent"):
         assert by_key[key]["spec"]["min_scale"] == 0

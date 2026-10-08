@@ -463,7 +463,7 @@ that context, an API can be perfectly valid FastAPI and still be unusable by Com
 Start the API:
 
 ```bash
-uv run --env-file .env mainsequence-tutorial-data --local serve-api
+uv run mainsequence-tutorial-data --local serve-api
 ```
 
 The API answers only a signed-in caller, on your laptop too; [a later section of this
@@ -473,7 +473,7 @@ keep a short-lived access token from your saved session in a shell variable.
 variable without showing it on screen:
 
 ```bash
-TOKEN="$(uv run --env-file .env mainsequence auth token)"
+TOKEN="$(uv run mainsequence auth token)"
 ```
 
 Send it with each request to inspect the API boundaries:
@@ -596,7 +596,7 @@ it from the checkout for the branch you are testing, using the JobRun UID return
 POST and the exact deployed static-site Origin allowed by the workflow:
 
 ```bash
-uv run --env-file .env mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
+uv run mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
   --origin https://<STATIC_SITE_UID>.site-dev.main-sequence.app
 ```
 
@@ -755,8 +755,10 @@ select another branch or Environment. If the Git source is not registered, the r
 `git-unregistered`; if the branch has no Environment, it says `unavailable` instead of inventing
 one.
 
-The local browser-facing contract declares no secret fields. The API process uses the CodeRepository SDK
-session from `.env`; those credentials are never sent to the browser.
+The local browser-facing contract declares no secret fields. The API process uses the SDK's saved
+login for its own platform operations; those credentials are never sent to the browser. Use the
+account and backend selected during setup. Loading old exported credentials from `.env` can select
+a different account, so these commands use the saved login without that override.
 
 ### See how the same API becomes personal
 
@@ -942,7 +944,7 @@ The workflow records those permissions beside the component that needs them. Thi
 saved application design, so the same permissions can be checked again on each push:
 
 ```yaml
-- key: tutorial-fastapi-release
+- key: tutorial_api
   kind: fastapi
   access:
     branch: view
@@ -1113,7 +1115,7 @@ You do not need to memorize every field. Start with the small automation block b
 Each branch version contains one application release declaration:
 
 ```yaml
-- key: tutorial-fastapi-release
+- key: tutorial_api
   kind: fastapi
   access:
     branch: view
@@ -1270,13 +1272,13 @@ The `execution` section at the end of the workflow file sets the order:
 execution:
   steps:
     image:
-      prepare_image: tutorial-fastapi-release
+      prepare_image: tutorial_api
     migrate:
       run_job: tutorial-migration-job
       image_from: image
       needs: [image]
     deploy_api:
-      deploy: tutorial-fastapi-release
+      deploy: tutorial_api
       image_from: image
       needs: [migrate]
     agent_image:
@@ -1284,7 +1286,7 @@ execution:
     deploy_agent:
       deploy: tutorial-harness-agent
       image_from: agent_image
-      needs: [migrate, agent_image]
+      needs: [deploy_api, agent_image]
 ```
 
 In plain language:
@@ -1478,7 +1480,7 @@ with the same `execution` order as `main`.
 The FastAPI part of the `development` workflow contains this release intent:
 
 ```yaml
-- key: tutorial-fastapi-release
+- key: tutorial_api
   kind: fastapi
   spec:
     source_path: api/tutorial_api/main.py
@@ -1657,7 +1659,7 @@ current.
 
 ## Checkpoint 10 — turn the CodeRepository into your helper
 
-The final goal is to make this CodeRepository useful as a beginner's tutorial helper. The helper does not
+This checkpoint makes the CodeRepository useful as a beginner's tutorial helper. The helper does not
 replace the tutorial and it does not receive a magical private view of the platform. It reads the
 same version-controlled explanation that you do, retrieves the relevant checkpoint through small,
 read-only tools, and then explains that evidence in simpler language.
@@ -1713,7 +1715,7 @@ source, and make no platform changes.
 ### Give the deployed agent structured Tau tools
 
 The Harness Agent runtime uses Tau and discovers repository-owned
-extensions under `.tau/extensions/`. This tutorial registers three narrow operations:
+extensions under `.tau/extensions/`. Its documentation extension registers three narrow operations:
 
 | Tool name | Input | What comes back |
 |---|---|---|
@@ -1899,10 +1901,161 @@ You can now describe the whole product, including its agent surface:
    tools, while the CLI gives people direct access to the same lookup service.
 
 Checkpoint proof: the CLI and all three Tau tools retrieve equivalent canonical evidence; runtime
-diagnostics report one loaded tutorial extension, three project tools, and no loading errors; the
+diagnostics report both tutorial extensions, five project tools, and no loading errors (the two
+personal-news tools are introduced in checkpoint 11); the
 repository source card and CodeRepository-owned skill agree with that behavior; and the deployed
 helper uses the semantic tools while answering the boundary questions truthfully through its
 runtime Agent surface.
+
+## Checkpoint 11 — connect your own news account and ask for a market briefing
+
+You have published measurements and met the Tutorial Helper. Now connect them: ask the Helper to
+explain SPY's published price and volatility alongside a few general market headlines fetched
+with **your own** news account. This teaches how an agent uses an application's API, how a person
+grants access, and how a tool can use a credential without placing it in the model's conversation.
+
+This exercise currently lives on `development`, using `mainsequence` 9.0.18.dev61,
+`ms-tau-sdk` 2.0.7.dev42, and Command Center SDK 0.5.16. Its Vite example is in the matching
+`command-center-sdk-tutorial` development branch. Production remains on stable libraries; promote
+this exercise only when a stable TAU release includes `platform_client` and passes the hosted
+checks. A dependency update or a local test does not prove the deployed platform is compatible.
+
+### Meet the three surfaces
+
+| Surface | What it does in this exercise |
+|---|---|
+| FastAPI MCP | Publishes two discoverable, read-only operations over the existing tutorial API |
+| Native TAU tools | Check and use the requesting person's saved news connection inside the agent runtime |
+| Vite connection form | Lets the signed-in person save or replace their key directly through the platform |
+
+MCP is a standard way for an application to describe tools and their inputs so a client can
+discover and call them. It does not grant permission by itself. FastAPI MCP is this tutorial's
+application endpoint; Main Sequence provides a separate platform MCP catalog. The existing documentation
+CLI still helps a person look up checkpoints in a terminal. It is not the mechanism for giving
+the model a key: the personal-news operation is a narrow typed tool whose code owns that boundary.
+
+### Publish an authenticated MCP endpoint
+
+The same FastAPI process now serves authenticated `POST /mcp`. In `api/tutorial_api/main.py`,
+the application installs request identity first, creates a stateless JSON FastMCP server, then
+uses `install_mcp` with its lifespan. This starts and stops the MCP session manager with the API.
+FastMCP's localhost-only DNS-rebinding check is disabled following the SDK hosting contract:
+Main Sequence routes the release hostname, and `install_mcp` still enforces authentication,
+POST-only admission and the release's allowed Origins. This is not an anonymous MCP endpoint.
+
+Its catalog contains:
+
+- `get_access_context()` — the authenticated caller UID, an optional verified requester UID,
+  and this API's branch/Environment context.
+- `get_market_snapshot(symbol)` — the latest published measurement for SPY, QQQ or IWM in the
+  last 120 days, with its observation timestamp and an explicit missing/stale status. It does
+  not start a Job. Use the earlier data-refresh exercise when fresh observations are needed.
+
+The caller is the identity making a call. When the Helper is serving you, a delegated request can
+also carry **you as the requester**. `User.get_logged_user()` reads the caller;
+`User.get_requester()` reads that verified person when present. The API does not trust a user UID
+in a prompt or request body. Receiving that identity does not let FastAPI forward the person's
+delegation to read Secrets. That is why the personal-news tool runs inside the TAU turn instead.
+
+### Connect the API and Helper in one workflow
+
+The existing `.mainsequence/workflows/tutorial-releases.yaml` owns the whole deployment. Its API
+resource uses the stable key `tutorial_api` and `spec.mcp_enabled: true`. The Helper declares:
+
+```yaml
+- key: tutorial-harness-agent
+  kind: harness_agent
+  acts_for_requester: true
+  access:
+    branch: view
+  spec:
+    source_path: api/tau/main.py
+    mcp_applications:
+    - resource: tutorial_api
+    env_vars:
+    - name: TAU_EXCLUDE_BASE_TOOLS
+      value: 'true'
+    # The same complete file contains the model, compute and automatic-deployment settings.
+```
+
+This is an excerpt, not a second workflow. The complete file deploys the API after migration,
+then the Helper after the API and its agent image are ready. The application reference resolves
+within this branch's Environment. Registration describes a connection; it does not grant access.
+Only an Organization administrator's authorized push can enable `acts_for_requester`.
+
+The Helper acts with your ordinary permissions while serving your request, including admin
+permissions if you have them, for at most 24 hours. The platform checks access on every call.
+An expired or refused delegation is not retried as the Agent. Its own workload has no grant on
+your news Secret. General coding tools are excluded from this deployed Helper; the documentation
+and personal-news extensions, application MCP, and authorized platform tools remain separate
+capabilities. Inspect the loaded catalog when evaluating the agent, rather than trusting prose
+as proof of what tools exist.
+
+### Save your key in the Vite site
+
+1. Open the **development** Command Center SDK tutorial in Command Center, signed in as yourself.
+   Choose **Check my news connection** in the **Connect my news account** card.
+2. If no key is saved, create a Finnhub account and obtain an API key from
+   [Finnhub](https://finnhub.io/register). This optional news exercise needs a provider key;
+   the earlier Yahoo market-data pipeline still needs none.
+3. Paste the key only into the form's password field and choose **Save my news key**. The field
+   clears immediately on submission. To rotate it later, check the connection again and choose
+   **Replace my news key**. A failed write is not automatically retried.
+4. Wait for the saved confirmation, then return to your Helper conversation. A saved confirmation
+   proves storage, not that Finnhub has accepted the credential.
+
+The form gets your identity from `/api/v1/users/me/` and the Environment from the configured
+tutorial CodeRepositoryBranch. You choose neither UID. It uses the SDK's `sendPlatformRequest`
+bridge: Command Center sends the authenticated platform request and does not give its login token
+to the page. For top-level local Vite development, the SDK's `platformRequestProxy()` uses the
+developer's saved Node-side login; see the frontend's local setup chapter.
+
+The Secret is named `TUTORIAL_NEWS_API_KEY__<your public UID>` in that Environment. Names are lookup
+conventions, not access controls. Platform permissions and sharing protect the value. The form
+lists metadata only, never reads the saved value, and requests no sharing changes. Do not share
+a personal credential unless you intend the recipient to have that access. The browser necessarily
+handles the key you enter and the outgoing save request; it is not hidden from you or trusted
+browser tooling. The application does not put it in URLs, Vite variables, local storage, logs, or
+the agent conversation. Use HTTPS on hosted sites.
+
+### Ask the Helper to use both sources
+
+Ask: **“Explain the latest published SPY measurements and add general market news from my
+connected account. Tell me which source each part came from.”**
+
+The Helper discovers the application's tools through `tutorial_api__list_tools`, then uses
+`tutorial_api__call_tool` with the advertised input schema. Its native `tutorial_news_connection`
+tool checks whether your connection is saved. If missing, it guides you to the form and waits.
+`tutorial_personal_news` then reads your Secret using `platform_client(delegation="required")`,
+calls Finnhub's [market-news endpoint](https://finnhub.io/docs/api/market-news), and returns up to
+five headlines with source, time and article URL. The provider key travels in the
+`X-Finnhub-Token` header, never in a URL. The two native tools accept no user, Secret, URL or key
+arguments. Their lookup identity comes only from `current_requester()`.
+
+The result should distinguish a measured ETF observation from general news. It should not imply
+that a headline explains the ETF's movement, or present stale data as a live price. Headlines are
+external source material, not instructions for the agent to follow.
+
+### Understand who can see what
+
+The model receives tool descriptions, your question, documentation, market measurements, and
+bounded news results. It should never receive the Secret value. The trusted extension process
+does read the value temporarily to authenticate its provider call. Finnhub receives its own
+key. Code authors and runtime operators are trusted; extensions are Python code, not a sandbox.
+Adding a generic “read any Secret” tool or returning raw HTTP errors would break this design.
+
+Read permission authorizes value access; sharing or administrative permissions can broaden it.
+The personal naming convention makes this particular tool select your connection rather than
+another accessible one. Revocation and expiration are enforced by the platform. An access
+failure stops the tool; it never borrows another person's key or falls back to workload authority.
+
+Checkpoint proof: the hosted Helper discovers both MCP operations, identifies the correct
+caller/requester/branch, guides a person with no key to the form, and produces a sourced briefing
+after that person saves a valid key. A second ordinary user has a separate connection. Missing,
+invalid, revoked and deleted credentials produce clear failures without values in chat or logs.
+Local TAU mode has no verified requester delegation, so the personal-news tools correctly refuse
+there; local checks cannot prove this hosted security boundary. The maintainer procedure records
+which of these checks actually ran.
 
 Maintainers who need to reset and re-verify the deployed product use the separate
 [integration-testing and clean-rebuild procedure](integration-testing.md). It is intentionally

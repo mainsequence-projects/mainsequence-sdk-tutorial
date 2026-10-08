@@ -103,6 +103,8 @@ class PlatformSigner:
             "iss": ISSUER,
             "aud": f"urn:mainsequence:fapi:{RELEASE_UID}",
             "sub": USER_UID,
+            "team_uids": [],
+            "is_organization_admin": False,
             "resource_release_uid": RELEASE_UID,
             "organization_environment_uid": ENVIRONMENT_UID,
             "iat": now,
@@ -149,11 +151,34 @@ def _http_operations(app) -> list[tuple[str, str]]:
         (method, route.path)
         for route in app.routes
         if hasattr(route, "methods")
-        for method in route.methods - {"HEAD"}
+        for method in (route.methods or {"GET", "POST", "PUT", "PATCH", "DELETE"}) - {"HEAD"}
     )
 
 
 # The declaration the launcher checks before serving
+
+
+def test_mcp_keeps_verified_caller_and_requester_distinct(hosted_api, platform_signer, monkeypatch):
+    from starlette.testclient import TestClient
+
+    from mainsequence_sdk_tutorial import tutorial_mcp
+
+    monkeypatch.setattr(tutorial_mcp, "deployment_context", lambda: {"repository_branch": "development"})
+    assertion = platform_signer.assertion(requester={
+        "sub": OTHER_USER_UID, "team_uids": [], "is_organization_admin": False,
+    })
+    with TestClient(hosted_api.app) as client:
+        response = client.post("/mcp", headers={
+            ASSERTION_HEADER: assertion, "Accept": "application/json, text/event-stream",
+        }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "get_access_context", "arguments": {},
+        }})
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert not result.get("isError")
+    context = json.loads(result["content"][0]["text"])
+    assert context["caller_uid"] == USER_UID
+    assert context["requester_uid"] == OTHER_USER_UID
 
 
 def test_the_api_installs_request_identity_exactly_once(monkeypatch) -> None:

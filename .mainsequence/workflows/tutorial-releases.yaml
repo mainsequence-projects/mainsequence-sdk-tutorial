@@ -42,7 +42,7 @@ resources:
     automatic_redeployment:
       enabled: true
       tag_regex: null
-- key: tutorial-fastapi-release
+- key: tutorial_api
   kind: fastapi
   access:
     branch: view
@@ -53,6 +53,7 @@ resources:
     - key: tutorial-market-pipeline-job
       level: edit
   spec:
+    mcp_enabled: true
     source_path: api/tutorial_api/main.py
     min_scale: 0
     public_ingress: []
@@ -69,9 +70,15 @@ resources:
     revision_retention_count: 3
 - key: tutorial-harness-agent
   kind: harness_agent
+  acts_for_requester: true
   access:
     branch: view
   spec:
+    mcp_applications:
+    - resource: tutorial_api
+    env_vars:
+    - name: TAU_EXCLUDE_BASE_TOOLS
+      value: 'true'
     source_path: api/tau/main.py
     min_scale: 0
     llm_provider: openai-codex
@@ -91,13 +98,13 @@ resources:
 execution:
   steps:
     image:
-      prepare_image: tutorial-fastapi-release
+      prepare_image: tutorial_api
     migrate:
       run_job: tutorial-migration-job
       image_from: image
       needs: [image]
     deploy_api:
-      deploy: tutorial-fastapi-release
+      deploy: tutorial_api
       image_from: image
       needs: [migrate]
     agent_image:
@@ -105,4 +112,4 @@ execution:
     deploy_agent:
       deploy: tutorial-harness-agent
       image_from: agent_image
-      needs: [migrate, agent_image]
+      needs: [deploy_api, agent_image]

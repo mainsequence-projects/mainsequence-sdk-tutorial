@@ -1079,8 +1079,8 @@ without Gates B through F, all of which require the configured backend or deploy
   that later Git commit, after that commit's migration JobRun succeeded;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
-- runtime diagnostics report extensions enabled, exactly one loaded repository extension, exactly
-  three project tools, zero extension diagnostics and errors, and a recorded deterministic
+- runtime diagnostics report extensions enabled, exactly two loaded repository extensions, exactly
+  five project tools, zero extension diagnostics and errors, and a recorded deterministic
   tool-catalog digest;
 - one fresh branch-owned AgentSession is the shared conversation context for the branch's
   representative learner questions;
@@ -1103,6 +1103,54 @@ without Gates B through F, all of which require the configured backend or deploy
 - a live-state answer reports the observed branch-owned release and latest DeploymentRun state at
   the time of inspection. A generic explanation, a guess such as "likely", or instructions that
   send the learner away to perform the same supported check fail this gate.
+
+## Personal briefing contract — development checkpoint 11
+
+The single learner path now ends with a personal market briefing. The application provides two
+MCP operations (`get_access_context`, `get_market_snapshot`) on authenticated `POST /mcp`, plus
+two native TAU tools (`tutorial_news_connection`, `tutorial_personal_news`). The three documentation
+tools retain their existing lookup-only semantics. Extension diagnostics must report two loaded
+project extensions and five project tools, plus the registered application's
+`tutorial_api__list_tools`/`tutorial_api__call_tool` wrappers in a hosted session.
+
+The existing single workflow declares `tutorial_api` with `mcp_enabled`, and the Helper with
+admin-approved `acts_for_requester` and a same-file `mcp_applications` reference. Agent deployment
+depends on API deployment and its own prepared image; API deployment remains migration-gated.
+The approved change from `tutorial-fastapi-release` to `tutorial_api` is a real release-binding
+migration, not a cosmetic name edit: resolve the replacement development release and update the
+Vite consumer before publishing it. Subsequent changes keep that key stable.
+
+Authorization has three distinct boundaries:
+
+1. The platform authenticates the person using the Vite form. The host/Node proxy keeps platform
+   credentials out of page code. The application derives the Environment from the tutorial branch,
+   reads only exact Secret metadata, and submits a create or value-only rotation on user action.
+2. The API verifies its caller and optional requester. All admitted callers may read the same
+   published tutorial measurements through these tools; there are no MCP mutations or Secret
+   operations. The API does not forward a requester assertion to the platform.
+3. The TAU extension selects the Secret name from `current_requester().uid` and requires delegated
+   platform access. Every Secret read uses the current person's ordinary permissions, never a
+   model-supplied UID or workload fallback. The agent workload gets no personal-Secret grant.
+
+The extension calls only Finnhub's fixed general-news endpoint, sends the key in a header, rejects
+redirects, bounds time and response size, and returns only five article projections. It caches
+nothing across turns. Errors, details and logs contain no values or raw response objects. External
+headlines are untrusted data. The model receives business results; the trusted Python extension
+and runtime operators can access credentials. This is not a sandbox or protection from malicious
+repository code. Deployed general coding tools are excluded through the runtime setting, not by
+claiming that prompt instructions remove them.
+
+Source checks and mocked transport tests are regression guards only. Hosted completion requires
+real FastAPI MCP discovery, a correct caller/requester/branch projection, two ordinary people with
+independent Secrets and fresh A2A sessions, a sourced briefing, and explicit denial/expiry and
+missing/deleted/invalid-key cases. No ordinary user must gain another user's connection from
+prompt input. Sharing and administrator access must be described accurately rather than assumed
+away. Local TAU deliberately refuses required delegation; a local pass never proves this gate.
+
+At introduction, development locks `mainsequence` 9.0.18.dev61 and `ms-tau-sdk` 2.0.7.dev42. Main
+remains stable (9.0.18/2.0.6); its TAU version lacks the public `platform_client` needed here. Do
+not backport the feature through private APIs or a dev dependency on main. Promote when compatible
+stable artifacts exist, then re-resolve main's lock and repeat its hosted acceptance independently.
 
 ## Blockers and issue candidates
 
@@ -1128,5 +1176,5 @@ Destructive cleanup exists only in the maintainer-facing integration procedure. 
 learner checkpoint or a capability the Tutorial Helper may perform without separate explicit
 maintenance authority.
 
-Those subjects may be referenced after checkpoint 10. They must not become optional branches or
+Those subjects may be referenced after checkpoint 11. They must not become optional branches or
 additional tutorials inside this one required learning path.

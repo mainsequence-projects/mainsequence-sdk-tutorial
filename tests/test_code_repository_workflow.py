@@ -26,7 +26,7 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     assert set(_resources_by_key(document)) == {
         "tutorial-market-pipeline-job",
         "tutorial-migration-job",
-        "tutorial-fastapi-release",
+        "tutorial_api",
         "tutorial-harness-agent",
     }
 
@@ -93,17 +93,17 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     for key in (
         "tutorial-market-pipeline-job",
         "tutorial-migration-job",
-        "tutorial-fastapi-release",
+        "tutorial_api",
     ):
         assert by_key[key]["access"]["branches"] == [
             {"repository": "MetaTables", "level": "view"}
         ]
-    assert by_key["tutorial-fastapi-release"]["access"]["resources"] == [
+    assert by_key["tutorial_api"]["access"]["resources"] == [
         {"key": "tutorial-market-pipeline-job", "level": "edit"}
     ]
     assert by_key["tutorial-harness-agent"]["access"] == {"branch": "view"}
-    assert by_key["tutorial-fastapi-release"]["spec"]["public_ingress"] == []
-    for key in ("tutorial-fastapi-release", "tutorial-harness-agent"):
+    assert by_key["tutorial_api"]["spec"]["public_ingress"] == []
+    for key in ("tutorial_api", "tutorial-harness-agent"):
         assert by_key[key]["spec"]["min_scale"] == 0
 
 
@@ -119,6 +119,11 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
     assert harness_agents[0]["key"] == "tutorial-harness-agent"
     harness_spec = harness_agents[0]["spec"]
     assert harness_spec["source_path"] == "api/tau/main.py"
+    assert harness_agents[0]["acts_for_requester"] is True
+    assert harness_spec["mcp_applications"] == [{"resource": "tutorial_api"}]
+    assert harness_spec["env_vars"] == [{"name": "TAU_EXCLUDE_BASE_TOOLS", "value": "true"}]
+    assert "secrets" not in harness_agents[0]["access"]
+    assert _resources_by_key(document)["tutorial_api"]["spec"]["mcp_enabled"] is True
     assert harness_spec["llm_provider"] == "openai-codex"
     assert harness_spec["llm_model"] == "gpt-5.5"
     assert harness_spec["llm_thinking"] == "medium"
@@ -144,14 +149,14 @@ def test_migration_job_gates_the_api_and_the_tutorial_helper() -> None:
 
     assert document["execution"] == {
         "steps": {
-            "image": {"prepare_image": "tutorial-fastapi-release"},
+            "image": {"prepare_image": "tutorial_api"},
             "migrate": {
                 "run_job": "tutorial-migration-job",
                 "image_from": "image",
                 "needs": ["image"],
             },
             "deploy_api": {
-                "deploy": "tutorial-fastapi-release",
+                "deploy": "tutorial_api",
                 "image_from": "image",
                 "needs": ["migrate"],
             },
@@ -159,7 +164,7 @@ def test_migration_job_gates_the_api_and_the_tutorial_helper() -> None:
             "deploy_agent": {
                 "deploy": "tutorial-harness-agent",
                 "image_from": "agent_image",
-                "needs": ["migrate", "agent_image"],
+                "needs": ["deploy_api", "agent_image"],
             },
         }
     }
@@ -170,7 +175,7 @@ def test_migration_job_gates_the_api_and_the_tutorial_helper() -> None:
         for operation in ("prepare_image", "run_job", "deploy")
         if operation in step
     }
-    assert gated == {"tutorial-fastapi-release", "tutorial-harness-agent", "tutorial-migration-job"}
+    assert gated == {"tutorial_api", "tutorial-harness-agent", "tutorial-migration-job"}
     # One connected group deploys only when every member's promotion policy admits the push.
     for key in gated:
         assert resources[key]["spec"]["automatic_redeployment"] == EVERY_PUSH

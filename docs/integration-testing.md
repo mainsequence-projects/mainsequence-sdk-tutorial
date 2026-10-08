@@ -480,6 +480,50 @@ Use clean independent worktrees when practical:
 
 Evidence from one branch never satisfies the other.
 
+## Personal briefing acceptance (checkpoint 11)
+
+First run the source checks (`pytest`, Ruff and strict MkDocs) and the Vite build, Vitest and
+Playwright checks. `test_personal_news.py` tests data minimization, missing/denied/deleted keys,
+invalid delegation, cancellation, redirects, provider errors and oversized/reflected results.
+`test_tutorial_mcp.py` exercises the actual ASGI MCP mount/lifespan and local authentication with a
+test platform. These are code checks, never live integration receipts.
+
+For the real hosted run, in the development Environment:
+
+1. Validate the exact workflow with Main Sequence, including declared access and the MCP application
+   reference. Confirm the Environment's compatible MetaTables API before pushing. An authorized
+   admin's push must apply requester delegation. Record the immutable commit and ordered migration,
+   API, and Helper deployment receipts; a `valid: true` response alone deploys nothing.
+2. Resolve the replacement `tutorial_api` release after the approved key migration. Require one
+   branch-matched FastAPI release, active MCP metadata, and working direct authenticated MCP
+   discovery. Rebind the development Vite consumer's UID/URL before publishing it. Verify the
+   host's platform-request bridge permits only the required form operations.
+3. In a fresh hosted A2A session, inspect the effective catalog: two extension entries, five
+   project tools, `tutorial_api__list_tools`/`tutorial_api__call_tool`, and no general coding tools.
+   Call the application catalog, access-context and snapshot tools. Confirm caller and requester
+   are distinct where delegated and the branch/Environment matches this session. Check missing
+   authentication, disallowed Origin, unsupported symbol, and missing/stale market data separately.
+4. Use two authorized ordinary test users, not two admin sessions. Start with no personal news
+   connection. The Helper must direct each person to the Vite form and must not ask for the key.
+   Each person enters their own valid Finnhub key into that form. Record only status/identities;
+   never retain submitted values or network captures containing them.
+5. Ask for a briefing. Require semantic native-news and application-MCP calls and a direct
+   non-empty A2A answer with observations, timestamp, source attribution and no fabricated
+   ETF/news causality. Inspect sanitized results/history for values. A metadata-only “connected”
+   result is not provider success. Verify that one person's conversation/state cannot select the
+   other's Secret and that another branch cannot reach this Environment's connection.
+6. With explicit authority over designated test Secrets, test rotation, deletion, invalid provider
+   keys and revoked access. Revoke a shared grant on a non-creator test object when testing read
+   denial: creators retain access. Test an ended delegation and ensure there is no workload retry.
+   Never mutate an unrelated user's Secret. Record absence of a suitable test principal/object as
+   a blocked check, not a pass. The teardown runner does not own personal news Secrets and must
+   not delete them with tutorial workloads.
+
+Record each result with branch, commit, versions, exact public target IDs, timestamp and sanitized
+evidence. Until a compatible stable TAU release is available, main's new checkpoint is pending
+promotion, not an exception to its stable-only policy. Do not claim two-branch completion from a
+development result. A local TAU refusal proves only the no-requester guard, not hosted delegation.
+
 ## CI policy
 
 Ordinary pull-request and push CI must never present itself as tutorial evaluation. It does not

@@ -19,6 +19,8 @@ Command Center and other authorized API clients
 main and development CodeRepositoryBranches with automatic application delivery
         ↓
 MainSequence Tutorial Helper with CLI and Tau tools backed by one documentation service
+        ↕ authenticated FastAPI MCP market snapshot and caller/requester context
+        ↕ personal-news tool using the learner's saved Secret, entered through the Vite site
 ```
 
 Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.

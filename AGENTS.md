@@ -18,7 +18,16 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   use the installed `mainsequence-tutorial-helper` CLI. Both surfaces call the
   same repository-owned lookup service, so do not invoke both for one answer
   unless the task explicitly requires cross-verification.
-- Treat the helper CLI and Tau project tools as read-only documentation
+- The documentation CLI and the three `tutorial_*` lookup tools read documentation only.
+  The separate `personal_briefing` extension checks and uses a requesting person's Finnhub
+  connection; follow the version-matched TAU security skill. Never accept Secret values, Secret
+  names, user UIDs, or arbitrary URLs as tool arguments. Use required delegation, return only
+  whitelisted business fields, and keep secrets out of results, logs, and shared state.
+- The approved MCP exercise renames the API binding to `tutorial_api`, an MCP-compatible key.
+  This deliberately replaces the old API release on reconciliation. Before publishing the
+  frontend, resolve the replacement release for the exact development branch and update its
+  target; never reuse an old UID or point at main. Keep this new key stable afterwards.
+- Treat the helper CLI and the three documentation lookup tools as read-only documentation
   retrieval. They do not prove live data, authentication, CodeRepositoryBranch,
   Job, release, or deployment state and do not grant new platform permissions.
 - A learner asking whether the current branch deployment or service is working authorizes the
@@ -50,7 +59,8 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   `--local`, and never migrate at application startup. Local development runs
   `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 - Keep every revision usable by the release that is still deployed: add first, then drop or rename
-  in a later release. Never rename a workflow resource key or move it to another workflow file;
+  in a later release. Except for the approved MCP key migration above, never rename a workflow
+  resource key or move it to another workflow file;
   the backend binds Jobs and releases by file path plus key, and a push that renames or moves one
   deletes the old target and creates a new one. Only the Tutorial Helper's Agent and release
   follow a moved declaration.

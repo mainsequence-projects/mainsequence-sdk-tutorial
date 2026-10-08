@@ -60,7 +60,7 @@ def test_agent_card_examples_match_the_current_tutorial() -> None:
     examples = [example for skill in card["skills"] for example in skill["examples"]]
     joined_examples = "\n".join(examples)
 
-    assert card["version"] == "1.2.0"
+    assert card["version"] == "1.3.0"
     assert "two updaters" in joined_examples
     assert "each branch deploy its own FastAPI release" in joined_examples
     assert "Is it currently running?" in joined_examples

@@ -103,6 +103,8 @@ class PlatformSigner:
             "iss": ISSUER,
             "aud": f"urn:mainsequence:fapi:{RELEASE_UID}",
             "sub": USER_UID,
+            "team_uids": [],
+            "is_organization_admin": False,
             "resource_release_uid": RELEASE_UID,
             "organization_environment_uid": ENVIRONMENT_UID,
             "iat": now,

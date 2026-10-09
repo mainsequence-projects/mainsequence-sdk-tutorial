@@ -27,9 +27,9 @@ These values are provenance, not permanent claims of compatibility. A maintenanc
 versions and commits it actually verifies.
 
 The 2026-10-09 dependency refresh declares `mainsequence>=9.0.19,<10`,
-`mainsequence-metatable>=0.1.27,<0.2`, and `ms-tau-sdk>=2.0.7,<3`. Main locks
+`mainsequence-metatable>=0.1.28,<0.2`, and `ms-tau-sdk>=2.0.7,<3`. Main locks
 Main Sequence `9.0.19` and TAU `2.0.8`; development locks `9.0.20.dev62` and
-`2.0.8.dev47`. Both lock MetaTables `0.1.27`. Matching skills accompany each lock.
+`2.0.8.dev47`. Both lock MetaTables `0.1.28`. Matching skills accompany each lock.
 This records the selected packages, not a claim that their hosted checks passed.
 
 Historical evidence: the earlier `main` lock resolved `9.0.6` and `0.1.20`, with TAU
@@ -444,6 +444,14 @@ and application access. Each Environment has its own owning tutorial Team with W
 members, along with authorized maintainers. New workload identities need membership after a
 recreation; namespace ownership survives those changes. The Helper consumes the API, not the
 tables directly. No Organization-admin privilege is granted to a workload.
+
+One namespace per application is this tutorial's recommended layout, not a
+repository-to-namespace authorization rule. MetaTables checks caller identity,
+Team membership and grants, not the claimed application or migration-provider
+name. Writer is required on every namespace a provider uses; consumers needing
+only reads receive Reader. Native SQL ownership is a separate prerequisite:
+namespace grants do not transfer old physical tables to the configured migration
+login, and reserved catalog bindings are not active-table acceptance evidence.
 
 `scripts/prepare_metatables_access.py` previews this operator setup and applies it only with
 `--apply`, through public Team and namespace APIs. It derives and cross-checks the hosted
@@ -1021,8 +1029,9 @@ without Gates B through F, all of which require the configured backend or deploy
 
 ### Gate D — versioned operation
 
-- before the push, each branch Environment's MetaTables API runs `0.1.19` or later, as the locked
-  `0.1.20` client requires;
+- before the push, each branch Environment's MetaTables API is compatible with the locked
+  `0.1.28` client, its system migrations are current, and the tutorial's namespace and physical
+  migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
   `0003` for the intended DataSource, and finished before the `deploy_api` and `deploy_agent`

@@ -110,7 +110,7 @@ def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
 
     assert "from ms_tau_sdk import create_app" in entrypoint
     assert "app = create_app()" in entrypoint
-    assert '"ms-tau-sdk>=1.4.0"' in pyproject
+    assert '"ms-tau-sdk>=2.0.7,<3"' in pyproject
     assert 'name = "ms-tau-sdk"' in lockfile
 
     tau_skill_pin = (

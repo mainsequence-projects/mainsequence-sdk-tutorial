@@ -67,9 +67,12 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
   `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
   `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.
-- The locked `mainsequence-metatable` 0.1.20 client needs the Environment's MetaTables API on
-  0.1.19 or later. Confirm that before a push: against an older API the migration Job fails before
-  it migrates anything, and neither the API nor the Tutorial Helper rolls out.
+- The locked MetaTables 0.1.27 client needs a compatible, initialized hosted API. Before a push,
+  verify its runtime and the tutorial's Environment-specific owning Team and namespace Writer
+  grant. Run `scripts/prepare_metatables_access.py` to preview the operator setup and `--apply`
+  only when authorized. Recreated workload Users need Team membership; the Team and namespace
+  are durable foundations, not teardown targets. The Helper consumes the API and has no direct
+  table grant. A successful setup is not a successful migration: verify the hosted JobRun.
 - Pin external Command Center wire contracts under `contracts/command-center-sdk/` and validate API
   discovery and responses against the pinned schemas. Do not recreate those schemas in Python.
 - Keep FastAPI entrypoints under `api/**/main.py` so platform discovery can find them.

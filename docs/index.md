@@ -209,8 +209,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository requires `mainsequence-metatable` `0.1.27` or newer, and both branch locks install
-`0.1.27`. The `metatables` client and the local API it starts come from that one installed
+This repository requires `mainsequence-metatable` `0.1.28` or newer, and both branch locks install
+`0.1.28`. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -1323,7 +1323,7 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. The tutorial now uses the `0.1.27` client. Package installation
+system migrations before pushing. The tutorial now uses the `0.1.28` client. Package installation
 alone neither upgrades the hosted service nor creates this application's tables.
 
 ### Give the tutorial tables an owning Team
@@ -1332,6 +1332,13 @@ A **Team** is a group of people and workload Users. A **namespace** is a named
 collection of tables with shared access; it is not a SQL schema or a Git branch.
 Granting a Team Writer on a namespace lets its members read and update all current
 and future tables in that namespace.
+
+We use one namespace for this application because one grant then covers its whole
+table collection. This is a recommended layout, not a restriction imposed by a
+repository name. MetaTables checks the caller and their Teams: a namespace Writer
+can register tables there from any application. An application may use several
+namespaces, but its migration Team needs Writer on each one it uses. Another
+application that only reads these tables should receive Reader, not Writer.
 
 Set up one tutorial Team per Environment. The development Team must never own the
 production namespace. Both catalogs use the readable namespace
@@ -1375,6 +1382,13 @@ If a migration reports `namespace_not_writable` or `table_not_editable`, compare
 its `caller_user_uid` with the owning Team's members and namespace Writer grant.
 A failed migration means the tables may not exist yet; it is not a successful
 deployment with hidden data.
+
+A database error such as `permission denied for table` is a different check:
+the physical database login must have the permissions required by the migration.
+Namespace Writer grants do not transfer an existing SQL table from an old database
+owner. Preserve the table and its migration history, and have the database operator
+correct that ownership or privilege setup before retrying the deployment. A table
+marked `reserved` is registered but not yet confirmed ready to use.
 
 After the push, find the migration Job and read the log of its latest run:
 

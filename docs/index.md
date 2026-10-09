@@ -209,8 +209,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository requires `mainsequence-metatable` `0.1.20` or newer, and its `main` lock installs
-`0.1.20`. The `metatables` client and the local API it starts come from that one installed
+This repository requires `mainsequence-metatable` `0.1.27` or newer, and both branch locks install
+`0.1.27`. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -463,7 +463,7 @@ that context, an API can be perfectly valid FastAPI and still be unusable by Com
 Start the API:
 
 ```bash
-uv run --env-file .env mainsequence-tutorial-data --local serve-api
+uv run mainsequence-tutorial-data --local serve-api
 ```
 
 The API answers only a signed-in caller, on your laptop too; [a later section of this
@@ -473,7 +473,7 @@ keep a short-lived access token from your saved session in a shell variable.
 variable without showing it on screen:
 
 ```bash
-TOKEN="$(uv run --env-file .env mainsequence auth token)"
+TOKEN="$(uv run mainsequence auth token)"
 ```
 
 Send it with each request to inspect the API boundaries:
@@ -596,7 +596,7 @@ it from the checkout for the branch you are testing, using the JobRun UID return
 POST and the exact deployed static-site Origin allowed by the workflow:
 
 ```bash
-uv run --env-file .env mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
+uv run mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
   --origin https://<STATIC_SITE_UID>.site-dev.main-sequence.app
 ```
 
@@ -1322,12 +1322,59 @@ the duplicates before continuing. The client never falls back to another Environ
 using one to bypass discovery. Never deploy a localhost URL or copy the private local connection
 file into an image.
 
-That deployment must run MetaTables `0.1.19` or later; `0.1.20` matches this repository's lock.
-Confirm its version before you push. The locked `0.1.20` client rejects the runtime description
-that older releases send, because they still report fields of a runtime switch that `0.1.19`
-removed. Against an older API the migration Job fails before it migrates anything, so neither the
-API nor the Tutorial Helper moves, and the market-pipeline Job, which follows each push on its
-own, fails at its next run.
+Use the matching MetaTables API release and confirm its runtime reports ready with no pending
+system migrations before pushing. The tutorial now uses the `0.1.27` client. Package installation
+alone neither upgrades the hosted service nor creates this application's tables.
+
+### Give the tutorial tables an owning Team
+
+A **Team** is a group of people and workload Users. A **namespace** is a named
+collection of tables with shared access; it is not a SQL schema or a Git branch.
+Granting a Team Writer on a namespace lets its members read and update all current
+and future tables in that namespace.
+
+Set up one tutorial Team per Environment. The development Team must never own the
+production namespace. Both catalogs use the readable namespace
+`mainsequence-sdk-tutorial`; they remain separate because each Environment has
+its own verified MetaTables API and DataSource.
+
+The migration Job creates and evolves the tables, the market Job writes prices and
+measurements, and the FastAPI application reads those rows and saves preferences.
+Their workload Users belong to the owning Team. The maintainer belongs too:
+being an Organization admin lets you administer access, but does not itself grant
+ordinary table reads. The Tutorial Helper uses the API, so it receives no direct
+table grant.
+
+From the branch checkout, an Organization admin previews and applies this setup:
+
+```bash
+uv run python scripts/prepare_metatables_access.py
+uv run python scripts/prepare_metatables_access.py --apply
+```
+
+The script derives the Environment from this Git branch, verifies the connected
+hosted database, and prints the exact workloads before making changes. It creates
+or reuses the Environment's tutorial Team, adds those workload Users and the current
+maintainer, and grants that Team Writer on this namespace only. It preserves
+existing memberships and grants. These are platform and MetaTables Security
+operations, not permission fields added to the deployment YAML.
+
+For a first deployment, the workflow must have created the Job and API records
+before the script can find their workload Users. If that first migration stops
+for missing namespace access, complete this setup and push the next reviewed
+commit to retry the workflow. After recreating a Job or release, rerun the setup:
+the Team and namespace survive, but the new workload User needs membership.
+An ordinary redeployment reuses those identities.
+
+The workflow still declares `access.branches` with `repository: MetaTables` and
+`level: view` for the Jobs and API. That lets them discover and reach the data
+service; the Team's namespace grant lets them use the tutorial tables. Both are
+part of a working deployment.
+
+If a migration reports `namespace_not_writable` or `table_not_editable`, compare
+its `caller_user_uid` with the owning Team's members and namespace Writer grant.
+A failed migration means the tables may not exist yet; it is not a successful
+deployment with hidden data.
 
 After the push, find the migration Job and read the log of its latest run:
 

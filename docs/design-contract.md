@@ -26,8 +26,13 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The declared ranges are `mainsequence>=9.0.6,<10` and `mainsequence-metatable>=0.1.20,<0.2`;
-the `main` lock and runtime requirements resolve `9.0.6` and `0.1.20`, with `ms-tau-sdk`
+The 2026-10-09 dependency refresh declares `mainsequence>=9.0.19,<10`,
+`mainsequence-metatable>=0.1.27,<0.2`, and `ms-tau-sdk>=2.0.7,<3`. Main locks
+Main Sequence `9.0.19` and TAU `2.0.8`; development locks `9.0.20.dev62` and
+`2.0.8.dev47`. Both lock MetaTables `0.1.27`. Matching skills accompany each lock.
+This records the selected packages, not a claim that their hosted checks passed.
+
+Historical evidence: the earlier `main` lock resolved `9.0.6` and `0.1.20`, with TAU
 `1.2.14`. On 2026-10-04 that lock passed the live local gate against a fresh local SQLite
 runtime initialized to MetaTables system revision `0010_cascade_targets`, with the local API
 started against the development platform backend: application revisions `0001` through `0003`,
@@ -432,14 +437,19 @@ runs `metatables migrations upgrade` or `downgrade` against a hosted runtime,
 entrypoint migrates at startup. Local development runs
 `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 
-The Environment's MetaTables API must run `0.1.19` or later before a commit with this lock is
-pushed; `0.1.20` matches the lock. The `0.1.20` client validates `/runtime-context/` with a model
-that forbids unknown fields, and an API on `0.1.18` or older still sends
-`runtime_switch_available`, `runtime_switch_error` and `hosted_environment_target`, which `0.1.19`
-removed (MetaTables issue #33). `upgrade_application` reads that context first, so against an
-older API the migration Job fails before it migrates anything and neither `deploy_api` nor
-`deploy_agent` runs. The market-pipeline Job is outside the graph: it moves to the pushed commit
-anyway and its updaters fail on the same check at their next run.
+Before publishing, verify the matching hosted MetaTables API, initialized runtime DataSource,
+and application access. Each Environment has its own owning tutorial Team with Writer on the
+`mainsequence-sdk-tutorial` namespace. Migration Job, pipeline Job and API workload Users are
+members, along with authorized maintainers. New workload identities need membership after a
+recreation; namespace ownership survives those changes. The Helper consumes the API, not the
+tables directly. No Organization-admin privilege is granted to a workload.
+
+`scripts/prepare_metatables_access.py` previews this operator setup and applies it only with
+`--apply`, through public Team and namespace APIs. It derives and cross-checks the hosted
+Environment, preserves existing grants, and verifies membership and the namespace grant.
+The [learner setup](index.md#give-the-tutorial-tables-an-owning-team) explains why service
+discovery access and table ownership are separate. A passing setup receipt is not evidence of a
+successful workload migration: require the exact-commit JobRun and six active provider bindings.
 
 Because the previous release keeps serving during and after a rollout, every revision must stay
 usable by it: add tables and nullable or defaulted columns first; drop or rename in a later release.

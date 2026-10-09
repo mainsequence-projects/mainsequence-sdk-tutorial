@@ -53,9 +53,9 @@ operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. `mainsequence-metatable` `0.1.20` requires `mainsequence>=9.0.6`, and a stable minimum
-such as that excludes every `9.0.6.devN` build, so `development` needs a later build such as
-`9.0.7.devN`; stop a development refresh if no compatible dev artifact exists instead of silently
+branch. `mainsequence-metatable` `0.1.27` requires `mainsequence>=9.0.19`, and a stable minimum
+such as that excludes every `9.0.19.devN` build, so `development` needs a later build such as
+`9.0.20.devN`; stop a development refresh if no compatible dev artifact exists instead of silently
 installing stable.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
@@ -112,10 +112,13 @@ Record the exact tested client/API artifact or source snapshot: a passing unrele
 does not verify the older published wheel. Only after this local gate passes should an authorized
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
-push, confirm that the Environment's MetaTables API runs `0.1.19` or later; `0.1.20` matches the
-lock. The locked `0.1.20` client rejects the runtime context of an older API, so the migration Job
-would fail before it migrates anything and neither the API nor the Tutorial Helper would roll out
-(see the [design contract](design-contract.md#application-migration-execution)).
+push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
+uses `0.1.27`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
+apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
+Writer grant. Rerun after workload recreation; preserve the Team and namespace during teardown.
+The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-an-owning-team)
+and [design contract](design-contract.md#application-migration-execution). A permission receipt
+does not replace the exact-commit migration JobRun or active-table verification.
 
 `mainsequence-tutorial-test` provides five current commands:
 

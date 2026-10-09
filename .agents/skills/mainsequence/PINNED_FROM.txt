@@ -3,5 +3,5 @@ library_name=mainsequence
 namespace=mainsequence
 pinned_version=9.0.20.dev62
 skills_path=agent_scaffold/skills
-copied_at_utc=2026-10-09T08:10:10Z
+copied_at_utc=2026-10-09T11:30:57Z
 command=mainsequence code-repository update-agent-skills

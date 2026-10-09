@@ -53,7 +53,7 @@ operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. `mainsequence-metatable` `0.1.27` requires `mainsequence>=9.0.19`, and a stable minimum
+branch. `mainsequence-metatable` `0.1.28` requires `mainsequence>=9.0.19`, and a stable minimum
 such as that excludes every `9.0.19.devN` build, so `development` needs a later build such as
 `9.0.20.devN`; stop a development refresh if no compatible dev artifact exists instead of silently
 installing stable.
@@ -113,12 +113,19 @@ does not verify the older published wheel. Only after this local gate passes sho
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.27`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
+uses `0.1.28`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
 apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
 Writer grant. Rerun after workload recreation; preserve the Team and namespace during teardown.
 The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-an-owning-team)
 and [design contract](design-contract.md#application-migration-execution). A permission receipt
 does not replace the exact-commit migration JobRun or active-table verification.
+
+Before retrying a failed hosted migration, read its exact error and use
+`metatables migrations current --provider mainsequence_sdk_tutorial.migrations:migration`
+to inspect the applied revision without applying one. Namespace access and native
+database permissions are separate checks. A SQL ownership refusal requires the
+database operator's scoped recovery; do not delete catalog bindings, grant workload
+admin access, or run a hosted upgrade from the maintainer's session to bypass it.
 
 `mainsequence-tutorial-test` provides five current commands:
 

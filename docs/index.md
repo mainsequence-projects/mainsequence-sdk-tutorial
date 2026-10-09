@@ -209,8 +209,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository requires `mainsequence-metatable` `0.1.28` or newer, and both branch locks install
-`0.1.28`. The `metatables` client and the local API it starts come from that one installed
+This repository requires `mainsequence-metatable` `0.1.29` or newer, and both branch locks install
+`0.1.29`. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -1323,7 +1323,7 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. The tutorial now uses the `0.1.28` client. Package installation
+system migrations before pushing. The tutorial now uses the `0.1.29` client. Package installation
 alone neither upgrades the hosted service nor creates this application's tables.
 
 ### Give the tutorial tables an owning Team

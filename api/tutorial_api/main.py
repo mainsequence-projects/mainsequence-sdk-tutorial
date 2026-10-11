@@ -11,7 +11,7 @@ from uuid import UUID
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from mainsequence.client import RequestUserIdentity, User
-from mainsequence.server.fastapi import install_request_identity
+from mainsequence.server.fastapi import install_mcp, install_request_identity
 from pydantic import ValidationError
 
 from mainsequence_sdk_tutorial.command_center_api import (
@@ -53,6 +53,7 @@ from mainsequence_sdk_tutorial.random_walk import (
     RandomWalkViewer,
     next_random_walk_point,
 )
+from mainsequence_sdk_tutorial.tutorial_mcp import create_tutorial_mcp
 from mainsequence_sdk_tutorial.user_profiles import (
     StoredUserProfile,
     UserPreferences,
@@ -76,6 +77,10 @@ app = FastAPI(
 # validates the request's own `Authorization: Bearer` token against MAINSEQUENCE_ENDPOINT.
 # Routes ask for the caller with User.get_logged_user() and never read identity headers.
 install_request_identity(app)
+# The Tutorial Helper's tools are this API's MCP application at authenticated POST /mcp,
+# installed after request identity so every tool call has a verified caller.
+tutorial_mcp = create_tutorial_mcp()
+install_mcp(app, tutorial_mcp.streamable_http_app(), lifespan=tutorial_mcp.session_manager.run)
 
 # Debug Direct runs in the learner's browser, so the local Command Center origins
 # must be allowed explicitly. This is transport policy, not authentication. Added after

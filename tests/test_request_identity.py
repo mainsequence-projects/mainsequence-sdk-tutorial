@@ -151,11 +151,34 @@ def _http_operations(app) -> list[tuple[str, str]]:
         (method, route.path)
         for route in app.routes
         if hasattr(route, "methods")
-        for method in route.methods - {"HEAD"}
+        for method in (route.methods or {"GET", "POST", "PUT", "PATCH", "DELETE"}) - {"HEAD"}
     )
 
 
 # The declaration the launcher checks before serving
+
+
+def test_mcp_keeps_verified_caller_and_requester_distinct(hosted_api, platform_signer, monkeypatch):
+    from starlette.testclient import TestClient
+
+    from mainsequence_sdk_tutorial import tutorial_mcp
+
+    monkeypatch.setattr(tutorial_mcp, "deployment_context", lambda: {"repository_branch": "main"})
+    assertion = platform_signer.assertion(requester={
+        "sub": OTHER_USER_UID, "team_uids": [], "is_organization_admin": False,
+    })
+    with TestClient(hosted_api.app) as client:
+        response = client.post("/mcp", headers={
+            ASSERTION_HEADER: assertion, "Accept": "application/json, text/event-stream",
+        }, json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+            "name": "get_access_context", "arguments": {},
+        }})
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert not result.get("isError")
+    context = json.loads(result["content"][0]["text"])
+    assert context["caller_uid"] == USER_UID
+    assert context["requester_uid"] == OTHER_USER_UID
 
 
 def test_the_api_installs_request_identity_exactly_once(monkeypatch) -> None:
@@ -520,6 +543,7 @@ def test_the_operations_under_test_include_the_api_and_its_documentation() -> No
     assert ("GET", "/me/") in operations
     assert ("PUT", "/me/profile") in operations
     assert ("POST", "/market/refresh") in operations
+    assert ("POST", "/mcp") in operations
     assert ("GET", "/.well-known/command-center/connection-contract") in operations
     assert ("GET", "/openapi.json") in operations
     assert ("GET", "/docs") in operations

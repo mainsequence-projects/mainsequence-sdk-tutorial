@@ -42,6 +42,7 @@ MIGRATION_JOB_ENTRYPOINT = "scripts/migrate_tutorial.py"
 JOB_NAME = "MainSequence SDK Tutorial - Market Pipeline Update"
 JOB_ENTRYPOINT = "scripts/market_pipeline_launcher.py"
 FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"
+TUTORIAL_MCP_RESOURCE_KEY = "tutorial_api"
 MARKET_STALE_AFTER = datetime.timedelta(days=1)
 MARKET_REFRESH_SUCCESS_COOLDOWN = datetime.timedelta(days=1)
 MARKET_REFRESH_FAILURE_COOLDOWN = datetime.timedelta(minutes=10)

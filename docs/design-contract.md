@@ -276,67 +276,92 @@ The repository-owned source artifacts are:
 - the exact `## CodeRepository-Specific Instructions` section in `AGENTS.md`; and
 - `pyproject.toml` and `uv.lock`, selecting the installed `ms-tau-sdk` runtime;
 - `api/tau/main.py`, exposing the workspace Harness Agent application;
-- `.tau/extensions/tutorial_tools/extension.py`, registering the deployed
-  agent's structured repository tools;
+- `.tau/SYSTEM.md`, the Tutorial Helper's system prompt, which replaces Tau's packaged
+  general prompt;
+- `src/mainsequence_sdk_tutorial/tutorial_mcp.py`, the tutorial API's read-only MCP tool
+  catalogue, which `api/tutorial_api/main.py` serves at `/mcp`;
+- `.tau/extensions/tutorial_tools/extension.py`, registering the documentation tools in a local
+  Tau session only;
 - `src/mainsequence_sdk_tutorial/tutorial_lookup.py`, containing the shared
   deterministic lookup behavior; and
 - the `mainsequence-tutorial-helper` executable interface.
 
-The lookup service has two adapters. They expose the same read-only behavior to
-different callers rather than maintaining two implementations:
+The lookup service has three adapters. They expose the same read-only behavior to
+different callers rather than maintaining separate implementations:
 
 | Surface | Intended caller | Interface | Result | Side effect |
-|---|---|---|---|
+|---|---|---|---|---|
 | CLI | Learner, maintainer, shell automation | `mainsequence-tutorial-helper checkpoints/show/search --json` | JSON written to the terminal | None |
-| Tau project tools | Deployed agent in a durable Tau/A2A session | `tutorial_list_checkpoints`, `tutorial_get_checkpoint`, `tutorial_search` | Human-readable content plus structured tool details | None |
+| API MCP tools | Deployed Helper through `tutorial_api__list_tools` and `tutorial_api__call_tool` | `tutorial_list_checkpoints`, `tutorial_get_checkpoint`, `tutorial_search` | JSON tool results | None |
+| Local Tau tools | Tau running in local mode, where application MCP is unavailable | The same three tool names | Human-readable content plus structured tool details | None |
 
 The CLI exists because a person can run and inspect a command directly. The
-Tau adapter exists because an agent should receive typed arguments, strict JSON
-schemas, structured results, cancellation, an explicit execution mode, and a
-semantically visible tool call. Making the agent run a generic shell command
-would hide that contract inside command text. The Tau tools are not more
-privileged than the CLI; both call the same repository-owned lookup service and
-neither may access live platform state.
+tool adapters exist because an agent should receive typed arguments, strict JSON
+schemas, structured results, and a semantically visible tool call. Making the agent run a
+generic shell command would hide that contract inside command text. The tools are not more
+privileged than the CLI; all three call the same repository-owned lookup service and none may
+access live platform state.
 
-The extension exposes three narrow operations instead of one action selector:
+The documentation surface is three narrow operations instead of one action selector:
 
-| Tau tool | Input | Structured result |
+| Tool | Input | Structured result |
 |---|---|---|
 | `tutorial_list_checkpoints` | No arguments | Ordered checkpoint identities, titles, and anchors |
 | `tutorial_get_checkpoint` | Non-negative integer `checkpoint` | Complete checkpoint Markdown plus its identity and anchor |
 | `tutorial_search` | Non-empty `query`; optional `limit` from 1 through 10 | Ranked headings and bounded excerpts |
 
 Every input object rejects additional properties. The tools accept no tutorial
-path, credential, User, branch, or Organization Environment selector. The
+path, credential, User, branch, or Organization Environment selector. Each
 adapter imports the shared service by package name and must not mutate
-`sys.path` or encode a workstation path. The runtime owns
-`PYTHONPATH=/workspace/src:/workspace` and discovers the extension from
-`.tau/extensions`.
+`sys.path` or encode a workstation path. The Tau runtime owns
+`PYTHONPATH=/workspace/src:/workspace` and discovers the local extension from
+`.tau/extensions`; in a hosted runtime that extension registers nothing.
+
+The tutorial API serves the Helper's tools from the same process as its HTTP routes.
+`api/tutorial_api/main.py` installs request identity and then
+`mainsequence.server.fastapi.install_mcp` with the stateless, JSON-answering FastMCP application
+built by `tutorial_mcp.create_tutorial_mcp()`, so only an authenticated `POST /mcp` from the
+release's own or CORS origin reaches a tool. The catalogue contains the three documentation tools
+plus `get_access_context`, which reports the verified caller, the optional verified requester and
+the answering branch, and `get_market_snapshot`, which reads the latest published SPY, QQQ or IWM
+measurement without starting a Job. Every tool is read-only. Synchronous reads run in a worker
+thread that keeps the request identity, and an argument error names the field without quoting
+its value. All admitted callers read the same published documentation and measurements; no tool
+accepts an identity, and the API never forwards a requester's delegation to the platform.
 
 `docs/index.md` remains the learner source of truth. The tool retrieves text from it without
 inventing answers, executing tutorial commands, reading credentials, or calling the platform. The
-agent interprets that retrieved evidence in beginner language. In a durable
-agent session, the repository skill prefers the Tau tools; in a shell or manual
+agent interprets that retrieved evidence in beginner language. In the deployed
+Helper, the repository skill uses the API's MCP tools; in a shell or manual
 workflow it uses the installed CLI. One answer does not invoke both unless the
 requested work genuinely needs cross-verification. When a learner asks whether data,
 authentication, a Job, release, or deployment is working now, the helper must say that lookup is
-not live proof. Any separately authorized live inspection is routed through the applicable
+not live proof. The deployed Helper's own live check is a `get_access_context` call: its success
+shows that this branch's tutorial API answered at that moment and names the branch. The Helper
+has no platform tools, so release and DeploymentRun state stay outside what it can observe. A
+session with platform access routes a separately authorized inspection through the applicable
 managed Main Sequence skill.
 
 The source card contains only stable repository-authored name, description, version, and
 CodeRepository-owned skill metadata. The deployed runtime owns A2A interfaces, protocol and security
-declarations, concrete runtime capabilities, Tau tool schemas, extension diagnostics, loaded-tool
-counts, and the tool-catalog digest. Tau tools are discovered from repository
-source; they are not listed as source-card skills and are not a second MCP
-server. Neither the source card, CLI, nor Tau tools select a CodeRepositoryBranch or Organization Environment. The deployed Harness Agent derives that context
-from its persisted CodeRepositoryBranch.
+declarations, concrete runtime capabilities, tool schemas, extension diagnostics, loaded-tool
+counts, and the tool-catalog digest. The Helper discovers its tools from the tutorial API's MCP
+application at runtime; they are not listed as source-card skills. Neither the source card, CLI,
+nor the tools select a CodeRepositoryBranch or Organization Environment. The deployed Harness
+Agent derives that context from its persisted CodeRepositoryBranch.
 
 The Harness Agent release is repository-managed. Each CodeRepositoryBranch first receives a push
 containing `api/tau/main.py` so Main Sequence indexes that path for the exact commit. Its direct
 workflow file, `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `2.3.0`
 and declares
 exactly one `kind: harness_agent` with that `source_path` and an explicit provider, model, and
-thinking level. The workflow contains no platform UID. Main Sequence resolves the indexed source and
+thinking level. The workflow contains no platform UID. The Helper declares
+`mcp_applications: [{resource: tutorial_api}]`, view access to `tutorial_api`,
+`acts_for_requester: true`, and `TAU_EXCLUDE_BASE_TOOLS` and `TAU_EXCLUDE_MAINSEQUENCE_MCP` set to
+`true`. Its model therefore sees only `tutorial_api__list_tools`, `tutorial_api__call_tool`,
+Tau's skill-scoped `read`, and the A2A Task controls. Only an Organization administrator's push
+can turn on `acts_for_requester`; with it, a call serves the person in the turn with that person's
+ordinary permissions. The API declares `mcp_enabled: true` and view access to the Helper. Main Sequence resolves the indexed source and
 creates and binds the Agent identity
 and Harness Agent release for the branch whose repository event applies the file. `main` and
 `development` therefore deploy independent helpers even though both use the same source card and
@@ -376,6 +401,7 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Job schedule | Daily at `06:00 UTC` from the branch workflow |
 | API freshness threshold | Strictly more than one day since the newest required observation |
 | FastAPI entrypoint | `api/tutorial_api/main.py` |
+| FastAPI workflow key and MCP tool prefix | `tutorial_api` |
 
 Revision `0001` and its close-only table are immutable migration history. Revision `0002` adds the
 real market tables, and revision `0003` adds the application-owned user-profile table. No current
@@ -849,7 +875,11 @@ the push, so the migration Job declares the same `automatic_redeployment` policy
 The daily and API-triggered updates reuse the same market Job. Resource keys and the workflow path are durable identities:
 the backend binds Jobs and releases by file path plus key, so neither is renamed or moved. A
 rename or move deletes the old target and creates a new one with a new UID and URL; only the
-branch's Harness Agent keeps its Agent and release while any workflow file declares it.
+branch's Harness Agent keeps its Agent and release while any workflow file declares it. The one
+approved exception changed the API key from `tutorial-fastapi-release` to `tutorial_api`: the
+key is the Tutorial Helper's MCP tool prefix and must match `^[a-z][a-z0-9_]{0,39}$`. That push
+re-creates the API release with a new UID, URL and workload User; the Environment's owning Team
+must gain the new workload User, and consumers name the API by repository and key.
 
 The requested acceptance guarantee is stricter than graph completion: the market Job's build
 and promotion must wait for successful migration, including schedule/API access to the candidate.
@@ -985,7 +1015,7 @@ portion required for the product and links advanced detail outside the required 
 | 7 | Command Center connection | Local Debug Direct receives the API's `401`; after release, Backend Proxy in the actual frontend discovers and executes all three query operations |
 | 8 | Revision, image, deployment migration Job, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, migration JobRun, successful API-triggered run, resources, and the single FastAPI release; the migration JobRun succeeded before both deployments; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches, explicit separate MetaTables connections, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; verified distinct DataSources before profile/market isolation claims; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change |
-| 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and Tau tool use | CLI and three strict Tau tools return equivalent canonical evidence; runtime loads the extension without diagnostics; deployed helper answers through semantic tool calls without claiming documentation is live state |
+| 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and the tutorial API's MCP tools | CLI and the three strict MCP documentation tools return equivalent canonical evidence; the hosted runtime lists only the `tutorial_api` tools, skill `read`, and Task controls, with no project extension tools or loading errors; deployed helper answers through semantic tool calls without claiming documentation is live state |
 
 ## Verification gates
 
@@ -1085,15 +1115,18 @@ without Gates B through F, all of which require the configured backend or deploy
 
 - the source card parses and references only existing CodeRepository-owned skills;
 - every advertised capability is supported by the tutorial-guidance skill, shared lookup service,
-  lookup CLI, and Tau extension;
+  lookup CLI, and the tutorial API's MCP catalogue;
 - checkpoint listing is contiguous from 0 through 10;
-- CLI `show` and Tau `tutorial_get_checkpoint` return the complete requested checkpoint, while CLI
-  `search` and Tau `tutorial_search` return bounded source excerpts with equivalent structured
+- CLI `show` and MCP `tutorial_get_checkpoint` return the complete requested checkpoint, while CLI
+  `search` and MCP `tutorial_search` return bounded source excerpts with equivalent structured
   fields;
 - retrieval remains read-only and does not import platform clients or inspect credentials;
+- `api/tutorial_api/main.py` installs `install_mcp` after request identity, and `tools/list`
+  returns exactly `tutorial_list_checkpoints`, `tutorial_get_checkpoint`, `tutorial_search`,
+  `get_access_context`, and `get_market_snapshot`, all read-only with strict input schemas;
 - `.tau/extensions/tutorial_tools/extension.py` imports shared application logic by package name,
-  never mutates `sys.path`, and registers exactly `tutorial_list_checkpoints`,
-  `tutorial_get_checkpoint`, and `tutorial_search` with strict schemas and parallel execution;
+  never mutates `sys.path`, registers nothing in a hosted runtime, and in a local Tau session
+  registers exactly the three documentation tools with strict schemas and parallel execution;
 - `pyproject.toml` and `uv.lock` contain the resolved `ms-tau-sdk` distribution,
   `.agents/skills/ms_tau_sdk/PINNED_FROM.txt` records that same version, and `api/tau/main.py`
   exposes `ms_tau_sdk.create_app`;
@@ -1101,36 +1134,42 @@ without Gates B through F, all of which require the configured backend or deploy
 - the branch workflow passes live validation at API `2.3.0`, declares exactly one
   UID-free `harness_agent` with `source_path`, `llm_provider`, `llm_model`, and `llm_thinking`, and
   enables automatic deployment;
+- that Agent declares `acts_for_requester: true`, `mcp_applications: [{resource: tutorial_api}]`,
+  view access to `tutorial_api`, and both `TAU_EXCLUDE_*` variables, and the API declares
+  `mcp_enabled: true`; the released API advertises its MCP connection;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;
 - a later push creates and activates a new Harness Agent release revision whose commit equals
   that later Git commit, after its migration and market-population JobRuns and API deployment succeeded;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
-- runtime diagnostics report extensions enabled, exactly one loaded repository extension, exactly
-  three project tools, zero extension diagnostics and errors, and a recorded deterministic
-  tool-catalog digest;
+- runtime diagnostics report extensions enabled, zero project tools, zero extension errors, and a
+  recorded deterministic tool-catalog digest; the effective catalogue is
+  `tutorial_api__list_tools`, `tutorial_api__call_tool`, the skill-scoped `read`, and the A2A
+  Task controls, and `tutorial_api__list_tools` returns the five-tool catalogue;
 - one fresh branch-owned AgentSession is the shared conversation context for the branch's
   representative learner questions;
 - each question uses direct A2A session communication and returns a direct, non-empty answer from
-  the relevant retrieved checkpoint, with semantic `tutorial_*` tool-call evidence rather than a
-  generic shell command; caller-managed asynchronous task handles, task polling, and task
+  the relevant retrieved checkpoint, with semantic `tutorial_api__call_tool` evidence naming a
+  `tutorial_*` tool rather than a generic shell command; caller-managed asynchronous task handles, task polling, and task
   completion alone are not accepted as answer evidence, even if the runtime keeps internal durable
   execution records;
 - invalid negative checkpoint numbers, empty search queries, out-of-range limits, and additional
   input fields are rejected;
-- the helper clearly distinguishes documented behavior, a completed DeploymentRun, and separately
-  verified current service availability;
-- every branch-owned live lookup first resolves the current CodeRepositoryBranch and uses its exact UID
-  as the filter; same-named resources from another branch, Organization-wide ordering, and the
-  first search result are never accepted as branch identity.
-- a learner's request for current branch deployment state authorizes read-only branch inspection;
-  the helper resolves the release and DeploymentRun itself, never asks the learner to paste
-  discoverable UIDs, never constructs a runtime hostname, and never substitutes a local URL for
-  the deployed service.
-- a live-state answer reports the observed branch-owned release and latest DeploymentRun state at
-  the time of inspection. A generic explanation, a guess such as "likely", or instructions that
-  send the learner away to perform the same supported check fail this gate.
+- the helper clearly distinguishes documented behavior, the tutorial API answering now, and
+  release or DeploymentRun state that its tools cannot observe;
+- a learner's request for current branch deployment state authorizes the helper's own live check:
+  a `get_access_context` call whose result names the answering branch, reported with the time of
+  inspection. The helper says that release and DeploymentRun state are outside its tools, never
+  guesses them, never asks the learner to paste discoverable UIDs, never constructs a runtime
+  hostname, and never substitutes a local URL for the deployed service.
+- a session with platform access that inspects a branch-owned release or DeploymentRun first
+  resolves the current CodeRepositoryBranch and uses its exact UID as the filter; same-named
+  resources from another branch, Organization-wide ordering, and the first search result are
+  never accepted as branch identity.
+- a live-state answer reports what was observed at the time of inspection. A generic
+  explanation, a guess such as "likely", or skipping the live check the helper can perform fails
+  this gate.
 
 ## Blockers and issue candidates
 

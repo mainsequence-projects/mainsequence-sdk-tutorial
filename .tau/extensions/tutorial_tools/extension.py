@@ -1,7 +1,14 @@
-"""Structured Tau tools for retrieving the canonical tutorial documentation."""
+"""Local-only Tau tools for retrieving the canonical tutorial documentation.
+
+A hosted Tutorial Helper registers none of these: the same three operations come from the
+tutorial API's MCP application (`tutorial_api__list_tools` and `tutorial_api__call_tool`).
+Tau serves application MCP only when it hosts the runtime, so a local Tau session registers
+them here, in-process, over the same lookup service.
+"""
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from dataclasses import asdict
 
@@ -131,9 +138,34 @@ async def search_tutorial(
     return _result(text, details)
 
 
-def setup(tau) -> None:
-    """Register the tutorial's read-only project tools with Tau."""
+TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
+# The variables the platform sets when it hosts a runtime; Tau local mode refuses them too.
+HOSTED_RUNTIME_VARIABLES = (
+    "APP_NAME",
+    "FASTAPI_PUBLIC_BASE_URL",
+    "MAINSEQUENCE_CALLER_ASSERTION_ISSUER",
+    "MAINSEQUENCE_CALLER_ASSERTION_JWKS_URL",
+    "MAINSEQUENCE_A2A_MESSAGE_LIMIT_SECONDS",
+)
 
+
+def local_tau_session() -> bool:
+    """Whether Tau runs in local mode, the only mode that registers these tools."""
+
+    if os.environ.get("TAU_LOCAL_MODE", "").strip().lower() not in TRUE_VALUES:
+        return False
+    if os.environ.get("MAINSEQUENCE_CALLER_AUTH_MODE") == "assertion" or any(
+        os.environ.get(name) for name in HOSTED_RUNTIME_VARIABLES
+    ):
+        raise ValueError("The local tutorial tools cannot run in a hosted runtime")
+    return True
+
+
+def setup(tau) -> None:
+    """Register the tutorial's read-only documentation tools in a local Tau session only."""
+
+    if not local_tau_session():
+        return
     tau.register_tool(
         AgentTool(
             name="tutorial_list_checkpoints",

@@ -12,20 +12,26 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
 - The Harness Agent is the `MainSequence Tutorial Helper`. It guides learners through that
   one path from the canonical documentation; it is not a general Main Sequence support agent.
 - Route tutorial questions through the CodeRepository-owned
-  `.agents/skills/tutorial-guidance/SKILL.md` skill. In a durable Tau/A2A
-  session, use the read-only project tools registered by
-  `.tau/extensions/tutorial_tools/extension.py`; in a shell or manual workflow,
-  use the installed `mainsequence-tutorial-helper` CLI. Both surfaces call the
-  same repository-owned lookup service, so do not invoke both for one answer
-  unless the task explicitly requires cross-verification.
-- Treat the helper CLI and Tau project tools as read-only documentation
+  `.agents/skills/tutorial-guidance/SKILL.md` skill. The deployed Helper uses the tutorial API's
+  read-only MCP tools (`src/mainsequence_sdk_tutorial/tutorial_mcp.py`), discovered with
+  `tutorial_api__list_tools` and run with `tutorial_api__call_tool`; in a shell or manual
+  workflow, use the installed `mainsequence-tutorial-helper` CLI. Both surfaces call the same
+  repository-owned lookup service, so do not invoke both for one answer unless the task
+  explicitly requires cross-verification.
+- The deployed Helper has no tools of its own: keep `TAU_EXCLUDE_BASE_TOOLS` and
+  `TAU_EXCLUDE_MAINSEQUENCE_MCP` set to `true` in its workflow `env_vars`, and add any new Helper
+  operation to the API's MCP catalogue over the same services as the HTTP routes. MCP tools never
+  accept an identity, UID, token or Environment argument, and their errors never quote submitted
+  values. `.tau/extensions/tutorial_tools/extension.py` registers the three documentation tools
+  only when Tau runs locally, where application MCP is unavailable; it registers nothing hosted.
+- Treat the helper CLI and the documentation tools as read-only documentation
   retrieval. They do not prove live data, authentication, CodeRepositoryBranch,
   Job, release, or deployment state and do not grant new platform permissions.
 - A learner asking whether the current branch deployment or service is working authorizes the
-  Tutorial Helper to perform the bounded read-only branch inspection described by the
-  `tutorial-guidance` skill. The answer must report the observed branch-owned state; a generic
-  explanation, a guess such as "likely", or instructions that send the learner away to perform
-  the same supported check are not a completed answer.
+  Tutorial Helper's bounded read-only check described by the `tutorial-guidance` skill: the
+  deployed Helper calls `get_access_context` to show that the branch's API answers now, and says
+  that release and DeploymentRun state are outside its tools. The answer must report what was
+  observed; a generic explanation or a guess such as "likely" is not a completed answer.
 - Keep all learner documentation, source, recorded fixtures, release entrypoints, and tests here.
 - Write for a learner who understands neither Python nor financial engineering: introduce each
   concept before its command, explain the result in plain language, and connect every checkpoint
@@ -53,7 +59,11 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   in a later release. Never rename a workflow resource key or move it to another workflow file;
   the backend binds Jobs and releases by file path plus key, and a push that renames or moves one
   deletes the old target and creates a new one. Only the Tutorial Helper's Agent and release
-  follow a moved declaration.
+  follow a moved declaration. The one approved exception renamed the API key from
+  `tutorial-fastapi-release` to `tutorial_api`, the Helper's MCP tool prefix, which must match
+  `^[a-z][a-z0-9_]{0,39}$`. That push re-creates the API release with a new UID, URL and workload
+  User: add the new workload User to the Environment's owning Team, and let consumers name the API
+  by repository and key, never by UID. Keep `tutorial_api` stable afterwards.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
   `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
   `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.

@@ -18,7 +18,8 @@ Command Center and other authorized API clients
         ↓
 main and development CodeRepositoryBranches with automatic application delivery
         ↓
-MainSequence Tutorial Helper with CLI and Tau tools backed by one documentation service
+MainSequence Tutorial Helper using the API's read-only MCP tools
+        ↕ the same documentation service backs the helper CLI
 ```
 
 Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.
@@ -74,13 +75,14 @@ before asking an agent to change the product. The separately copied `.agents/ski
 procedures govern tables and updaters.
 
 The final CodeRepository surface is the MainSequence Tutorial Helper. Its
-CodeRepository-owned skill uses structured, read-only Tau tools in a durable
-agent session and the `mainsequence-tutorial-helper` CLI in a shell. Both
+CodeRepository-owned skill uses the tutorial API's read-only MCP tools in the
+deployed agent and the `mainsequence-tutorial-helper` CLI in a shell. Both
 interfaces call one shared service that lists, retrieves, and searches sections
-of the single tutorial. The CLI gives people a directly runnable command; Tau
-gives the deployed agent typed inputs, structured results, and observable tool
-calls. Neither interface proves live platform state or grants additional
-permissions. The helper's release is maintained in the same branch-owned
+of the single tutorial. The CLI gives people a directly runnable command; the
+API's MCP endpoint, served at `/mcp` by the same FastAPI process, gives the
+deployed agent typed inputs, structured results, and observable tool calls. The
+deployed agent has no other tools. Neither interface proves live platform state
+or grants additional permissions. The helper's release is maintained in the same branch-owned
 workflow file rather than through a separate manual build-and-deploy recipe.
 
 Start with the [single tutorial](docs/index.md). The

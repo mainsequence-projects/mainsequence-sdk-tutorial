@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import json
+import tomllib
 from pathlib import Path
+
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
 
 CODE_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 AGENT_CARD_PATH = CODE_REPOSITORY_ROOT / ".agents" / "agent_card.json"
@@ -105,13 +109,22 @@ def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> Non
 
 def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
     entrypoint = TAU_API_PATH.read_text(encoding="utf-8")
-    pyproject = (CODE_REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8")
-    lockfile = (CODE_REPOSITORY_ROOT / "uv.lock").read_text(encoding="utf-8")
+    project = tomllib.loads(
+        (CODE_REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    lock = tomllib.loads((CODE_REPOSITORY_ROOT / "uv.lock").read_text(encoding="utf-8"))
 
     assert "from ms_tau_sdk import create_app" in entrypoint
     assert "app = create_app()" in entrypoint
-    assert '"ms-tau-sdk>=2.0.7,<3"' in pyproject
-    assert 'name = "ms-tau-sdk"' in lockfile
+    # The runtime SDK is pinned exactly to the version the branch's lock installs.
+    tau_requirements = [
+        Requirement(value)
+        for value in project["project"]["dependencies"]
+        if canonicalize_name(Requirement(value).name) == "ms-tau-sdk"
+    ]
+    locked = [item["version"] for item in lock["package"] if item["name"] == "ms-tau-sdk"]
+    assert len(tau_requirements) == 1 and len(locked) == 1
+    assert str(tau_requirements[0].specifier) == f"=={locked[0]}"
 
     tau_skill_pin = (
         CODE_REPOSITORY_ROOT / ".agents" / "skills" / "ms_tau_sdk" / "PINNED_FROM.txt"

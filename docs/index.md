@@ -155,9 +155,9 @@ uv run ruff check .
 This tutorial has two release channels. The `main` branch uses stable versions of the
 `mainsequence` library and the `ms-tau-sdk` agent library. The `development` branch uses
 published development builds of both, so it can test upcoming behavior before the stable
-tutorial adopts it. The dependency names in `pyproject.toml` stay the same; each branch's
-`uv.lock` and `requirements.txt` record the exact versions used by its deployments. A
-development build has `.dev` in its version. MetaTables is separately locked to a compatible
+tutorial adopts it. The dependency names in `pyproject.toml` stay the same, and each branch pins
+its own exact versions there; its `uv.lock` and `requirements.txt` record the complete
+environment its deployments install. A development build has `.dev` in its version. MetaTables is separately locked to a compatible
 published release; allowing prereleases never overrides its SDK compatibility requirements.
 The release-channel check runs with the ordinary
 code tests and catches a branch that resolves the wrong kind of release.
@@ -209,8 +209,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository requires `mainsequence-metatable` `0.1.34` or newer, and both branch locks install
-`0.1.34`. The `metatables` client and the local API it starts come from that one installed
+Both branches pin `mainsequence-metatable` `0.1.34`, the version of the deployed MetaTables
+service. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:

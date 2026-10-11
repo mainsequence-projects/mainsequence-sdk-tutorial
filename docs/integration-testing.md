@@ -33,19 +33,20 @@ acceptance. Full teardown still requires live table inventory and its separate s
 
 The two branches intentionally exercise different releases of the two platform/agent libraries:
 `mainsequence` and `ms-tau-sdk`. `main` uses stable releases; `development` uses published
-`.dev` releases. Keep their dependency declarations the same in `pyproject.toml`. The branch's
-`uv.toml` sets the resolver policy, while `uv.lock` and the exported `requirements.txt` carry
-the exact versions deployed from that branch. The resolver policy alone does not guarantee a
-development build: a stable release can sort after the latest `.dev` release.
+`.dev` releases. Both declare the same dependency names in `pyproject.toml`, each pinned to its
+branch's exact version. The branch's `uv.toml` sets the resolver policy, while `uv.lock` and the
+exported `requirements.txt` carry the complete environment deployed from that branch. The resolver
+policy alone does not guarantee a development build: a stable release sorts after the `.dev`
+releases of the same version, so an open range on `development` would resolve to it.
 
-When refreshing `development`, select each published development version explicitly with
-`uv lock --upgrade-package 'mainsequence==VERSION.devN' --upgrade-package
-'ms-tau-sdk==VERSION.devN'`. Then run `uv sync`, `uv run ms-tau skills sync --path .`, and
-`uv export --locked --no-dev --no-hashes --format requirements-txt -o requirements.txt`.
-For `main`, refresh only stable releases and never carry the development lockfile through a
-merge. `mainsequence code-repository sync --path .` runs the same `uv lock`, `uv sync`, and
-export steps without upgrading anything; since SDK 9.0.5 it never bumps the version, commits,
-tags, or pushes. Run `uv run pytest tests/test_sdk_release_channel.py` before committing and
+When refreshing `development`, pin each published, non-yanked development version explicitly in
+`pyproject.toml` (for example `mainsequence[mcp]==VERSION.devN` and `ms-tau-sdk==VERSION.devN`).
+For `main`, pin only stable releases and never carry the development pins or lockfile through a
+merge. Then run `mainsequence code-repository sync --path .`, which runs `uv lock`, `uv sync`,
+and `uv export --locked --no-dev --no-hashes` into `requirements.txt`; since SDK 9.0.5 it never
+bumps the version, commits, tags, or pushes. Refresh the copied skills with
+`uv run mainsequence code-repository update-agent-skills --path .`,
+`uv run ms-tau skills sync --path .`, and `uv run metatables copy-metatables-skills --path .`. Run `uv run pytest tests/test_sdk_release_channel.py` before committing and
 pushing a dependency refresh on either branch. The check rejects a stable fallback on
 `development`, a prerelease on `main`, or a mismatch between the lockfile, deployment
 requirements, and Tau skill pin. This is a source/release guard, not evidence that live platform
@@ -55,8 +56,8 @@ The third distribution, `mainsequence-metatable`, has its own version and copied
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
 branch. `mainsequence-metatable` `0.1.34` requires `mainsequence>=9.0.19`, and a stable minimum
 such as that excludes every `9.0.19.devN` build, so `development` needs a later build such as
-`9.0.20.devN`; stop a development refresh if no compatible dev artifact exists instead of silently
-installing stable.
+the pinned `9.0.22.dev65`; stop a development refresh if no compatible dev artifact exists
+instead of silently installing stable.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.

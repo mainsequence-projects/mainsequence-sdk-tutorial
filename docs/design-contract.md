@@ -26,10 +26,11 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The 2026-10-09 dependency refresh declares `mainsequence>=9.0.19,<10`,
-`mainsequence-metatable>=0.1.29,<0.2`, and `ms-tau-sdk>=2.0.7,<3`. Main locks
-Main Sequence `9.0.19` and TAU `2.0.8`; development locks `9.0.20.dev62` and
-`2.0.8.dev47`. Both lock MetaTables `0.1.29`. Matching skills accompany each lock.
+The 2026-10-11 dependency refresh declares `mainsequence>=9.0.19,<10`,
+`mainsequence-metatable>=0.1.34,<0.2`, and `ms-tau-sdk>=2.0.7,<3`. Main locks
+Main Sequence `9.0.20` and TAU `2.0.11`; development locks `9.0.20.dev62` and
+`2.0.11.dev52`. Both lock MetaTables `0.1.34`. Tau skills match each lock;
+read the installed packages' version-matched guidance when other copied skills are older.
 This records the selected packages, not a claim that their hosted checks passed.
 
 Historical evidence: the earlier `main` lock resolved `9.0.6` and `0.1.20`, with TAU
@@ -340,7 +341,7 @@ and Harness Agent release for the branch whose repository event applies the file
 `development` therefore deploy independent helpers even though both use the same source card and
 display name. The declaration enables automatic deployment and accepts every pushed commit;
 repository processing builds the ordinary exact-commit project image in the helper's own
-`agent_image` step, waits for the `migrate` step, creates an immutable release revision, deploys
+`agent_image` step, waits for `deploy_api` after migration and market population, creates an immutable release revision, deploys
 it, and activates it after readiness succeeds.
 Learner documentation links to [Main Sequence](https://main-sequence.app) only as the place to use
 the verified deployed helper. It must not depend on screenshots or changeable interface navigation;
@@ -826,7 +827,7 @@ The tutorial configures every declared application release for automatic deploym
 
 | Resource | Branches used in the tutorial | Automatic deployment |
 |---|---|---|
-| FastAPI | `main` and `development` | Enabled for every pushed commit on each branch-owned release, after the migration Job succeeds |
+| FastAPI | `main` and `development` | Enabled for every pushed commit on each branch-owned release, after migration and market population succeed |
 
 The branch-owned deployment policy is maintained as code in the direct workflow file
 `.mainsequence/workflows/tutorial-releases.yaml`, not as a sequence of ad hoc release commands.
@@ -837,16 +838,23 @@ resource and builds the image for the exact pushed commit. Generated resource, r
 image, and deployment UIDs are backend results and never version-controlled inputs.
 
 The same file declares the migration Job `tutorial-migration-job` and an `execution` graph that
-orders one push: `image` prepares the FastAPI image, `migrate` runs the migration Job from that
-image, and `deploy_api` needs `migrate`. The Harness Agent has its own `agent_image` step, and
-`deploy_agent` needs `migrate` and `agent_image`, because a deploy step must use its own
+orders one push: `image` prepares the FastAPI image and `migrate` runs the migration Job from it.
+`market_image` needs `migrate`; `populate_market` uses that image and needs `market_image`.
+`deploy_api` needs `populate_market`. The Harness Agent has its own `agent_image` step, and
+`deploy_agent` needs `deploy_api` and `agent_image`, because a deploy step must use its own
 resource's image. The backend admits the connected graph only when every member's policy admits
 the push, so the migration Job declares the same `automatic_redeployment` policy (`enabled: true`,
-`tag_regex: null`) as the two releases it gates. The scheduled market-pipeline Job is outside the
-graph and keeps deploying on its own. Resource keys and the workflow path are durable identities:
+`tag_regex: null`) as the market Job and two releases it gates. No resource is outside this graph.
+The daily and API-triggered updates reuse the same market Job. Resource keys and the workflow path are durable identities:
 the backend binds Jobs and releases by file path plus key, so neither is renamed or moved. A
 rename or move deletes the old target and creates a new one with a new UID and URL; only the
 branch's Harness Agent keeps its Agent and release while any workflow file declares it.
+
+The requested acceptance guarantee is stricter than graph completion: the market Job's build
+and promotion must wait for successful migration, including schedule/API access to the candidate.
+Current platform `prepare_image.needs` gates readiness only; shared image preparation may happen
+earlier. Do not claim that adding this edge enforces physical build ordering. This guarantee is
+pending backend support and live evidence; source tests and YAML validation cannot satisfy it.
 
 Workflow API 2.3.0 access is declared at resource level, beside `key`, `kind` and `spec`.
 The pipeline and migration workload Users have own-branch view and view of the exact `MetaTables`
@@ -1028,7 +1036,7 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate D — versioned operation
 
 - before the push, each branch Environment's MetaTables API is compatible with the locked
-  `0.1.29` client, its system migrations are current, and the tutorial's namespace and physical
+  `0.1.34` client, its system migrations are current, and the tutorial's namespace and physical
   migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
@@ -1095,7 +1103,7 @@ without Gates B through F, all of which require the configured backend or deploy
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;
 - a later push creates and activates a new Harness Agent release revision whose commit equals
-  that later Git commit, after that commit's migration JobRun succeeded;
+  that later Git commit, after its migration and market-population JobRuns and API deployment succeeded;
 - the deployed runtime Agent Card reflects the repository source skill while adding only
   runtime-owned interfaces, security, and capabilities;
 - runtime diagnostics report extensions enabled, exactly two loaded repository extensions, exactly

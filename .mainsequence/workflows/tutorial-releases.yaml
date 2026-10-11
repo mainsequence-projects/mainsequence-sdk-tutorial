@@ -95,9 +95,9 @@ resources:
       enabled: true
       tag_regex: null
     revision_retention_count: 3
-# Every push runs the migration Job from the new image before the API and the
-# Tutorial Helper deploy. A failed migration stops both rollouts. The scheduled
-# market-pipeline Job is outside this graph and deploys on its own.
+# One ordered workflow: migrate, admit the market image step, populate data,
+# then deploy the API and Tutorial Helper. Keep the same market Job for refreshes.
+# prepare_image gates readiness; the backend may build shared images earlier.
 execution:
   steps:
     image:
@@ -106,10 +106,17 @@ execution:
       run_job: tutorial-migration-job
       image_from: image
       needs: [image]
+    market_image:
+      prepare_image: tutorial-market-pipeline-job
+      needs: [migrate]
+    populate_market:
+      run_job: tutorial-market-pipeline-job
+      image_from: market_image
+      needs: [market_image]
     deploy_api:
       deploy: tutorial_api
       image_from: image
-      needs: [migrate]
+      needs: [populate_market]
     agent_image:
       prepare_image: tutorial-harness-agent
     deploy_agent:

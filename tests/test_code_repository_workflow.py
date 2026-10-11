@@ -138,7 +138,7 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
     assert harness_spec["revision_retention_count"] == 3
 
 
-def test_migration_job_gates_the_api_and_the_tutorial_helper() -> None:
+def test_migration_gates_market_steps_then_api_and_tutorial_helper() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
     resources = _resources_by_key(document)
 
@@ -158,10 +158,19 @@ def test_migration_job_gates_the_api_and_the_tutorial_helper() -> None:
                 "image_from": "image",
                 "needs": ["image"],
             },
+            "market_image": {
+                "prepare_image": "tutorial-market-pipeline-job",
+                "needs": ["migrate"],
+            },
+            "populate_market": {
+                "run_job": "tutorial-market-pipeline-job",
+                "image_from": "market_image",
+                "needs": ["market_image"],
+            },
             "deploy_api": {
                 "deploy": "tutorial_api",
                 "image_from": "image",
-                "needs": ["migrate"],
+                "needs": ["populate_market"],
             },
             "agent_image": {"prepare_image": "tutorial-harness-agent"},
             "deploy_agent": {
@@ -178,9 +187,13 @@ def test_migration_job_gates_the_api_and_the_tutorial_helper() -> None:
         for operation in ("prepare_image", "run_job", "deploy")
         if operation in step
     }
-    assert gated == {"tutorial_api", "tutorial-harness-agent", "tutorial-migration-job"}
+    assert gated == set(resources)
     # One connected group deploys only when every member's promotion policy admits the push.
     for key in gated:
         assert resources[key]["spec"]["automatic_redeployment"] == EVERY_PUSH
-    # The scheduled pipeline stays outside the graph and keeps deploying on its own.
-    assert "tutorial-market-pipeline-job" not in gated
+    # These are source guards, not proof of hosted build/promotion ordering.
+    assert resources["tutorial-market-pipeline-job"]["spec"]["task_schedule"]["schedule"] == {
+        "type": "crontab",
+        "expression": "0 6 * * *",
+        "timezone": "UTC",
+    }

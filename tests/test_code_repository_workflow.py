@@ -7,6 +7,7 @@ from mainsequence_sdk_tutorial.contracts import (
     JOB_NAME,
     MIGRATION_JOB_ENTRYPOINT,
     MIGRATION_JOB_NAME,
+    TUTORIAL_MCP_RESOURCE_KEY,
 )
 
 WORKFLOW_PATH = Path(".mainsequence/workflows/tutorial-releases.yaml")
@@ -22,7 +23,9 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
 
     assert document["api_version"] == "2.3.0"
     resources = document["resources"]
-    # The backend binds Jobs and releases by workflow path plus key: never rename one.
+    # The backend binds Jobs and releases by workflow path plus key: never rename one. The API's
+    # one approved rename gave it tutorial_api, a key that can serve as the Helper's MCP prefix.
+    assert TUTORIAL_MCP_RESOURCE_KEY == "tutorial_api"
     assert set(_resources_by_key(document)) == {
         "tutorial-market-pipeline-job",
         "tutorial-migration-job",
@@ -122,9 +125,13 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
     assert harness_agents[0]["key"] == "tutorial-harness-agent"
     harness_spec = harness_agents[0]["spec"]
     assert harness_spec["source_path"] == "api/tau/main.py"
+    # The Helper uses only the tutorial API's MCP tools, acting for the person it serves.
     assert harness_agents[0]["acts_for_requester"] is True
     assert harness_spec["mcp_applications"] == [{"resource": "tutorial_api"}]
-    assert harness_spec["env_vars"] == [{"name": "TAU_EXCLUDE_BASE_TOOLS", "value": "true"}]
+    assert harness_spec["env_vars"] == [
+        {"name": "TAU_EXCLUDE_BASE_TOOLS", "value": "true"},
+        {"name": "TAU_EXCLUDE_MAINSEQUENCE_MCP", "value": "true"},
+    ]
     assert "secrets" not in harness_agents[0]["access"]
     assert _resources_by_key(document)["tutorial_api"]["spec"]["mcp_enabled"] is True
     assert harness_spec["llm_provider"] == "openai-codex"

@@ -13,6 +13,10 @@ TAU_EXTENSION_PATH = (
     CODE_REPOSITORY_ROOT / ".tau" / "extensions" / "tutorial_tools" / "extension.py"
 )
 TAU_API_PATH = CODE_REPOSITORY_ROOT / "api" / "tau" / "main.py"
+TAU_SYSTEM_PROMPT_PATH = CODE_REPOSITORY_ROOT / ".tau" / "SYSTEM.md"
+TUTORIAL_MCP_PATH = (
+    CODE_REPOSITORY_ROOT / "src" / "mainsequence_sdk_tutorial" / "tutorial_mcp.py"
+)
 
 
 def test_code_repository_agent_card_references_only_owned_skills() -> None:
@@ -79,6 +83,8 @@ def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> Non
     tutorial = (CODE_REPOSITORY_ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     pyproject = (CODE_REPOSITORY_ROOT / "pyproject.toml").read_text(encoding="utf-8")
     extension = TAU_EXTENSION_PATH.read_text(encoding="utf-8")
+    catalogue = TUTORIAL_MCP_PATH.read_text(encoding="utf-8")
+    system_prompt = TAU_SYSTEM_PROMPT_PATH.read_text(encoding="utf-8")
 
     for text in (agents, skill, tutorial, pyproject):
         assert "mainsequence-tutorial-helper" in text
@@ -90,6 +96,13 @@ def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> Non
         assert tool_name in skill
         assert tool_name in tutorial
         assert tool_name in extension
+        assert tool_name in catalogue
+        assert tool_name in system_prompt
+    # The deployed Helper discovers and calls the tutorial API's MCP tools.
+    for text in (agents, skill, tutorial, system_prompt):
+        assert "tutorial_api__list_tools" in text
+        assert "tutorial_api__call_tool" in text
+    assert "TAU_EXCLUDE_MAINSEQUENCE_MCP" in agents
     assert TAU_EXTENSION_PATH.is_file()
     assert "sys.path" not in extension
     assert ".tau/extensions/tutorial_tools/extension.py" in agents
@@ -104,7 +117,8 @@ def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> Non
     assert "Never choose the first same-named" in skill
     assert "successful DeploymentRun" in skill
     assert 'Do not answer with\n   "likely"' in skill
-    assert "observed branch-owned state" in agents
+    assert "get_access_context" in skill
+    assert "must report what was observed" in " ".join(agents.split())
 
 
 def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
@@ -131,6 +145,35 @@ def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
     ).read_text(encoding="utf-8")
     assert "pinned_version=" in tau_skill_pin
     assert "command=ms-tau skills sync --path ." in tau_skill_pin
+
+
+def test_tau_runtime_replaces_its_general_prompt_with_the_helper_prompt(tmp_path) -> None:
+    from ms_tau_sdk.resources.loader import resource_root, tau_resource_paths
+    from tau_coding.context import discover_project_context
+    from tau_coding.resources import discover_system_prompt_resources
+    from tau_coding.system_prompt import BuildSystemPromptOptions, build_system_prompt
+
+    plain_project = tmp_path / "plain"
+    plain_project.mkdir()
+    packaged = discover_system_prompt_resources(
+        tau_resource_paths(plain_project, state_home=tmp_path)
+    )
+    assert packaged.custom_prompt_path == resource_root() / "SYSTEM.md"
+    paths = tau_resource_paths(CODE_REPOSITORY_ROOT, state_home=tmp_path)
+    resources = discover_system_prompt_resources(paths)
+    assert resources.custom_prompt_path == TAU_SYSTEM_PROMPT_PATH
+    prompt = build_system_prompt(
+        BuildSystemPromptOptions(
+            cwd=CODE_REPOSITORY_ROOT,
+            tools=(),
+            custom_prompt=resources.custom_prompt,
+            context_files=discover_project_context(paths),
+        )
+    )
+    assert "You are MainSequence Tutorial Helper" in prompt
+    assert "Never take identity from chat" in prompt
+    assert "Call the read operation again" in " ".join(prompt.split())
+    assert packaged.custom_prompt not in prompt
 
 
 def test_live_agent_evaluations_use_the_canonical_test_model() -> None:

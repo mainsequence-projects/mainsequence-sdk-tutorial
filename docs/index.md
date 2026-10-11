@@ -955,13 +955,15 @@ saved application design, so the same permissions can be checked again on each p
     - key: tutorial-market-pipeline-job
       level: edit
   spec:
+    mcp_enabled: true
     source_path: api/tutorial_api/main.py
 ```
 
 `access` sits beside `spec`, not inside it. `branch: view` allows read-only inspection of the
 API's own branch. The `MetaTables` entry lets its workload reach that repository's service in the
 same Organization Environment. The Job entry allows it to start the one named market Job;
-it does not grant edit access to the whole branch. The pipeline and migration Job also declare
+it does not grant edit access to the whole branch. `mcp_enabled: true` says that the API also
+serves MCP tools, which checkpoint 10 explains. The pipeline and migration Job also declare
 MetaTables service access. The Tutorial Helper declares read-only access to its own branch and
 the tutorial API; the API grant lets it reach that application's MCP tools.
 
@@ -1175,7 +1177,10 @@ created. When a push of the branch's newest commit no longer declares a release 
 its declaration or its whole file was removed, the platform deletes that release or Job. Renaming
 the file or a `key` deletes the old one and creates a new one with a new UID and URL, so keep both
 names stable. The Tutorial Helper is the one exception: its Agent stays as long as some workflow
-file of the branch declares it. An invalid file deletes nothing. A successful push also does
+file of the branch declares it. This tutorial renamed one key, once: the API's key changed from
+`tutorial-fastapi-release` to `tutorial_api`, because it also names the helper's MCP tools and
+such a name cannot contain hyphens. That change created a new API release with a new UID, URL,
+and workload User, which is why a site names the API by repository and key, never by UID. An invalid file deletes nothing. A successful push also does
 **not** prove that an automatic update works; you will prove that in checkpoint 9 with a later
 eligible Git update and its DeploymentRun.
 
@@ -1748,16 +1753,16 @@ Meet the five pieces:
 |---|---|
 | Shared lookup service | The one Python implementation that reads and searches this tutorial |
 | CLI | A command a person or terminal automation can run directly |
-| Tau tool | A typed operation the deployed agent can call in a durable chat or A2A session |
+| MCP tool | A typed operation the tutorial API offers the deployed agent in a chat or A2A session |
 | Skill | Instructions that tell the agent when and how to use those operations |
 | Source card | The repository's honest label describing the agent and its CodeRepository-owned skills |
 
-The CLI and Tau tools are two doors into the same lookup service. The CLI is useful when you want
-to run a command and inspect its JSON yourself. A Tau tool is better inside the deployed agent:
-its argument schema is explicit, its result contains structured fields, the runtime can cancel the
-call, and the session records a meaningful tool name instead of hiding the action inside a generic
-shell command. Neither door is more powerful. Both only read this repository, and the agent still
-supplies the teaching judgment after reading the result.
+The CLI and the MCP tools are two doors into the same lookup service. The CLI is useful when you
+want to run a command and inspect its JSON yourself. An MCP tool is better for the deployed agent:
+its argument schema is explicit, its result contains structured fields, and the session records a
+meaningful tool name instead of hiding the action inside a generic shell command. Neither door is
+more powerful. Both only read this repository, and the agent still supplies the teaching judgment
+after reading the result.
 
 ### Try the documentation CLI yourself
 
@@ -1790,27 +1795,52 @@ can use the best match and then call `show` to retrieve the complete lesson befo
 Checkpoint proof: all three commands return `schema_version: "1"`, name `docs/index.md` as their
 source, and make no platform changes.
 
-### Give the deployed agent structured Tau tools
+### Give the deployed agent the tutorial API's MCP tools
 
-The Harness Agent runtime uses Tau and discovers repository-owned
-extensions under `.tau/extensions/`. Its documentation extension registers three narrow operations:
+**MCP** (Model Context Protocol) is a standard way for an application to describe its tools and
+their inputs, so a client can discover and call them. MCP does not grant permission by itself.
+The tutorial API, the same FastAPI process that serves the HTTP routes, also serves MCP at
+authenticated `POST /mcp`. In `api/tutorial_api/main.py` the application installs request
+identity first and then calls `install_mcp` with the stateless JSON FastMCP application from
+`src/mainsequence_sdk_tutorial/tutorial_mcp.py`. That order matters: only a verified caller from
+an allowed Origin reaches a tool. FastMCP's localhost-only DNS-rebinding check is turned off
+following the SDK hosting contract, because Main Sequence routes the release hostname and
+`install_mcp` still enforces authentication, POST-only admission, and the release's Origins.
+
+The catalogue holds five read-only operations:
 
 | Tool name | Input | What comes back |
 |---|---|---|
 | `tutorial_list_checkpoints` | No arguments | The ordered checkpoint map |
 | `tutorial_get_checkpoint` | An integer `checkpoint` | The complete Markdown for that checkpoint |
 | `tutorial_search` | A non-empty `query` and optional `limit` | Ranked headings and short excerpts |
+| `get_access_context` | No arguments | The verified caller, an optional verified requester, and the branch whose API answered |
+| `get_market_snapshot` | A `symbol`: `SPY`, `QQQ`, or `IWM` | The latest published measurement, or an explicit missing or stale status |
 
 Each tool accepts only the fields shown in the table. The agent cannot supply a different file,
-User, CodeRepositoryBranch, or Organization Environment. The tool returns readable text for the
-conversation and structured details for reliable inspection. It uses the same code as the CLI, so
-a documentation correction changes both surfaces together.
+User, CodeRepositoryBranch, or Organization Environment, and an invalid argument is refused
+without repeating its value. The documentation tools use the same code as the CLI, so a
+documentation correction changes both surfaces together. `get_market_snapshot` reads published
+observations; it never starts a Job.
 
-These are **repository Tau extensions**, not a new MCP server. Main Sequence MCP remains the
-platform interface for authorized live resources and deployment state. The tutorial tools only
-retrieve repository documentation, run with the agent's existing identity and permissions, and
-grant no additional platform access. The source card also does not list their schemas: Tau loads
-those schemas from `.tau/extensions/tutorial_tools/extension.py` when it starts a durable session.
+The helper reaches these tools as the API's MCP application. Its workflow names the API in
+`mcp_applications`, and Tau gives the model two tools for it: `tutorial_api__list_tools` returns
+the catalogue with each input schema, and `tutorial_api__call_tool` runs one tool by name with
+its arguments. The API's workflow key, `tutorial_api`, is that prefix. Declaring the application
+grants no access; the platform checks the helper's access on every call.
+
+The **caller** is the identity making a call. When the helper is serving you, the call can also
+carry **you as the requester**. `User.get_logged_user()` reads the caller and
+`User.get_requester()` reads that verified person when present; `get_access_context` shows both.
+No tool takes a user UID from a prompt or request body, and every caller reads the same published
+tutorial data.
+
+Apart from the two personal-news tools of checkpoint 11, the deployed helper has no project tools
+of its own. Tau offers an application's MCP tools only when the platform hosts the runtime, so
+`.tau/extensions/tutorial_tools/extension.py` registers the three documentation tools under the
+same names only when Tau runs locally; a hosted helper registers none. `.tau/SYSTEM.md` tells the
+model how to use the tools. The source card does not list their schemas: the runtime reads them
+from the API when a conversation needs them.
 
 ### Inspect the Harness Agent definition
 
@@ -1820,21 +1850,24 @@ The CodeRepository owns these source files:
 AGENTS.md
 .agents/agent_card.json
 .agents/skills/tutorial-guidance/SKILL.md
+.tau/SYSTEM.md
 .tau/extensions/tutorial_tools/extension.py
 api/tau/main.py
 pyproject.toml
 uv.lock
 src/mainsequence_sdk_tutorial/tutorial_lookup.py
 src/mainsequence_sdk_tutorial/tutorial_helper_cli.py
+src/mainsequence_sdk_tutorial/tutorial_mcp.py
 ```
 
 `AGENTS.md` establishes the repository rules. The CodeRepository-owned skill tells the helper to retrieve
 the relevant checkpoint, introduce the concept before the command, explain the expected result,
-and admit when documentation is not live evidence. In a durable Tau/A2A session the skill selects
-the structured tools; in a shell it selects the installed CLI. It does not call both just to read
-the same text. The source card advertises only the verified tutorial-guidance skill. Tau tool
-schemas, loaded-tool counts, diagnostics, and catalog digests belong to the runtime rather than
-the source card.
+and admit when documentation is not live evidence. In the deployed helper the skill selects the
+API's MCP tools; in a shell it selects the installed CLI. It does not call both just to read the
+same text. `.tau/SYSTEM.md` replaces Tau's general coding prompt with the helper's own
+instructions. The source card advertises only the verified tutorial-guidance skill. Tool schemas,
+loaded-tool counts, diagnostics, and catalog digests belong to the runtime rather than the source
+card.
 
 The managed skills under `.agents/skills/mainsequence/` are different. They teach coding agents
 how to work with the platform, but they are not capabilities advertised by this CodeRepository's source
@@ -1872,12 +1905,20 @@ The versioned deployment intent lives beside the branch's Job and application AP
 ```yaml
 - key: tutorial-harness-agent
   kind: harness_agent
+  acts_for_requester: true
   access:
     branch: view
     resources:
     - key: tutorial_api
       level: view
   spec:
+    mcp_applications:
+    - resource: tutorial_api
+    env_vars:
+    - name: TAU_EXCLUDE_BASE_TOOLS
+      value: 'true'
+    - name: TAU_EXCLUDE_MAINSEQUENCE_MCP
+      value: 'true'
     source_path: api/tau/main.py
     min_scale: 0
     llm_provider: openai-codex
@@ -1906,8 +1947,18 @@ the combination against the live provider catalog. The workflow contains no Agen
 UID, release UID, image UID, branch UID, cluster UID, or `release_kind`; Main Sequence owns all of those
 identities and returns them after reconciliation.
 
+`mcp_applications` registers the tutorial API as the helper's MCP application in the branch's
+Environment, and the `access.resources` entry gives the helper the view access that calling it
+needs. The two `env_vars` remove Tau's general coding tools (`read`, `write`, `edit`, and `bash`,
+replaced by a `read` limited to skills) and the Main Sequence platform MCP. The model then sees
+only `tutorial_api__list_tools`, `tutorial_api__call_tool`, the skill reader, A2A Task controls,
+and checkpoint 11's two personal-news tools. `acts_for_requester: true` lets a call serve the
+person in the conversation with that person's ordinary permissions, for at most 24 hours after
+the request; only an Organization administrator's push can turn it on. Checkpoint 11 shows what
+that delegation allows.
+
 `automatic_deployment: true` activates repository-event deployment. The nested policy accepts
-every pushed commit, so a later correction to the tutorial, lookup service, Tau extension, or
+every pushed commit, so a later correction to the tutorial, lookup service, MCP tools, or
 agent instructions creates a new immutable release revision automatically. The helper's
 `deploy_agent` step waits for `deploy_api`, which waits for migration and market population.
 A failed migration or population leaves both on their previous version. The learner proves redeployment by pushing a later
@@ -1941,7 +1992,8 @@ Such a share gives the runtime access to the credential, and usage is billed to 
 Later pushes can change the code receiving it; trust the people who can publish that code.
 Removing the share stops future delivery but cannot recall credentials already delivered.
 This documentation helper makes its model calls through AgentSessions, so its workflow contains
-the read-only branch grant it needs, rather than adding an unrelated provider-credential share.
+the read-only branch and API grants it needs, rather than adding an unrelated provider-credential
+share.
 
 After those checks pass, open [Main Sequence](https://main-sequence.app) to interact with the
 Tutorial Helper. The repository workflow remains the durable deployment instruction even if the
@@ -1958,17 +2010,18 @@ Try these questions with the deployed helper:
 5. “The tutorial says my deployment succeeded. Is it currently running?”
 
 A correct helper retrieves and cites the relevant checkpoint, then explains it for a beginner.
-In the durable session, the retrieval should appear as a semantic
-`tutorial_list_checkpoints`, `tutorial_get_checkpoint`, or `tutorial_search` call—not as a generic
+In the durable session, the retrieval should appear as a `tutorial_api__call_tool` call naming
+`tutorial_list_checkpoints`, `tutorial_get_checkpoint`, or `tutorial_search`—not as a generic
 shell command. That evidence shows which repository capability the agent used.
 For question 4, it explains that the learner never supplies an Environment UID. For question 5,
-it explains that documentation alone cannot prove current state, resolves the current
-CodeRepositoryBranch without asking you for UIDs, and performs a read-only branch-scoped release and
-DeploymentRun check. It reports deployment completion separately from service availability and
-leaves availability unknown unless a supported operation returns the opaque runtime URL needed for
-a health check; it never invents a hostname or substitutes a local URL for the deployed service.
-The answer must report what it actually observed for this branch. "Likely", a generic explanation
-of deployment states, or a list of checks for you to run is not a completed live-status answer.
+it explains that documentation alone cannot prove current state, then checks what it can observe
+without asking you for UIDs: it calls `get_access_context`, and a successful result shows that
+this branch's tutorial API answered at that moment and names the branch. The helper has no
+platform tools, so it says that the release and DeploymentRun history are outside what it can
+observe and points you to checkpoint 8, where you read them yourself. It never guesses them,
+invents a hostname, or substitutes a local URL for the deployed service. The answer must report
+what it actually observed. "Likely" or a generic explanation of deployment states is not a
+completed live-status answer.
 
 You can now describe the whole product, including its agent surface:
 
@@ -1979,15 +2032,15 @@ You can now describe the whole product, including its agent surface:
 4. Command Center and other authorized clients consume the same API.
 5. CodeRepositoryBranches keep production and development execution separate.
 6. Versioned workflows make every declared application surface update automatically.
-7. The Tutorial Helper retrieves this canonical learning path through structured read-only Tau
-   tools, while the CLI gives people direct access to the same lookup service.
+7. The Tutorial Helper retrieves this canonical learning path through the tutorial API's
+   read-only MCP tools, while the CLI gives people direct access to the same lookup service.
 
-Checkpoint proof: the CLI and all three Tau tools retrieve equivalent canonical evidence; runtime
-diagnostics report both tutorial extensions, five project tools, and no loading errors (the two
-personal-news tools are introduced in checkpoint 11); the
-repository source card and CodeRepository-owned skill agree with that behavior; and the deployed
-helper uses the semantic tools while answering the boundary questions truthfully through its
-runtime Agent surface.
+Checkpoint proof: the CLI and the three MCP documentation tools retrieve equivalent canonical
+evidence; the hosted runtime lists only `tutorial_api__list_tools`, `tutorial_api__call_tool`, the
+skill reader, Task controls, and the two personal-news tools introduced in checkpoint 11, with no
+loading errors; the repository source card and CodeRepository-owned skill agree with that
+behavior; and the deployed helper uses the semantic tools while answering the boundary questions
+truthfully through its runtime Agent surface.
 
 ## Checkpoint 11 — connect your own news account and ask for a market briefing
 
@@ -2006,7 +2059,7 @@ checks. A dependency update or a local test does not prove the deployed platform
 
 | Surface | What it does in this exercise |
 |---|---|
-| FastAPI MCP | Publishes two discoverable, read-only operations over the existing tutorial API |
+| FastAPI MCP | Publishes the market snapshot and caller/requester context of checkpoint 10's catalogue |
 | Native TAU tools | Check and use the requesting person's saved news connection inside the agent runtime |
 | Vite connection form | Lets the signed-in person save or replace their key directly through the platform |
 
@@ -2016,16 +2069,12 @@ application endpoint; Main Sequence provides a separate platform MCP catalog. Th
 CLI still helps a person look up checkpoints in a terminal. It is not the mechanism for giving
 the model a key: the personal-news operation is a narrow typed tool whose code owns that boundary.
 
-### Publish an authenticated MCP endpoint
+### Use the authenticated MCP endpoint
 
-The same FastAPI process now serves authenticated `POST /mcp`. In `api/tutorial_api/main.py`,
-the application installs request identity first, creates a stateless JSON FastMCP server, then
-uses `install_mcp` with its lifespan. This starts and stops the MCP session manager with the API.
-FastMCP's localhost-only DNS-rebinding check is disabled following the SDK hosting contract:
-Main Sequence routes the release hostname, and `install_mcp` still enforces authentication,
-POST-only admission and the release's allowed Origins. This is not an anonymous MCP endpoint.
-
-Its catalog contains:
+Checkpoint 10 introduced the tutorial API's authenticated `POST /mcp` endpoint. `install_mcp`
+starts and stops its MCP session manager with the API, and only a verified caller from an
+allowed Origin reaches a tool; this is not an anonymous MCP endpoint. Besides the three
+documentation tools, its catalogue contains the two operations this exercise uses:
 
 - `get_access_context()` — the authenticated caller UID, an optional verified requester UID,
   and this API's branch/Environment context.
@@ -2060,6 +2109,8 @@ resource uses the stable key `tutorial_api` and `spec.mcp_enabled: true`. The He
     env_vars:
     - name: TAU_EXCLUDE_BASE_TOOLS
       value: 'true'
+    - name: TAU_EXCLUDE_MAINSEQUENCE_MCP
+      value: 'true'
     # The same complete file contains the model, compute and automatic-deployment settings.
 ```
 
@@ -2071,10 +2122,10 @@ Only an Organization administrator's authorized push can enable `acts_for_reques
 The Helper acts with your ordinary permissions while serving your request, including admin
 permissions if you have them, for at most 24 hours. The platform checks access on every call.
 An expired or refused delegation is not retried as the Agent. Its own workload has no grant on
-your news Secret. General coding tools are excluded from this deployed Helper; the documentation
-and personal-news extensions, application MCP, and authorized platform tools remain separate
-capabilities. Inspect the loaded catalog when evaluating the agent, rather than trusting prose
-as proof of what tools exist.
+your news Secret. General coding tools and the Main Sequence platform MCP are excluded from this
+deployed Helper: its tools are the tutorial API's MCP application and the two personal-news
+tools. Inspect the loaded catalog when evaluating the agent, rather than trusting prose as proof
+of what tools exist.
 
 ### Save your key in the Vite site
 
@@ -2134,7 +2185,7 @@ The personal naming convention makes this particular tool select your connection
 another accessible one. Revocation and expiration are enforced by the platform. An access
 failure stops the tool; it never borrows another person's key or falls back to workload authority.
 
-Checkpoint proof: the hosted Helper discovers both MCP operations, identifies the correct
+Checkpoint proof: the hosted Helper discovers the MCP catalogue, identifies the correct
 caller/requester/branch, guides a person with no key to the form, and produces a sourced briefing
 after that person saves a valid key. A second ordinary user has a separate connection. Missing,
 invalid, revoked and deleted credentials produce clear failures without values in chat or logs.

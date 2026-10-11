@@ -77,9 +77,59 @@ def _load_extension(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
     return module
 
 
+HOSTED_HARNESS_ENVIRONMENT = {
+    "APP_NAME": "00000000-0000-4000-8000-000000000888",
+    "MAINSEQUENCE_CALLER_AUTH_MODE": "assertion",
+    "MAINSEQUENCE_A2A_MESSAGE_LIMIT_SECONDS": "90",
+    "TAU_EXCLUDE_BASE_TOOLS": "true",
+    "TAU_EXCLUDE_MAINSEQUENCE_MCP": "true",
+}
+
+
+def _local_tau(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in (
+        *HOSTED_HARNESS_ENVIRONMENT,
+        "FASTAPI_PUBLIC_BASE_URL",
+        "MAINSEQUENCE_CALLER_ASSERTION_ISSUER",
+        "MAINSEQUENCE_CALLER_ASSERTION_JWKS_URL",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("TAU_LOCAL_MODE", "true")
+
+
+@pytest.mark.parametrize("local_mode", [None, "false", "0"])
+def test_hosted_helper_registers_no_extension_tools(
+    monkeypatch: pytest.MonkeyPatch,
+    local_mode: str | None,
+) -> None:
+    for name, value in HOSTED_HARNESS_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    if local_mode is None:
+        monkeypatch.delenv("TAU_LOCAL_MODE", raising=False)
+    else:
+        monkeypatch.setenv("TAU_LOCAL_MODE", local_mode)
+    module = _load_extension(monkeypatch)
+    registry = _TauRegistry()
+
+    module.setup(registry)
+
+    # The deployed Helper gets these operations from the tutorial_api MCP application.
+    assert registry.tools == []
+
+
+def test_local_tools_refuse_a_hosted_runtime(monkeypatch: pytest.MonkeyPatch) -> None:
+    _local_tau(monkeypatch)
+    monkeypatch.setenv("APP_NAME", HOSTED_HARNESS_ENVIRONMENT["APP_NAME"])
+    module = _load_extension(monkeypatch)
+
+    with pytest.raises(ValueError, match="hosted runtime"):
+        module.setup(_TauRegistry())
+
+
 def test_extension_registers_three_strict_read_only_tools(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    _local_tau(monkeypatch)
     module = _load_extension(monkeypatch)
     registry = _TauRegistry()
 
@@ -101,6 +151,7 @@ def test_extension_tools_return_the_same_canonical_structured_evidence(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.chdir(CODE_REPOSITORY_ROOT)
+    _local_tau(monkeypatch)
     module = _load_extension(monkeypatch)
     registry = _TauRegistry()
     module.setup(registry)

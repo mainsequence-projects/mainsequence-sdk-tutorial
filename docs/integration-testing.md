@@ -150,8 +150,8 @@ loopback override, not a hosted endpoint selector. Same-named deployments in dif
 Environments are expected; ambiguity within one Environment blocks discovery.
 
 The maintenance task still owns checks that require its external integrations: live MCP parity,
-GitHub issue coordination, deployed Tau-extension diagnostics, semantic project-tool calls, direct
-A2A messages, browser execution, and editorial beginner review. The generated JSON makes those
+GitHub issue coordination, deployed Tau tool-catalog diagnostics, semantic `tutorial_api` tool
+calls, direct A2A messages, browser execution, and editorial beginner review. The generated JSON makes those
 checks smaller; it does not falsely replace them.
 
 ## Profiles
@@ -405,9 +405,10 @@ a stale artifact cannot pass this gate. It records `inventory-live.json` and
 This is only the durable-inventory portion of acceptance. The migration Job's exact-commit run is
 proved by the workflow run's `migrate` step, not by inventory. The complete maintenance run must
 still verify API behavior, real data and transformation values, identity/preferences, CORS, one
-API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, the loaded
-tutorial Tau extension and three-tool catalog, and the four direct A2A questions with semantic
-project-tool evidence on both branches.
+API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, the hosted
+Helper's tool catalogue (`tutorial_api__list_tools`, `tutorial_api__call_tool`, skill `read`, Task
+controls and, on `development`, the two personal-news tools, with the API listing its five
+read-only tools), and the four direct A2A questions with semantic tool evidence on both branches.
 
 ## Verify the deployed market-refresh WebSocket
 
@@ -477,7 +478,7 @@ that do not execute an agent have no model selection.
 
 For each branch, record declared-access application separately from runtime behavior. Verify the
 API workload can run the named market Job and reach the MetaTables service, while the Tutorial
-Helper has only its declared read-only branch access. Test a denied action against a designated
+Helper has only its declared read-only branch and tutorial API access. Test a denied action against a designated
 unshared test target in an authorized test Environment; never select an unrelated user's resource.
 Record that target, the principal and the expected denial without leaking credentials. If there
 is no authorized negative-test target, mark that check blocked rather than assuming least privilege.
@@ -485,7 +486,7 @@ is no authorized negative-test target, mark that check blocked rather than assum
 Keep separate receipts for workflow validation/application, exact-commit image preparation,
 migration JobRun, each release activation, runtime access after scale-to-zero, the first real-data
 JobRun, HTTP caller/preferences operations, both WebSocket examples, and each branch's fresh A2A
-session with semantic `tutorial_*` calls. A successful deployment or inventory count does not
+session with semantic `tutorial_api__call_tool` calls naming `tutorial_*` tools. A successful deployment or inventory count does not
 satisfy the other checks. Do not execute model calls merely to inspect or tear down deployments.
 
 Use clean independent worktrees when practical:
@@ -495,8 +496,9 @@ Use clean independent worktrees when practical:
 3. Inventory and fully tear down `main`.
 4. Rebuild and accept `main` at one exact commit.
 5. Run the cross-branch isolation checks.
-6. Record the Tau extension diagnostics and tool-catalog digest, then run the direct A2A suite
-   independently in one fresh session per branch and require semantic `tutorial_*` tool calls.
+6. Record the Tau tool-catalog diagnostics and digest, confirm the released API advertises MCP,
+   then run the direct A2A suite independently in one fresh session per branch and require
+   semantic `tutorial_api__call_tool` calls naming `tutorial_*` tools.
 7. Record Gates A through F and the cold-rebuild evidence.
 
 Evidence from one branch never satisfies the other.

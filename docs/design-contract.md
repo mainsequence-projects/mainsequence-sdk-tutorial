@@ -542,6 +542,15 @@ An incremental run reads enough preceding history to rebuild the current window,
 measurements after the stored progress. Rerunning the same completed source range must not create
 duplicate rows.
 
+That read goes through the MetaTables transfer contract, which caps every request at 60 seconds
+on both the client and the server; clients cannot raise the cap. The first run reads every bar
+since the start date, so `DailyMarketMetric` reads in pages of 100 rows within a 300-second
+collection budget and retries a read once after `TransferDeadlineError` or
+`TransferRetryExhausted`. A read has no side effects and returns the complete selection or raises.
+A request that stalls past the cap on every attempt still fails the Job and blocks the rollout.
+MetaTables 0.1.34 reports a read timeout as "Retry-After exceeds the remaining transfer
+deadline" even when the server sent no `Retry-After`.
+
 Each CodeRepositoryBranch declares the recurring market-pipeline Job in
 `.mainsequence/workflows/tutorial-releases.yaml`. Repository processing owns its verified image,
 and the daily schedule runs the complete dependency tree. Deploying the API does not execute the

@@ -26,12 +26,13 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The 2026-10-11 dependency refresh declares `mainsequence>=9.0.19,<10`,
-`mainsequence-metatable>=0.1.34,<0.2`, and `ms-tau-sdk>=2.0.7,<3`. Main locks
-Main Sequence `9.0.20` and TAU `2.0.11`; development locks `9.0.20.dev62` and
-`2.0.11.dev52`. Both lock MetaTables `0.1.34`. Tau skills match each lock;
-read the installed packages' version-matched guidance when other copied skills are older.
-This records the selected packages, not a claim that their hosted checks passed.
+The 2026-10-11 upgrade pins each branch's packages exactly. Main pins `mainsequence[mcp]==9.0.22`
+and `ms-tau-sdk==2.0.12`; development pins the published development builds
+`mainsequence[mcp]==9.0.22.dev65` and `ms-tau-sdk==2.0.12.dev53`. Both pin
+`mainsequence-metatable==0.1.34`, the version of the deployed MetaTables service. The `mcp` extra
+installs the MCP server library the tutorial API uses. Copied SDK, Tau and MetaTables skills match
+each lock; read the installed packages' version-matched guidance when other copied skills are
+older. This records the selected packages, not a claim that their hosted checks passed.
 
 Historical evidence: the earlier `main` lock resolved `9.0.6` and `0.1.20`, with TAU
 `1.2.14`. On 2026-10-04 that lock passed the live local gate against a fresh local SQLite
@@ -1178,6 +1179,9 @@ At introduction, development locks `mainsequence` 9.0.18.dev61 and `ms-tau-sdk` 
 remains stable (9.0.18/2.0.6); its TAU version lacks the public `platform_client` needed here. Do
 not backport the feature through private APIs or a dev dependency on main. Promote when compatible
 stable artifacts exist, then re-resolve main's lock and repeat its hosted acceptance independently.
+Development now pins `mainsequence` 9.0.22.dev65 and `ms-tau-sdk` 2.0.12.dev53. Stable
+`ms-tau-sdk` 2.0.12 also exports `platform_client` and `current_requester`; promoting this exercise
+to main remains a separate, reviewed change.
 
 ## Blockers and issue candidates
 

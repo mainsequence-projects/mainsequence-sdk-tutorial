@@ -155,9 +155,9 @@ uv run ruff check .
 This tutorial has two release channels. The `main` branch uses stable versions of the
 `mainsequence` library and the `ms-tau-sdk` agent library. The `development` branch uses
 published development builds of both, so it can test upcoming behavior before the stable
-tutorial adopts it. The dependency names in `pyproject.toml` stay the same; each branch's
-`uv.lock` and `requirements.txt` record the exact versions used by its deployments. A
-development build has `.dev` in its version. MetaTables is separately locked to a compatible
+tutorial adopts it. The dependency names in `pyproject.toml` stay the same, and each branch pins
+its own exact versions there; its `uv.lock` and `requirements.txt` record the complete
+environment its deployments install. A development build has `.dev` in its version. MetaTables is separately locked to a compatible
 published release; allowing prereleases never overrides its SDK compatibility requirements.
 The release-channel check runs with the ordinary
 code tests and catches a branch that resolves the wrong kind of release.
@@ -209,8 +209,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository requires `mainsequence-metatable` `0.1.34` or newer, and both branch locks install
-`0.1.34`. The `metatables` client and the local API it starts come from that one installed
+Both branches pin `mainsequence-metatable` `0.1.34`, the version of the deployed MetaTables
+service. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -1996,8 +1996,8 @@ explain SPY's published price and volatility alongside a few general market head
 with **your own** news account. This teaches how an agent uses an application's API, how a person
 grants access, and how a tool can use a credential without placing it in the model's conversation.
 
-This exercise currently lives on `development`, using `mainsequence` 9.0.18.dev61,
-`ms-tau-sdk` 2.0.7.dev42, and Command Center SDK 0.5.16. Its Vite example is in the matching
+This exercise currently lives on `development`, using `mainsequence` 9.0.22.dev65,
+`ms-tau-sdk` 2.0.12.dev53, and Command Center SDK 0.5.16. Its Vite example is in the matching
 `command-center-sdk-tutorial` development branch. Production remains on stable libraries; promote
 this exercise only when a stable TAU release includes `platform_client` and passes the hosted
 checks. A dependency update or a local test does not prove the deployed platform is compatible.

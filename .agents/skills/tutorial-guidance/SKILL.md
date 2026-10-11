@@ -1,6 +1,6 @@
 ---
 name: tutorial-guidance
-description: Guide a beginner through the single MainSequence SDK tutorial using its canonical repository documentation and its read-only Tau project tools or mainsequence-tutorial-helper CLI. Use when a learner asks what a tutorial concept means, how to complete a checkpoint, what result to expect, why a documented step matters, or where to continue.
+description: Guide a beginner through the single MainSequence SDK tutorial using its canonical repository documentation through the tutorial API's read-only MCP tools or the mainsequence-tutorial-helper CLI. Use when a learner asks what a tutorial concept means, how to complete a checkpoint, what result to expect, why a documented step matters, or where to continue.
 ---
 
 # Tutorial Guidance
@@ -16,10 +16,13 @@ or to identify documentation drift.
 
 ## Workflow
 
-1. Choose one retrieval surface for the current context. In a durable
-   CodeRepository Executor or A2A session, use the structured Tau project
-   tools. In a shell, terminal, or manual workflow, use the installed CLI.
-   Do not call both merely to retrieve the same evidence.
+1. Choose one retrieval surface for the current context. In the deployed
+   Tutorial Helper, use the tutorial API's MCP tools: list them with
+   `tutorial_api__list_tools` and run one with `tutorial_api__call_tool`,
+   naming a tool below and passing its arguments. A local Tau session registers
+   the three documentation tools directly under the same names. In a shell,
+   terminal, or manual workflow, use the installed CLI. Do not call both merely
+   to retrieve the same evidence.
 2. Retrieve the checkpoint map with `tutorial_list_checkpoints`, or in a shell:
 
    ```shell
@@ -50,10 +53,15 @@ or to identify documentation drift.
    environment selector, private API, or destructive recovery step.
 8. If the learner asks whether a branch-owned deployment or service is
    currently working, the question authorizes read-only inspection of that
-   CodeRepositoryBranch. Explain that documentation retrieval is not live evidence,
-   then route the check through the applicable managed Main Sequence skill.
-   Do not ask the learner to paste resource UIDs that the current branch can
-   resolve.
+   CodeRepositoryBranch. Explain that documentation retrieval is not live evidence.
+   The deployed Helper then calls `get_access_context`: a successful result
+   shows that this branch's tutorial API answered at the time of inspection and
+   names the branch it runs from. It has no platform tools, so it reports that
+   the release and DeploymentRun state are outside what it can observe and
+   points to checkpoint 8, without guessing them. A session with platform access
+   routes the release and DeploymentRun check through the applicable managed
+   Main Sequence skill, following steps 9 through 13. Do not ask the learner to
+   paste resource UIDs that the current branch can resolve.
 9. Before a branch-owned live check, resolve the CodeRepositoryBranch for the current
    checkout and retain its exact public UID. Pass that UID to every list or
    search operation that accepts `code_repository_branch_uid`. When a later operation
@@ -98,15 +106,17 @@ Return a concise beginner-facing answer containing:
 
 ## Boundaries
 
-- Do not claim that the lookup CLI or Tau project tools validate data,
+- Do not claim that the lookup CLI or the documentation tools validate data,
   authentication, Jobs, releases, deployments, or platform state. They expose
   the same repository-owned documentation service and grant no additional
   platform permissions.
 - Do not request or accept an Organization Environment UID; CodeRepositoryBranch
   context is backend-derived.
 - Do not claim a current deployment state from tutorial prose or from a previous
-  conversation turn. If the live read fails, say the current state is unknown
-  and include the sanitized failure reason.
+  conversation turn. A successful `get_access_context` call shows only that the
+  API answered; it is not evidence of a release revision or DeploymentRun. If
+  the live read fails, say the current state is unknown and include the
+  sanitized failure reason.
 - Do not infer a branch-owned live target from its display name, creation
   ordering, or the learner's wording. Stop when the current CodeRepositoryBranch
   cannot be resolved or when a returned target belongs to another branch.

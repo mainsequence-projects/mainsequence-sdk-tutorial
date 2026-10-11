@@ -543,6 +543,7 @@ def test_the_operations_under_test_include_the_api_and_its_documentation() -> No
     assert ("GET", "/me/") in operations
     assert ("PUT", "/me/profile") in operations
     assert ("POST", "/market/refresh") in operations
+    assert ("POST", "/mcp") in operations
     assert ("GET", "/.well-known/command-center/connection-contract") in operations
     assert ("GET", "/openapi.json") in operations
     assert ("GET", "/docs") in operations

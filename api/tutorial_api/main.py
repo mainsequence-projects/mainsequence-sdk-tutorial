@@ -77,6 +77,8 @@ app = FastAPI(
 # validates the request's own `Authorization: Bearer` token against MAINSEQUENCE_ENDPOINT.
 # Routes ask for the caller with User.get_logged_user() and never read identity headers.
 install_request_identity(app)
+# The Tutorial Helper's tools are this API's MCP application at authenticated POST /mcp,
+# installed after request identity so every tool call has a verified caller.
 tutorial_mcp = create_tutorial_mcp()
 install_mcp(app, tutorial_mcp.streamable_http_app(), lifespan=tutorial_mcp.session_manager.run)
 

@@ -209,8 +209,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This repository requires `mainsequence-metatable` `0.1.29` or newer, and both branch locks install
-`0.1.29`. The `metatables` client and the local API it starts come from that one installed
+This repository requires `mainsequence-metatable` `0.1.34` or newer, and both branch locks install
+`0.1.34`. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -1058,12 +1058,11 @@ The backend applies this declaration for the exact pushed CodeRepositoryBranch a
 commit's verified image. Do not create an untracked schedule manually or paste an image UID into
 the workflow.
 
-A declared schedule is not proof that the data exists. After the first workflow application,
-trigger one JobRun immediately and inspect its result and sanitized logs instead of waiting for the
-next 06:00 UTC run:
+A declared schedule is not proof that the data exists. The workflow's `populate_market` step
+runs this same Job after the migration succeeds and before the API goes online. Inspect that
+JobRun and its sanitized logs; do not create another first-fill run or wait for 06:00 UTC:
 
 ```bash
-mainsequence code-repository jobs run <JOB_UID>
 mainsequence code-repository jobs runs list <JOB_UID>
 mainsequence code-repository jobs runs logs <JOB_RUN_UID> \
   --poll-interval 10 \
@@ -1190,6 +1189,8 @@ matching image is built or reused
         ↓
 the migration Job brings the hosted tables up to date
         ↓
+the market Job fills prices and computes measurements
+        ↓
 the FastAPI release moves to the new version
         ↓
 DeploymentRun keeps the receipt
@@ -1218,8 +1219,9 @@ One push starts a sequence, not one all-purpose success signal:
 
 Inspect the workflow's named steps and the JobRun or DeploymentRun each step references. A failed
 `migrate` step prevents the API and helper deployment steps from running; diagnose that JobRun
-before publishing another change. A ready API can still have empty tables because schema migration
-does not fetch Yahoo observations. That is why the first market update is a separate proof.
+before publishing another change. Schema migration does not fetch Yahoo observations:
+`populate_market` supplies that separate proof before `deploy_api`. Its failure must block
+the new API and helper rollout.
 
 ### Let an idle service sleep
 
@@ -1275,16 +1277,23 @@ execution:
       run_job: tutorial-migration-job
       image_from: image
       needs: [image]
+    market_image:
+      prepare_image: tutorial-market-pipeline-job
+      needs: [migrate]
+    populate_market:
+      run_job: tutorial-market-pipeline-job
+      image_from: market_image
+      needs: [market_image]
     deploy_api:
       deploy: tutorial-fastapi-release
       image_from: image
-      needs: [migrate]
+      needs: [populate_market]
     agent_image:
       prepare_image: tutorial-harness-agent
     deploy_agent:
       deploy: tutorial-harness-agent
       image_from: agent_image
-      needs: [migrate, agent_image]
+      needs: [deploy_api, agent_image]
 ```
 
 In plain language:
@@ -1292,12 +1301,19 @@ In plain language:
 - `image` packages the pushed commit.
 - `migrate` runs the migration Job from that same package, so it applies exactly the revisions the
   new code ships with.
-- `deploy_api` and `deploy_agent` wait for `migrate` (`needs`). If the migration fails, neither the
-  API nor the Tutorial Helper moves, and the previous version of both keeps serving.
+- `market_image` waits for `migrate`; `populate_market` then fetches prices and computes
+  measurements using that verified image. A failed migration blocks both steps.
+- `deploy_api` waits for `populate_market`, and `deploy_agent` waits for the API. If migration
+  or population fails, neither release moves, and a previously deployed version keeps serving.
 - The Tutorial Helper has its own `agent_image` step because each deployment must use an image
   step prepared for its own release.
-- The scheduled market-pipeline Job is not in the list. Each push still updates it on its own, and
-  it keeps running on its daily schedule.
+- The market Job is part of this same sequence. Its daily schedule and API-triggered refresh
+  reuse that Job; they do not create a second one.
+
+Here, `prepare_image` means "verify the package is ready for this step". The platform may build
+or reuse a shared package earlier, so this ordering does not promise that the physical image build
+starts after migration. Maintainers must also verify when the Job's new image becomes available
+to its schedule and API callers; those calls are separate from the workflow's first-fill run.
 
 The migration runs on every push. When the database is already at the newest revision, it changes
 nothing and reports `already current`. It never runs when the API starts: several copies of the
@@ -1323,7 +1339,7 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. The tutorial now uses the `0.1.29` client. Package installation
+system migrations before pushing. The tutorial now uses the `0.1.34` client. Package installation
 alone neither upgrades the hosted service nor creates this application's tables.
 
 ### Give the tutorial tables an owning Team
@@ -1874,7 +1890,8 @@ The versioned deployment intent lives beside the branch's Job and application AP
 This CodeRepository uses workflow API `2.3.0`. When the workflow is applied, Main Sequence creates the
 branch-owned Agent identity and Harness Agent release, binds them to the indexed Tau resource, and
 deploys the branch's ordinary project image at the exact pushed commit, after that commit's
-migration Job has succeeded. `main` and `development` therefore receive independent helpers
+migration and market-population Jobs have succeeded and the API has deployed.
+`main` and `development` therefore receive independent helpers
 built from their own branch source and Environment.
 
 The source path selects repository code. The provider, model, and thinking fields select the
@@ -1886,8 +1903,8 @@ identities and returns them after reconciliation.
 `automatic_deployment: true` activates repository-event deployment. The nested policy accepts
 every pushed commit, so a later correction to the tutorial, lookup service, Tau extension, or
 agent instructions creates a new immutable release revision automatically. The helper's
-`deploy_agent` step waits for the same `migrate` step as the API, so a failed migration leaves
-both on their previous version together. The learner proves redeployment by pushing a later
+`deploy_agent` step waits for `deploy_api`, which waits for migration and market population.
+A failed migration or population leaves both on their previous version. The learner proves redeployment by pushing a later
 commit and observing a successful Harness Agent DeploymentRun whose commit equals that new Git
 commit.
 

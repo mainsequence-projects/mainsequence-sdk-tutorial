@@ -53,7 +53,7 @@ operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. `mainsequence-metatable` `0.1.29` requires `mainsequence>=9.0.19`, and a stable minimum
+branch. `mainsequence-metatable` `0.1.34` requires `mainsequence>=9.0.19`, and a stable minimum
 such as that excludes every `9.0.19.devN` build, so `development` needs a later build such as
 `9.0.20.devN`; stop a development refresh if no compatible dev artifact exists instead of silently
 installing stable.
@@ -113,7 +113,7 @@ does not verify the older published wheel. Only after this local gate passes sho
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.29`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
+uses `0.1.34`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
 apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
 Writer grant. Rerun after workload recreation; preserve the Team and namespace during teardown.
 The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-an-owning-team)
@@ -352,17 +352,27 @@ After a verified empty state:
    only refreshes dependency files and publishes nothing;
 3. let the signed repository event apply the workflow;
 4. follow the workflow run: the `migrate` step's JobRun must succeed and log revision `0003` for
-   the intended MetaTables DataSource before `deploy_api` and `deploy_agent` start. Verify that
+   the intended MetaTables DataSource before `market_image` is admitted. Its `populate_market`
+   JobRun must succeed before `deploy_api`; `deploy_agent` waits for that API. Verify that
    DataSource independently. The migration Job is the only hosted migration path; never apply
    the provider to a hosted runtime by hand;
 5. observe the original durable DeploymentRuns to terminal state;
 6. seed instruments twice and prove the second seed is stable;
-7. run the market pipeline and prove repeat execution adds no duplicate grain;
+7. inspect the workflow's initial market JobRun, then repeat through the API and prove no
+   duplicate grain;
 8. create a new read-only inventory for the exact pushed commit.
 
 A `data` teardown removes the provider tables, including the Alembic registry, from the
 confirmed DataSource. The next push recreates them: its `migrate` step applies the provider from
-an empty history before the API and the Tutorial Helper deploy.
+an empty history, populates the market tables, then deploys the API and Tutorial Helper.
+
+For the requested strict build-after-migration acceptance, compare the migration's settled
+success time with the market Job's image-build, promotion and schedule-enablement evidence.
+Check an unsuccessful prerequisite too: no candidate promotion or scheduled/API run may bypass
+it. The platform currently permits shared image preparation before step admission, so a valid
+`market_image.needs: [migrate]` is not proof of this guarantee. Keep publishing blocked until
+the backend supports and the live run proves it. Do not reinterpret a late step timestamp as
+a late physical build.
 
 Do not create a replacement DeploymentRun when the original durable run has an authorized
 lease-aware recovery path. Do not claim deployment success from Git push alone.

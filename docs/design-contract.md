@@ -228,7 +228,8 @@ skills so a coding agent can work from current domain contracts instead of memor
 
 Required local artifacts are:
 
-- `AGENTS.md`, with a preserved CodeRepository-specific section and managed Main Sequence markers;
+- `AGENTS.md`, the short developer instructions this CodeRepository owns entirely; SDK 9.0.24
+  removed the managed Main Sequence block, and the maintainer rules live in `docs/maintainers.md`;
 - `.agents/skills/mainsequence/PINNED_FROM.txt`, recording the SDK version that supplied the
   SDK-owned skills;
 - `.agents/skills/mainsequence_platform/PINNED_FROM.txt`, recording the platform manifest, ontology,
@@ -255,10 +256,9 @@ The tutorial must explain the boundary accurately:
 - Command Center wire shapes remain owned by the pinned Command Center SDK contract bundle.
 
 For a missing or intentionally stale pin, the supported refresh sequence is
-`mainsequence code-repository update-sdk`,
-`mainsequence code-repository update-agent-skills`,
-`mainsequence code-repository update-platform-skills` (requires a signed-in session), then
-`mainsequence code-repository update AGENTS.md`, followed by
+`mainsequence code-repository update-sdk` (which also refreshes the SDK-owned skills;
+`update-agent-skills` refreshes only them), then
+`mainsequence code-repository update-platform-skills` (requires a signed-in session), followed by
 `uv run ms-tau skills sync --path .` after the Tau SDK is installed and
 `uv run metatables copy-metatables-skills --path .` after `mainsequence-metatable` is installed.
 Routine runs must not refresh an already matching managed tree as a startup ritual.
@@ -274,7 +274,8 @@ The repository-owned source artifacts are:
 
 - `.agents/agent_card.json`, containing the stable human-facing definition;
 - `.agents/skills/tutorial-guidance/SKILL.md`, containing the teaching and retrieval workflow;
-- the exact `## CodeRepository-Specific Instructions` section in `AGENTS.md`; and
+- `AGENTS.md`, the developer rules, which Tau also loads into the Helper's context, so it stays
+  short and holds no runtime-only instructions; and
 - `pyproject.toml` and `uv.lock`, selecting the installed `ms-tau-sdk` runtime;
 - `api/tau/main.py`, exposing the workspace Harness Agent application;
 - `.tau/SYSTEM.md`, the Tutorial Helper's system prompt, which replaces Tau's packaged

@@ -42,7 +42,9 @@ are different things; knowing the Git branch does not choose that database.
 
 The local checkout is also enriched for coding agents:
 
-- `AGENTS.md` holds this CodeRepository's permanent working rules plus a managed Main Sequence section.
+- `AGENTS.md` holds this CodeRepository's short developer rules. The longer maintainer rules live in
+  the [maintainer guide](maintainers.md). The Tutorial Helper reads `AGENTS.md` too, so its own
+  runtime instructions live separately, in `.tau/SYSTEM.md`.
 - `.agents/skills/mainsequence/` contains the SDK-owned Main Sequence procedures for CodeRepository
   execution, FastAPI releases, Jobs, access control, A2A, and maintenance. Its `PINNED_FROM.txt`
   records the SDK version that supplied them.
@@ -85,24 +87,23 @@ enrichment sequence is:
 
 ```bash
 mainsequence code-repository update-sdk --path .
-mainsequence code-repository update-agent-skills --path .
 mainsequence code-repository update-platform-skills --path .
-mainsequence code-repository update AGENTS.md --path .
 uv run ms-tau skills sync --path .
 uv run metatables copy-metatables-skills --path .
 ```
 
-`update-agent-skills` copies the installed SDK's own guidance without signing in.
-`update-platform-skills` needs a signed-in session because it retrieves the platform-owned
-guidance, and `update AGENTS.md` refreshes only the managed Main Sequence block. The Tau command is
+`update-sdk` upgrades the SDK and then copies the new version's own guidance into the skills.
+`mainsequence code-repository update-agent-skills --path .` copies only the guidance, without
+signing in. `update-platform-skills` needs a signed-in session because it retrieves the
+platform-owned guidance. No command edits `AGENTS.md`: since SDK 9.0.24 the SDK's instructions
+ship only in its skills, and this CodeRepository owns `AGENTS.md` entirely. The Tau command is
 separate because Tau owns its runtime implementation details and versions them with
 `ms-tau-sdk`. MetaTables copies its own guidance separately because it owns table behavior and
 releases independently of the platform SDK. None of these commands grants credentials or deploys
 an Agent; they only place the current instructions in the checkout for a coding agent to read.
 
-Do not refresh the managed tree on every run when its `pinned_version` already matches the
-installed SDK. The generated managed block may be refreshed; the tutorial-specific section at the
-top of `AGENTS.md` must remain.
+Do not refresh the skills on every run when their `pinned_version` already matches the
+installed package.
 
 Checkpoint proof: you can explain that CodeRepository skills give an agent current implementation and
 platform guidance, while this repository owns the actual market product and its tutorial.
@@ -1861,12 +1862,15 @@ src/mainsequence_sdk_tutorial/tutorial_helper_cli.py
 src/mainsequence_sdk_tutorial/tutorial_mcp.py
 ```
 
-`AGENTS.md` establishes the repository rules. The CodeRepository-owned skill tells the helper to retrieve
-the relevant checkpoint, introduce the concept before the command, explain the expected result,
-and admit when documentation is not live evidence. In the deployed helper the skill selects the
-API's MCP tools; in a shell it selects the installed CLI. It does not call both just to read the
-same text. `.tau/SYSTEM.md` replaces Tau's general coding prompt with the helper's own
-instructions. The source card advertises only the verified tutorial-guidance skill. Tool schemas,
+`AGENTS.md` holds the short developer rules, and the [maintainer guide](maintainers.md) holds the
+longer ones. Tau loads `AGENTS.md` into the helper's context too, so it stays short and carries
+no runtime instructions. `.tau/SYSTEM.md` replaces Tau's general coding prompt with the helper's
+own instructions: its role, how it uses its tools, the bounded live check, and its identity
+rules. The CodeRepository-owned skill tells the helper to retrieve the relevant checkpoint,
+introduce the concept before the command, explain the expected result, and admit when
+documentation is not live evidence. In the deployed helper the skill selects the API's MCP
+tools; in a shell it selects the installed CLI. It does not call both just to read the same
+text. The source card advertises only the verified tutorial-guidance skill. Tool schemas,
 loaded-tool counts, diagnostics, and catalog digests belong to the runtime rather than the source
 card.
 

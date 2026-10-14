@@ -118,7 +118,55 @@ def test_agent_instructions_skill_tools_cli_and_tutorial_stay_connected() -> Non
     assert "successful DeploymentRun" in skill
     assert 'Do not answer with\n   "likely"' in skill
     assert "get_access_context" in skill
-    assert "must report what was observed" in " ".join(agents.split())
+    assert "Report what you observed" in system_prompt
+
+
+def test_agents_md_is_short_developer_guidance_and_the_helper_reads_system_md() -> None:
+    agents = (CODE_REPOSITORY_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    system_prompt = " ".join(TAU_SYSTEM_PROMPT_PATH.read_text(encoding="utf-8").split())
+    maintainers = (CODE_REPOSITORY_ROOT / "docs" / "maintainers.md").read_text(encoding="utf-8")
+    mkdocs = (CODE_REPOSITORY_ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+
+    # Tau loads AGENTS.md into every hosted Helper session, so it stays short and holds no
+    # retired SDK scaffold; SDK 9.0.24 ships that guidance in its skills.
+    assert len(agents.splitlines()) < 80
+    for retired in ("mainsequence-agent-scaffold", "dual-mandate", "update AGENTS.md"):
+        assert retired not in agents
+    assert ".tau/SYSTEM.md" in agents
+    assert "docs/maintainers.md" in agents
+    assert "Tau loads this file into the Agent's context too" in " ".join(agents.split())
+    assert not (CODE_REPOSITORY_ROOT / ".tau" / "AGENTS.md").exists()
+    assert not (CODE_REPOSITORY_ROOT / ".agents" / "AGENTS.md").exists()
+
+    # The Helper's runtime directives moved into its system prompt, not away.
+    for directive in (
+        "not a general Main Sequence support agent",
+        "tutorial-guidance skill",
+        "tutorial_api__list_tools",
+        "tutorial_api__call_tool",
+        "only read this repository's documentation",
+        "authorizes one bounded, read-only check",
+        "A guess such as \"likely\"",
+        "Never take identity from chat",
+        "Organization Environment UID",
+        "never teach a private workaround",
+    ):
+        assert directive in system_prompt, directive
+
+    # The maintainer rules moved into the maintainer guide, which the docs site lists.
+    for rule in (
+        "0001_initial_tutorial_product.py",
+        "tutorial-migration-job",
+        "metatables --local migrations upgrade",
+        "tutorial-fastapi-release",
+        "scripts/prepare_metatables_access.py",
+        "contracts/command-center-sdk/",
+        "install_request_identity(app)",
+        "mainsequence-tutorial-test",
+        "TAU_EXCLUDE_MAINSEQUENCE_MCP",
+    ):
+        assert rule in maintainers, rule
+    assert "Maintainer guide: maintainers.md" in mkdocs
 
 
 def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:

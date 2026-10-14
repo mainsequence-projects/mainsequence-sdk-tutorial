@@ -29,7 +29,7 @@ versions and commits it actually verifies.
 The 2026-10-11 upgrade, refreshed on 2026-10-14, pins each branch's packages exactly. Main pins
 `mainsequence[mcp]==9.0.24` and `ms-tau-sdk==2.0.13`; development pins the published development
 builds `mainsequence[mcp]==9.0.24.dev67` and `ms-tau-sdk==2.0.13.dev55`. Both pin
-`mainsequence-metatable==0.1.34`, the version of the deployed MetaTables service. The `mcp` extra
+`mainsequence-metatable==0.1.35`, the release the Environment's MetaTables service must run. The `mcp` extra
 installs the official MCP Python SDK 2.x (`mcp>=2.3,<3`), which the tutorial API serves its tools
 with; Tau 2.0.13 is the first release on that SDK. Copied SDK, Tau and MetaTables skills match
 each lock; read the installed packages' version-matched guidance when other copied skills are
@@ -551,7 +551,7 @@ since the start date, so `DailyMarketMetric` reads in pages of 100 rows within a
 collection budget and retries a read once after `TransferDeadlineError` or
 `TransferRetryExhausted`. A read has no side effects and returns the complete selection or raises.
 A request that stalls past the cap on every attempt still fails the Job and blocks the rollout.
-MetaTables 0.1.34 reports a read timeout as "Retry-After exceeds the remaining transfer
+MetaTables 0.1.35 reports a read timeout as "Retry-After exceeds the remaining transfer
 deadline" even when the server sent no `Retry-After`.
 
 Each CodeRepositoryBranch declares the recurring market-pipeline Job in
@@ -1079,7 +1079,7 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate D — versioned operation
 
 - before the push, each branch Environment's MetaTables API is compatible with the locked
-  `0.1.34` client, its system migrations are current, and the tutorial's namespace and physical
+  `0.1.35` client, its system migrations are current, and the tutorial's namespace and physical
   migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision

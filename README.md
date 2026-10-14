@@ -51,7 +51,7 @@ Tutorial Helper.
 Publishing is a plain `git push`; the workflow file decides what deploys. Since SDK 9.0.5,
 `mainsequence code-repository sync` only refreshes `uv.lock`, the local environment, and
 `requirements.txt` after a dependency change. It does not change the version, commit, tag, or
-push. The lock installs `mainsequence-metatable` 0.1.34, which needs a compatible, initialized
+push. The lock installs `mainsequence-metatable` 0.1.35, which needs a compatible, initialized
 MetaTables API in the branch's Environment: against an incompatible API the migration Job fails
 before it migrates anything, so neither the API nor the Tutorial Helper rolls out. Confirm the
 hosted API's version before pushing.

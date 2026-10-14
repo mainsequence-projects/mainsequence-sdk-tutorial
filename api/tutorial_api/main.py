@@ -53,7 +53,7 @@ from mainsequence_sdk_tutorial.random_walk import (
     RandomWalkViewer,
     next_random_walk_point,
 )
-from mainsequence_sdk_tutorial.tutorial_mcp import create_tutorial_mcp
+from mainsequence_sdk_tutorial.tutorial_mcp import MCP_TRANSPORT_SECURITY, create_tutorial_mcp
 from mainsequence_sdk_tutorial.user_profiles import (
     StoredUserProfile,
     UserPreferences,
@@ -80,7 +80,15 @@ install_request_identity(app)
 # The Tutorial Helper's tools are this API's MCP application at authenticated POST /mcp,
 # installed after request identity so every tool call has a verified caller.
 tutorial_mcp = create_tutorial_mcp()
-install_mcp(app, tutorial_mcp.streamable_http_app(), lifespan=tutorial_mcp.session_manager.run)
+install_mcp(
+    app,
+    tutorial_mcp.streamable_http_app(
+        stateless_http=True,
+        json_response=True,
+        transport_security=MCP_TRANSPORT_SECURITY,
+    ),
+    lifespan=tutorial_mcp.session_manager.run,
+)
 
 # Debug Direct runs in the learner's browser, so the local Command Center origins
 # must be allowed explicitly. This is transport policy, not authentication. Added after

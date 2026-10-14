@@ -26,7 +26,7 @@ DOCUMENTATION_TOOLS = {"tutorial_list_checkpoints", "tutorial_get_checkpoint", "
 
 @pytest.fixture
 def client(local_platform, monkeypatch):
-    # Each ASGI process gets its own MCP manager: FastMCP managers are single-use.
+    # Each ASGI process gets its own MCP session manager, which runs only once.
     spec = importlib.util.spec_from_file_location("mcp_test_api", main.__file__)
     api = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(api)

@@ -54,7 +54,7 @@ operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. `mainsequence-metatable` `0.1.34` requires `mainsequence>=9.0.19`, and a stable minimum
+branch. `mainsequence-metatable` `0.1.35` requires `mainsequence>=9.0.19`, and a stable minimum
 such as that excludes every `9.0.19.devN` build, so `development` needs a later build such as
 the pinned `9.0.24.dev67`; stop a development refresh if no compatible dev artifact exists
 instead of silently installing stable.
@@ -114,7 +114,7 @@ does not verify the older published wheel. Only after this local gate passes sho
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.34`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
+uses `0.1.35`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
 apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
 Writer grant. Rerun after workload recreation; preserve the Team and namespace during teardown.
 The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-an-owning-team)

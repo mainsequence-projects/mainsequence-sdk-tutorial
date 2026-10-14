@@ -8,3 +8,4 @@ nav:
   - Tutorial: index.md
   - Maintainer design contract: design-contract.md
   - Integration testing: integration-testing.md
+  - Maintainer guide: maintainers.md

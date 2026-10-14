@@ -15,8 +15,8 @@ from typing import Annotated, Any, Literal
 
 import anyio.to_thread
 from mainsequence.client import User
-from mcp.server.fastmcp import FastMCP
-from mcp.server.fastmcp.exceptions import ToolError
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import Tool, ToolAnnotations
 from pydantic import Field, ValidationError
@@ -38,27 +38,34 @@ from .tutorial_lookup import (
 # this module inside the checkout, so read that checkout's tutorial when it is there.
 CHECKOUT_TUTORIAL_PATH = Path(__file__).resolve().parents[2] / "docs" / "index.md"
 READ_ONLY = ToolAnnotations(
-    readOnlyHint=True,
-    destructiveHint=False,
-    idempotentHint=True,
-    openWorldHint=False,
+    read_only_hint=True,
+    destructive_hint=False,
+    idempotent_hint=True,
+    open_world_hint=False,
 )
+# Main Sequence routes the release host, and install_mcp enforces authenticated POSTs and the
+# release's Origins. The SDK's localhost-only DNS-rebinding guard would reject that host.
+MCP_TRANSPORT_SECURITY = TransportSecuritySettings(enable_dns_rebinding_protection=False)
 
 
-class TutorialMCP(FastMCP):
-    """FastMCP with strict tool inputs whose errors never quote the submitted values."""
+class TutorialMCP(MCPServer):
+    """An MCPServer with strict tool inputs whose errors never quote the submitted values."""
 
     async def list_tools(self) -> list[Tool]:
-        tools = await super().list_tools()
-        for tool in tools:
-            # Each tool accepts only its declared fields, as the earlier Tau tools did.
-            tool.inputSchema = {**tool.inputSchema, "additionalProperties": False}
-        return tools
+        # Each tool accepts only its declared fields, as the earlier Tau tools did.
+        return [
+            tool.model_copy(
+                update={"input_schema": {**tool.input_schema, "additionalProperties": False}}
+            )
+            for tool in await super().list_tools()
+        ]
 
-    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
+    async def call_tool(
+        self, name: str, arguments: dict[str, Any], context: Any = None
+    ) -> Any:
         declared = {tool.name: tool for tool in await self.list_tools()}.get(name)
         if declared is not None:
-            allowed = set(declared.inputSchema.get("properties", {}))
+            allowed = set(declared.input_schema.get("properties", {}))
             unexpected = sorted(set(arguments or {}) - allowed)
             if unexpected:
                 raise ToolError(
@@ -66,9 +73,13 @@ class TutorialMCP(FastMCP):
                     "Follow its input schema."
                 )
         try:
-            return await super().call_tool(name, arguments)
+            return await super().call_tool(name, arguments, context)
         except ToolError as error:
-            if not isinstance(error.__cause__, ValidationError):
+            # Argument validation fails as a plain ToolError whose cause is the pydantic error,
+            # which quotes the rejected value. A crash is an UnexpectedToolError and says nothing.
+            if isinstance(error, UnexpectedToolError) or not isinstance(
+                error.__cause__, ValidationError
+            ):
                 raise
             fields = sorted(
                 {
@@ -124,15 +135,9 @@ def _market_snapshot(symbol: str) -> dict[str, Any]:
     }
 
 
-def create_tutorial_mcp() -> FastMCP:
-    # Main Sequence routes the release host and install_mcp enforces authenticated
-    # POST and Origin policy. FastMCP's localhost-only guard would reject that host.
-    mcp = TutorialMCP(
-        "MainSequence tutorial",
-        stateless_http=True,
-        json_response=True,
-        transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
-    )
+def create_tutorial_mcp() -> TutorialMCP:
+    """Build the catalogue; serve it with ``streamable_http_app(stateless_http=True, ...)``."""
+    mcp = TutorialMCP("MainSequence tutorial")
 
     @mcp.tool(annotations=READ_ONLY)
     async def tutorial_list_checkpoints() -> dict:

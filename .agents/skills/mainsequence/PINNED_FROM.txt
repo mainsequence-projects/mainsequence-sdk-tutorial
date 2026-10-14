@@ -1,7 +1,7 @@
 schema=1
 library_name=mainsequence
 namespace=mainsequence
-pinned_version=9.0.22.dev65
+pinned_version=9.0.24.dev67
 skills_path=agent_scaffold/skills
-copied_at_utc=2026-10-11T21:11:31Z
+copied_at_utc=2026-10-14T13:32:08Z
 command=mainsequence code-repository update-agent-skills

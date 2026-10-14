@@ -56,7 +56,7 @@ The third distribution, `mainsequence-metatable`, has its own version and copied
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
 branch. `mainsequence-metatable` `0.1.34` requires `mainsequence>=9.0.19`, and a stable minimum
 such as that excludes every `9.0.19.devN` build, so `development` needs a later build such as
-the pinned `9.0.22.dev65`; stop a development refresh if no compatible dev artifact exists
+the pinned `9.0.24.dev67`; stop a development refresh if no compatible dev artifact exists
 instead of silently installing stable.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform

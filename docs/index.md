@@ -1801,9 +1801,10 @@ source, and make no platform changes.
 their inputs, so a client can discover and call them. MCP does not grant permission by itself.
 The tutorial API, the same FastAPI process that serves the HTTP routes, also serves MCP at
 authenticated `POST /mcp`. In `api/tutorial_api/main.py` the application installs request
-identity first and then calls `install_mcp` with the stateless JSON FastMCP application from
-`src/mainsequence_sdk_tutorial/tutorial_mcp.py`. That order matters: only a verified caller from
-an allowed Origin reaches a tool. FastMCP's localhost-only DNS-rebinding check is turned off
+identity first and then calls `install_mcp` with the stateless JSON `MCPServer` application from
+`src/mainsequence_sdk_tutorial/tutorial_mcp.py`, built on the official MCP Python SDK 2.x. That
+order matters: only a verified caller from an allowed Origin reaches a tool. The MCP SDK's
+localhost-only DNS-rebinding check is turned off
 following the SDK hosting contract, because Main Sequence routes the release hostname and
 `install_mcp` still enforces authentication, POST-only admission, and the release's Origins.
 
@@ -2049,8 +2050,8 @@ explain SPY's published price and volatility alongside a few general market head
 with **your own** news account. This teaches how an agent uses an application's API, how a person
 grants access, and how a tool can use a credential without placing it in the model's conversation.
 
-This exercise currently lives on `development`, using `mainsequence` 9.0.22.dev65,
-`ms-tau-sdk` 2.0.12.dev53, and Command Center SDK 0.5.16. Its Vite example is in the matching
+This exercise currently lives on `development`, using `mainsequence` 9.0.24.dev67,
+`ms-tau-sdk` 2.0.13.dev55, and Command Center SDK 0.5.16. Its Vite example is in the matching
 `command-center-sdk-tutorial` development branch. Production remains on stable libraries; promote
 this exercise only when a stable TAU release includes `platform_client` and passes the hosted
 checks. A dependency update or a local test does not prove the deployed platform is compatible.

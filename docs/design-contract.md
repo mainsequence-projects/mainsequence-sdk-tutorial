@@ -26,11 +26,12 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The 2026-10-11 upgrade pins each branch's packages exactly. Main pins `mainsequence[mcp]==9.0.22`
-and `ms-tau-sdk==2.0.12`; development pins the published development builds
-`mainsequence[mcp]==9.0.22.dev65` and `ms-tau-sdk==2.0.12.dev53`. Both pin
+The 2026-10-11 upgrade, refreshed on 2026-10-14, pins each branch's packages exactly. Main pins
+`mainsequence[mcp]==9.0.24` and `ms-tau-sdk==2.0.13`; development pins the published development
+builds `mainsequence[mcp]==9.0.24.dev67` and `ms-tau-sdk==2.0.13.dev55`. Both pin
 `mainsequence-metatable==0.1.34`, the version of the deployed MetaTables service. The `mcp` extra
-installs the MCP server library the tutorial API uses. Copied SDK, Tau and MetaTables skills match
+installs the official MCP Python SDK 2.x (`mcp>=2.3,<3`), which the tutorial API serves its tools
+with; Tau 2.0.13 is the first release on that SDK. Copied SDK, Tau and MetaTables skills match
 each lock; read the installed packages' version-matched guidance when other copied skills are
 older. This records the selected packages, not a claim that their hosted checks passed.
 
@@ -316,6 +317,18 @@ adapter imports the shared service by package name and must not mutate
 `sys.path` or encode a workstation path. The Tau runtime owns
 `PYTHONPATH=/workspace/src:/workspace` and discovers the local extension from
 `.tau/extensions`; in a hosted runtime that extension registers nothing.
+
+The tutorial API serves the Helper's tools from the same process as its HTTP routes.
+`api/tutorial_api/main.py` installs request identity and then
+`mainsequence.server.fastapi.install_mcp` with the stateless, JSON-answering `MCPServer` application
+built by `tutorial_mcp.create_tutorial_mcp()`, so only an authenticated `POST /mcp` from the
+release's own or CORS origin reaches a tool. The catalogue contains the three documentation tools
+plus `get_access_context`, which reports the verified caller, the optional verified requester and
+the answering branch, and `get_market_snapshot`, which reads the latest published SPY, QQQ or IWM
+measurement without starting a Job. Every tool is read-only. Synchronous reads run in a worker
+thread that keeps the request identity, and an argument error names the field without quoting
+its value. All admitted callers read the same published documentation and measurements; no tool
+accepts an identity, and the API never forwards a requester's delegation to the platform.
 
 `docs/index.md` remains the learner source of truth. The tool retrieves text from it without
 inventing answers, executing tutorial commands, reading credentials, or calling the platform. The
@@ -1225,8 +1238,8 @@ At introduction, development locks `mainsequence` 9.0.18.dev61 and `ms-tau-sdk` 
 remains stable (9.0.18/2.0.6); its TAU version lacks the public `platform_client` needed here. Do
 not backport the feature through private APIs or a dev dependency on main. Promote when compatible
 stable artifacts exist, then re-resolve main's lock and repeat its hosted acceptance independently.
-Development now pins `mainsequence` 9.0.22.dev65 and `ms-tau-sdk` 2.0.12.dev53. Stable
-`ms-tau-sdk` 2.0.12 also exports `platform_client` and `current_requester`; promoting this exercise
+Development now pins `mainsequence` 9.0.24.dev67 and `ms-tau-sdk` 2.0.13.dev55. Stable
+`ms-tau-sdk` 2.0.13 also exports `platform_client` and `current_requester`; promoting this exercise
 to main remains a separate, reviewed change.
 
 ## Blockers and issue candidates

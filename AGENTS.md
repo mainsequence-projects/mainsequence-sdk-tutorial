@@ -84,7 +84,7 @@ This repository is the canonical, self-contained `mainsequence-sdk-tutorial` Cod
   routes exist only through the workflow's `public_ingress`, which the tutorial leaves empty, so
   every route needs a caller, locally too (a Bearer token from `mainsequence auth token`).
   `tests/test_request_identity.py` builds the app in local and simulated released modes. The
-  copied SDK 9.0.22 `api_surfaces` skill documents this installation, requester-bound calls, and
+  copied SDK 9.0.24 `api_surfaces` skill documents this installation, requester-bound calls, and
   `install_mcp`; `request.state` identity is only its projection, never a separate resolver.
 - Do not add credentials, `.env` contents, backend-private payloads, organization-environment
   selectors, or workstation-specific paths to source or documentation. A CodeRepositoryBranch implies

@@ -1806,9 +1806,10 @@ source, and make no platform changes.
 their inputs, so a client can discover and call them. MCP does not grant permission by itself.
 The tutorial API, the same FastAPI process that serves the HTTP routes, also serves MCP at
 authenticated `POST /mcp`. In `api/tutorial_api/main.py` the application installs request
-identity first and then calls `install_mcp` with the stateless JSON FastMCP application from
-`src/mainsequence_sdk_tutorial/tutorial_mcp.py`. That order matters: only a verified caller from
-an allowed Origin reaches a tool. FastMCP's localhost-only DNS-rebinding check is turned off
+identity first and then calls `install_mcp` with the stateless JSON `MCPServer` application from
+`src/mainsequence_sdk_tutorial/tutorial_mcp.py`, built on the official MCP Python SDK 2.x. That
+order matters: only a verified caller from an allowed Origin reaches a tool. The MCP SDK's
+localhost-only DNS-rebinding check is turned off
 following the SDK hosting contract, because Main Sequence routes the release hostname and
 `install_mcp` still enforces authentication, POST-only admission, and the release's Origins.
 

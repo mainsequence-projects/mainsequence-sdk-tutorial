@@ -85,6 +85,9 @@ resources:
     - name: TAU_EXCLUDE_MAINSEQUENCE_MCP
       value: 'true'
     source_path: api/tau/main.py
+    command_center_icon:
+      path: .agents/command-center-icon.svg
+      rendering: color
     min_scale: 0
     llm_provider: openai-codex
     llm_model: gpt-5.5

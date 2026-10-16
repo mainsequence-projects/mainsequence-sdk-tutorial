@@ -26,14 +26,34 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The 2026-10-11 upgrade, refreshed on 2026-10-14, pins each branch's packages exactly. Main pins
-`mainsequence[mcp]==9.0.24` and `ms-tau-sdk==2.0.13`; development pins the published development
-builds `mainsequence[mcp]==9.0.24.dev67` and `ms-tau-sdk==2.0.13.dev55`. Both pin
-`mainsequence-metatable==0.1.35`, the release the Environment's MetaTables service must run. The `mcp` extra
-installs the official MCP Python SDK 2.x (`mcp>=2.3,<3`), which the tutorial API serves its tools
-with; Tau 2.0.13 is the first release on that SDK. Copied SDK, Tau and MetaTables skills match
-each lock; read the installed packages' version-matched guidance when other copied skills are
-older. This records the selected packages, not a claim that their hosted checks passed.
+The dependency refresh on 2026-10-16 pins each branch's packages exactly:
+
+| Branch | Main Sequence SDK | Tau SDK | MetaTables |
+| --- | --- | --- | --- |
+| main | 9.0.27 | 2.0.17 | 0.1.39 |
+| development | 9.0.27.dev71 | 2.0.17.dev67 | 0.1.37 |
+
+MetaTables 0.1.38 and 0.1.39 require stable `mainsequence>=9.0.27`, which excludes
+`9.0.27.dev71`. Development therefore uses the newest compatible MetaTables release, 0.1.37;
+never replace its development SDK with stable or override package requirements. The `mcp`
+extra installs MCP Python SDK 2.x. Copied SDK, Tau and MetaTables skills match each lock.
+
+Both published package combinations passed the real local tutorial on separate fresh SQLite
+runtimes: system revision `0013_security_check`, application revision `0003`, six active
+provider bindings, 594 Yahoo market-bar rows and 534 metric rows. Repeated seeds, updates,
+independently recomputed measurements, caller preferences and repeated migrations passed.
+After restart, read-only fingerprints of source, bindings, rows and preferences were unchanged
+before any new write. This verifies the published startup fix independently on both branches.
+
+Both hosted MetaTables APIs now accept the authenticated maintainer and report their correct,
+separate Environment, a ready PostgreSQL runtime and no pending system migrations. Full
+read-only branch inventories succeed. The previous caller-assertion 401 no longer reproduces.
+
+MCP execution through the installed developer-tools connector remains blocked by
+[mainsequence-devtools #6](https://github.com/mainsequence-sdk/mainsequence-devtools/issues/6):
+discovery works, but its release-detail parser incorrectly requires a list-only display name.
+These results are not deployment, frontend, MCP tool-call or Agent acceptance; the maintenance
+run must record those gates independently at the exact published tutorial commit.
 
 Historical evidence: the earlier `main` lock resolved `9.0.6` and `0.1.20`, with TAU
 `1.2.14`. On 2026-10-04 that lock passed the live local gate against a fresh local SQLite
@@ -1080,7 +1100,7 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate D — versioned operation
 
 - before the push, each branch Environment's MetaTables API is compatible with the locked
-  `0.1.35` client, its system migrations are current, and the tutorial's namespace and physical
+  `0.1.37` client, its system migrations are current, and the tutorial's namespace and physical
   migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision

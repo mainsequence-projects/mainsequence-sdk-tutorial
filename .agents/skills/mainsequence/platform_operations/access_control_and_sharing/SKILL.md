@@ -136,6 +136,10 @@ Keep these separate:
 - inherited access to shared resources
 - administration of the team itself
 
+An application that checks whether its caller or requester belongs to a team
+uses `in_teams()`; the identity carries no team list. See
+`.agents/skills/mainsequence/application_surfaces/api_surfaces/SKILL.md`.
+
 ### 5. `Constant` vs `Secret` is a security boundary
 
 Use `Constant` for non-sensitive runtime values.
@@ -271,8 +275,9 @@ The requester comes only from the platform. An application never accepts a
 person's UID from a request body, header or query parameter, never parses the
 assertion, headers or MCP `_meta` itself, and never lets a caller choose whom
 it acts for. A FastAPI application that receives a requester-bound call reads
-the requester with `User.get_requester()`, the person's own `uid`, `team_uids`
-and `is_organization_admin`, and authorizes reads and writes against that
+the requester with `User.get_requester()`, the person's own `uid` and
+`is_organization_admin`, checks the person's teams with `in_teams()`, and
+authorizes reads and writes against that
 person's object- and operation-specific permissions. Each handler or tool
 decides whether it needs a person. See
 `.agents/skills/mainsequence/application_surfaces/api_surfaces/SKILL.md`.
@@ -303,6 +308,9 @@ When reviewing an access-control task, look for:
 - using direct user grants where a team should be used
 - using a team when the access is clearly one-off
 - treating team membership as team administration
+- team checks that do not use `in_teams()`, that read an `in_teams()` error
+  as "not a member", or that reuse an older answer (no `max_age_seconds=0`)
+  before a write that must see a removal
 - storing sensitive data in a `Constant`
 - creating a `Constant` or `Secret` blindly without resolving whether the name already exists
 - weak or unverified claims about who can access a resource

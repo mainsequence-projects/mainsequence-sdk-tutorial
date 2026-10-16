@@ -689,7 +689,8 @@ with `User.get_logged_user()`, the same call the HTTP routes use, and parses no 
 authorization header. Browser clients obtain a short-lived, one-time ticket from the platform for
 the exact FastAPI release, browser Origin, and WebSocket path. The ticket travels as the reserved
 WebSocket subprotocol and must never be placed in a URL, query string, event body, log, or tutorial
-example.
+example. A client offers that subprotocol first and the fixed platform value
+`mainsequence.ws-bridge.v1` second; the gateway refuses a ticket handshake without the second value.
 
 After acceptance, the API sends application-owned JSON events:
 

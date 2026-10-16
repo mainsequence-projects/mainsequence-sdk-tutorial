@@ -61,6 +61,10 @@ COMMAND_CENTER_SDK_COMMIT = "14bddb3ed97bebecb4d25a832fa705f2b8e610ec"
 COMMAND_CENTER_DISCOVERY_CONTRACT = "command-center.adapter_from_api.discovery@v1"
 COMMAND_CENTER_TABULAR_FRAME_CONTRACT = "core.tabular_frame@v1"
 
+# A browser WebSocket offers the platform ticket's subprotocol first and this fixed platform value
+# second; the gateway refuses a ticket handshake without it. Application subprotocols follow both.
+PLATFORM_WEBSOCKET_BRIDGE_SUBPROTOCOL = "mainsequence.ws-bridge.v1"
+
 
 @dataclass(frozen=True)
 class TutorialInstrument:

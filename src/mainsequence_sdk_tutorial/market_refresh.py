@@ -23,6 +23,7 @@ from .deployment_context import runtime_code_repository_branch_uid
 
 
 class MarketDataState(StrEnum):
+    UNKNOWN = "unknown"
     FRESH = "fresh"
     STALE = "stale"
     EMPTY = "empty"
@@ -144,6 +145,7 @@ class RefreshActionResponse(BaseModel):
     requested_by: RefreshRequester
     message: str
     retry_after_seconds: int | None = None
+    error_code: str | None = None
     stale_after_seconds: int
 
 
@@ -243,12 +245,14 @@ def _latest_frame_timestamp(frame: pd.DataFrame) -> pd.Timestamp | None:
 
 
 def market_freshness(
-    frames: Sequence[pd.DataFrame],
+    frames: Sequence[pd.DataFrame] | None,
     *,
     now: datetime.datetime | None = None,
 ) -> MarketFreshness:
-    """Classify the complete dataset needed by one API response."""
+    """Classify observed data; no observation is unknown, not an empty table."""
 
+    if frames is None:
+        return MarketFreshness(MarketDataState.UNKNOWN, None)
     if not frames or any(frame.empty for frame in frames):
         return MarketFreshness(MarketDataState.EMPTY, None)
 
@@ -358,11 +362,13 @@ class MarketRefreshCoordinator:
 
     def request_refresh(
         self,
-        frames: Sequence[pd.DataFrame],
+        frames: Sequence[pd.DataFrame] | None = None,
         *,
         trigger: RefreshTrigger,
         now: datetime.datetime | None = None,
     ) -> RefreshDecision:
+        if trigger is RefreshTrigger.QUERY and frames is None:
+            raise ValueError("Query-driven refresh requires observed market data.")
         current = _utc_now(now)
         freshness = market_freshness(frames, now=current)
         if trigger is RefreshTrigger.QUERY and freshness.data_state is MarketDataState.FRESH:
@@ -511,7 +517,7 @@ class MarketRefreshCoordinator:
 
     def inspect(
         self,
-        frames: Sequence[pd.DataFrame],
+        frames: Sequence[pd.DataFrame] | None = None,
         *,
         now: datetime.datetime | None = None,
     ) -> RefreshInspection:
@@ -559,7 +565,7 @@ class MarketRefreshCoordinator:
 
     def inspect_run(
         self,
-        frames: Sequence[pd.DataFrame],
+        frames: Sequence[pd.DataFrame] | None = None,
         *,
         job_run_uid: str,
         now: datetime.datetime | None = None,

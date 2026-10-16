@@ -5,6 +5,8 @@ import datetime
 import json
 from types import SimpleNamespace
 
+import pytest
+
 from api.tutorial_api import main
 from mainsequence_sdk_tutorial.command_center_api import (
     discovery_document,
@@ -34,6 +36,15 @@ USER_UID = "8f5d6b54-2f5e-4a8b-bb10-0b17f3f4c123"
 # authenticated human in these headers. The API's request identity binds that caller for
 # User.get_logged_user() while the connection is open.
 WEBSOCKET_CALLER = {"X-User-UID": USER_UID, "X-Username": "jose"}
+
+
+@pytest.fixture
+def unreadable_market(monkeypatch):
+    def unavailable(**_kwargs):
+        raise AssertionError("Job control must not read market tables.")
+
+    monkeypatch.setattr(main, "read_daily_market_bar_frame", unavailable)
+    monkeypatch.setattr(main, "read_daily_market_metric_frame", unavailable)
 
 
 def test_shared_consumer_serializes_recorded_bar(market_bars_frame) -> None:
@@ -142,21 +153,18 @@ def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_fram
 
 def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
     monkeypatch,
-    market_bars_frame,
+    unreadable_market,
     local_platform,
     http_request,
 ) -> None:
-    metrics = build_market_metric_frame(market_bars_frame)
     started = RefreshDecision(
-        data_state=MarketDataState.FRESH,
+        data_state=MarketDataState.UNKNOWN,
         refresh_state=RefreshState.STARTED,
         trigger=RefreshTrigger.MANUAL,
         message="The API started the existing tutorial market Job for this branch.",
-        latest_observation_at="2026-07-17T00:00:00+00:00",
         job_run_uid="00000000-0000-4000-8000-000000000999",
         job_run_status="PENDING",
     )
-    monkeypatch.setattr(main, "_all_market_frames", lambda: (market_bars_frame, metrics))
     monkeypatch.setattr(main, "_repository_branch", lambda: "development")
     monkeypatch.setattr(
         main,
@@ -174,12 +182,46 @@ def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
     assert response.status == 200
     payload = response.json()
     assert payload["action"] == "started"
+    assert payload["data_state"] == "unknown"
+    assert payload["latest_observation_at"] is None
     assert payload["job_run_uid"] == "00000000-0000-4000-8000-000000000999"
     assert payload["repository_branch"] == "development"
     assert payload["requested_by"] == {"uid": USER_UID, "username": "jose"}
     assert "job_uid" not in payload
     assert "code_repository_branch_uid" not in payload
     assert "organization_environment_uid" not in payload
+
+
+def test_refresh_status_and_errors_need_no_market_read(
+    monkeypatch, unreadable_market, local_platform, http_request,
+) -> None:
+    monkeypatch.setattr(main, "_repository_branch", lambda: "development")
+    failure = RefreshDecision(
+        data_state=MarketDataState.UNKNOWN,
+        refresh_state=RefreshState.FAILED,
+        trigger=RefreshTrigger.MANUAL,
+        message="The platform could not inspect the tutorial market Job.",
+        error_code="job_inspection_failed",
+    )
+    inspection = RefreshInspection(
+        freshness=MarketFreshness(MarketDataState.UNKNOWN, None),
+        latest_run=None, available=False,
+        message=failure.message, error_code=failure.error_code,
+    )
+    monkeypatch.setattr(main, "market_refresh_coordinator", SimpleNamespace(
+        request_refresh=lambda **_kwargs: failure,
+        inspect=lambda: inspection,
+    ))
+    for method, path in (("POST", "/market/refresh"), ("GET", "/market/refresh/status")):
+        response = http_request(
+            main.app, method=method, path=path,
+            headers={"Authorization": local_platform.authorization},
+        )
+        assert response.status == 200
+        payload = response.json()
+        assert payload["data_state"] == "unknown"
+        assert payload["latest_observation_at"] is None
+        assert payload["error_code"] == "job_inspection_failed"
 
 
 def test_openapi_exposes_refresh_action_and_status() -> None:
@@ -197,6 +239,7 @@ def test_openapi_exposes_refresh_action_and_status() -> None:
 def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
     monkeypatch,
     websocket_session,
+    unreadable_market,
 ) -> None:
     job_run_uid = "00000000-0000-4000-8000-000000000999"
     inspection = RefreshInspection(
@@ -218,11 +261,10 @@ def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
     )
     inspected_uids: list[str] = []
 
-    def _inspect(_frames, *, job_run_uid):
+    def _inspect(*, job_run_uid):
         inspected_uids.append(job_run_uid)
         return inspection
 
-    monkeypatch.setattr(main, "_all_market_frames", lambda: (object(), object()))
     monkeypatch.setattr(
         main,
         "market_refresh_coordinator",
@@ -266,6 +308,7 @@ def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
 def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
     monkeypatch,
     websocket_session,
+    unreadable_market,
 ) -> None:
     job_run_uid = "00000000-0000-4000-8000-000000000999"
     unavailable = RefreshInspection(
@@ -278,7 +321,6 @@ def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
         message="That JobRun does not belong to this branch's tutorial market Job.",
         error_code="job_run_not_found",
     )
-    monkeypatch.setattr(main, "_all_market_frames", lambda: (object(), object()))
     monkeypatch.setattr(
         main,
         "market_refresh_coordinator",
@@ -297,6 +339,7 @@ def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
 def test_market_refresh_websocket_sends_only_status_changes_until_finished(
     monkeypatch,
     websocket_session,
+    unreadable_market,
 ) -> None:
     job_run_uid = "00000000-0000-4000-8000-000000000999"
     pending = RefreshInspection(
@@ -338,7 +381,6 @@ def test_market_refresh_websocket_sends_only_status_changes_until_finished(
     )
     inspections = iter([pending, pending, running, succeeded])
 
-    monkeypatch.setattr(main, "_all_market_frames", lambda: (object(), object()))
     monkeypatch.setattr(
         main,
         "market_refresh_coordinator",

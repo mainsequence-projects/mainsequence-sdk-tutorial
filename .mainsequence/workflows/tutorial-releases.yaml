@@ -88,6 +88,23 @@ resources:
     - name: TAU_EXCLUDE_MAINSEQUENCE_MCP
       value: 'true'
     source_path: api/tau/main.py
+    command_center_icon:
+      path: .agents/command-center/idle.png
+      rendering: color
+      image_rendering: pixelated
+    command_center_animations:
+      poses:
+        thinking:
+          path: .agents/command-center/thinking.png
+        working:
+          path: .agents/command-center/working.png
+        error:
+          path: .agents/command-center/error.png
+        reading:
+          path: .agents/command-center/reading.png
+      tools:
+      - application: tutorial_api
+        pose: reading
     min_scale: 0
     llm_provider: openai-codex
     llm_model: gpt-5.5

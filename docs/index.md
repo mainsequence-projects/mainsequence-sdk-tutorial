@@ -588,9 +588,13 @@ POST /api/v1/resource-releases/<FASTAPI_RELEASE_UID>/websocket-ticket/
 ```
 
 The platform response supplies the complete `websocket_url` and a `subprotocol`. Use both returned
-values exactly; do not build the release hostname yourself. The browser opens the WebSocket with
-that subprotocol. The ticket is bound to this release, Origin, path, signed-in user, and session,
-and it works only once. It never belongs in the URL, query string, application event, or log.
+values exactly; do not build the release hostname yourself. The browser opens the WebSocket
+offering two subprotocols, in this order: the returned `subprotocol`, then the fixed platform value
+`mainsequence.ws-bridge.v1`. The platform refuses a ticket handshake without that second value.
+When the route selects no subprotocol of its own, the opened socket reports
+`mainsequence.ws-bridge.v1` as its protocol. The ticket is bound to this release, Origin, path,
+signed-in user, and session, and it works only once. It never belongs in the URL, query string,
+application event, or log.
 
 The tutorial includes a small client that performs that exchange without exposing the ticket. Run
 it from the checkout for the branch you are testing, using the JobRun UID returned by the refresh
@@ -602,9 +606,9 @@ uv run mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
 ```
 
 The client discovers this branch's FastAPI release, asks the control plane for the one-time ticket,
-opens the returned URL with the returned subprotocol, and prints only the application events. It
-does not accept a release UID, branch UID, Environment UID, user UID, ticket, or credential from
-the learner.
+opens the returned URL with the returned subprotocol and the platform bridge value, and prints only
+the application events. It does not accept a release UID, branch UID, Environment UID, user UID,
+ticket, or credential from the learner.
 
 When the connection is accepted, the first message looks like this:
 

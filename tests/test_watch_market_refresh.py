@@ -111,7 +111,8 @@ def test_live_observer_uses_ticket_without_exposing_it() -> None:
     ]
     assert connector_calls[0][1]["origin"] == ORIGIN
     assert connector_calls[0][1]["subprotocols"] == [
-        "mainsequence.ws-ticket.secret-value-never-printed"
+        "mainsequence.ws-ticket.secret-value-never-printed",
+        "mainsequence.ws-bridge.v1",
     ]
     assert [event["event"] for event in events] == [
         "connection.ready",

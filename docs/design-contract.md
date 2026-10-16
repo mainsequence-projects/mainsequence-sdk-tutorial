@@ -742,6 +742,18 @@ lets the same event list drive both a line graph and a table whose newest row is
 sends `random_walk.completed` and closes normally. Invalid or extra command fields produce
 `random_walk.error` and close code `1003`.
 
+The route has its own application subprotocol, `tutorial.random-walk.v1`. A client may offer it
+after the two platform values; the API then accepts with it, the platform keeps that selection, and
+the browser's `socket.protocol` is `tutorial.random-walk.v1`. Without the offer the API selects
+none and the socket reports the platform's `mainsequence.ws-bridge.v1`. The event stream is the
+same either way.
+
+The API release declares `timeout_seconds: 600`, the platform maximum, because the platform ends a
+connection when the release's request timeout elapses. The 300-second default would cut the
+five-minute stream at its last point; with 600 seconds, `random_walk.completed` arrives. A
+connection still ends when that timeout elapses or a deployment replaces the runtime, so clients
+reconnect with a new ticket.
+
 The route accepts no seed, symbol, user UID, branch UID, Environment UID, ticket, or credential in
 an application message. Stopping closes the connection; starting again requires a new one-time
 platform ticket because tickets cannot be replayed. This bounded demonstration is not a market
@@ -930,7 +942,8 @@ DataSource/table-operation permission remain separate checks. The resolved pushe
 to grant every declared entry; `declared_access_not_granted` blocks application/deployment and
 its named reasons must be recorded, not worked around with broader grants.
 
-Both releases explicitly set `min_scale: 0`, preserving an economical scale-to-zero default.
+Both releases explicitly set `min_scale: 0`, preserving an economical scale-to-zero default. The
+API also sets `timeout_seconds: 600`, so one WebSocket connection may last up to ten minutes.
 API `public_ingress: []` keeps every business route private. Admission after wake-up, release
 activation and data freshness are distinct live gates. Clients use the backend's matching opaque
 runtime URL/credential only after `can_request`, with bounded backend-directed waits. Choosing

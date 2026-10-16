@@ -105,6 +105,39 @@ def test_random_walk_stream_starts_emits_a_point_and_stops(
     assert "ticket" not in serialized
 
 
+@pytest.mark.parametrize(
+    ("offered", "selected"),
+    [
+        (["tutorial.random-walk.v1"], "tutorial.random-walk.v1"),
+        (["chat.v2", "tutorial.random-walk.v1"], "tutorial.random-walk.v1"),
+        (["chat.v2"], None),
+        (["Tutorial.Random-Walk.V1"], None),
+    ],
+)
+def test_random_walk_stream_selects_its_subprotocol_only_when_offered(
+    monkeypatch,
+    websocket_session,
+    offered,
+    selected,
+) -> None:
+    monkeypatch.setattr(main, "_repository_branch", lambda: "development")
+
+    messages = websocket_session(
+        main.app,
+        path="/ws/random-walk",
+        headers=WEBSOCKET_CALLER,
+        commands=[{"action": "stop"}],
+        subprotocols=offered,
+    )
+
+    assert messages[0] == {"type": "websocket.accept", "subprotocol": selected, "headers": []}
+    assert messages[-1] == {"type": "websocket.close", "code": 1000, "reason": ""}
+    assert [event["event"] for event in _sent_events(messages)] == [
+        "random_walk.ready",
+        "random_walk.stopped",
+    ]
+
+
 def test_random_walk_stream_rejects_an_invalid_command(monkeypatch, websocket_session) -> None:
     monkeypatch.setattr(main, "_repository_branch", lambda: "main")
 

@@ -178,6 +178,7 @@ def _websocket_session(
     path: str,
     headers: Headers = (),
     commands: Sequence[dict] = (),
+    subprotocols: Sequence[str] = (),
 ) -> list[dict]:
     """Open one WebSocket through the whole ASGI app, send commands, then disconnect."""
 
@@ -197,7 +198,7 @@ def _websocket_session(
         "headers": _scope_headers(headers),
         "client": ("testclient", 50000),
         "server": ("testserver", 80),
-        "subprotocols": [],
+        "subprotocols": list(subprotocols),
     }
 
     async def receive():

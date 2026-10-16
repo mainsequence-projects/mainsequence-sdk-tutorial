@@ -30,6 +30,7 @@ from mainsequence_sdk_tutorial.contracts import (
     DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
     JOB_NAME,
     MARKET_STALE_AFTER,
+    RANDOM_WALK_SUBPROTOCOL,
 )
 from mainsequence_sdk_tutorial.deployment_context import deployment_context
 from mainsequence_sdk_tutorial.market_refresh import (
@@ -441,7 +442,14 @@ async def random_walk_stream(websocket: WebSocket) -> None:
     random_source = random.Random()
     command_task: asyncio.Task[dict[str, Any]] | None = None
 
-    await websocket.accept()
+    # Select the tutorial's subprotocol only when the client offered it; the platform keeps that
+    # selection, so the browser's `socket.protocol` names it.
+    offered_subprotocols = websocket.scope.get("subprotocols") or []
+    await websocket.accept(
+        subprotocol=(
+            RANDOM_WALK_SUBPROTOCOL if RANDOM_WALK_SUBPROTOCOL in offered_subprotocols else None
+        )
+    )
     await websocket.send_json(
         _random_walk_event(
             event=RandomWalkEventType.READY,

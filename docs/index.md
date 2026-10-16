@@ -210,8 +210,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-Both branches pin `mainsequence-metatable` `0.1.35`, the release the Environment's MetaTables
-service must run. The `metatables` client and the local API it starts come from that one installed
+This branch pins `mainsequence-metatable` `0.1.37`, compatible with its development SDK.
+The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -1348,7 +1348,7 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. The tutorial now uses the `0.1.35` client. Package installation
+system migrations before pushing. The tutorial now uses the `0.1.37` client. Package installation
 alone neither upgrades the hosted service nor creates this application's tables.
 
 ### Give the tutorial tables an owning Team
@@ -2054,8 +2054,8 @@ explain SPY's published price and volatility alongside a few general market head
 with **your own** news account. This teaches how an agent uses an application's API, how a person
 grants access, and how a tool can use a credential without placing it in the model's conversation.
 
-This exercise currently lives on `development`, using `mainsequence` 9.0.24.dev67,
-`ms-tau-sdk` 2.0.13.dev55, and Command Center SDK 0.5.16. Its Vite example is in the matching
+This exercise currently lives on `development`, with the candidate dependency refresh selecting
+`mainsequence` 9.0.27.dev71 and `ms-tau-sdk` 2.0.17.dev67, and Command Center SDK 0.5.16. Its Vite example is in the matching
 `command-center-sdk-tutorial` development branch. Production remains on stable libraries; promote
 this exercise only when a stable TAU release includes `platform_client` and passes the hosted
 checks. A dependency update or a local test does not prove the deployed platform is compatible.

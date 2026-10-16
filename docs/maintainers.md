@@ -57,7 +57,7 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
 
 ## MetaTables access
 
-- The locked MetaTables 0.1.35 client needs a compatible, initialized hosted API. Before a push,
+- The locked MetaTables 0.1.37 client needs a compatible, initialized hosted API. Before a push,
   verify its runtime and the tutorial's Environment-specific owning Team and namespace Writer
   grant.
 - Run `scripts/prepare_metatables_access.py` to preview the operator setup, and `--apply` only

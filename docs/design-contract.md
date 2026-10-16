@@ -665,6 +665,15 @@ tutorial API may request its refresh.
 response status, trigger label, and commit hash. It omits numeric trigger IDs, captured error text,
 credentials, and runtime-only objects. It never starts a run.
 
+Manual refresh, status inspection, and the JobRun WebSocket must not read market tables. They
+report `data_state: "unknown"` and `latest_observation_at: null`, independently of whether a
+MetaTables read would succeed. `empty` means an observed empty dataset, never an unattempted or
+failed read. Only data-query routes classify observed rows as fresh/stale/empty. Query-driven
+refresh requires observations; missing observations must not be treated as permission to start a
+Job. Control-plane inspection/start failures retain structured, sanitized error codes, with no
+blind retry of the non-idempotent start. Consumers accept `unknown` on refresh responses and
+WebSocket events without treating it as failed work or a successful data read.
+
 ### Realtime market-refresh contract
 
 The WebSocket makes the existing refresh example easier to understand; it does not create another

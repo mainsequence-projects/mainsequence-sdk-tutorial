@@ -66,6 +66,9 @@ COMMAND_CENTER_TABULAR_FRAME_CONTRACT = "core.tabular_frame@v1"
 # A browser WebSocket offers the platform ticket's subprotocol first and this fixed platform value
 # second; the gateway refuses a ticket handshake without it. Application subprotocols follow both.
 PLATFORM_WEBSOCKET_BRIDGE_SUBPROTOCOL = "mainsequence.ws-bridge.v1"
+# The simulated-price route's own application subprotocol. A client that offers it after the two
+# platform values gets it back as the connection's selected protocol.
+RANDOM_WALK_SUBPROTOCOL = "tutorial.random-walk.v1"
 
 
 @dataclass(frozen=True)

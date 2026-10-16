@@ -56,6 +56,7 @@ resources:
     mcp_enabled: true
     source_path: api/tutorial_api/main.py
     min_scale: 0
+    timeout_seconds: 600
     public_ingress: []
     cpu_request: '0.25'
     memory_request: '0.5'

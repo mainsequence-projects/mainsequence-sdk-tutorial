@@ -716,6 +716,12 @@ connection and a new one-time ticket. If the learner leaves it running, the serv
 points—five minutes—so one forgotten tutorial tab cannot stream forever. Only `start` and `stop` are
 valid; extra fields are rejected instead of being silently ignored.
 
+An application can also name its own message format with a WebSocket subprotocol. This route's is
+`tutorial.random-walk.v1`. Offer it after the ticket's `subprotocol` and
+`mainsequence.ws-bridge.v1`; when the connection opens, the browser's `socket.protocol` is
+`tutorial.random-walk.v1`, which tells the page it is talking to the format it expects. Without
+that offer the stream is identical and `socket.protocol` is `mainsequence.ws-bridge.v1`.
+
 This route reads the connection's human with the same `User.get_logged_user()` call and uses the
 same branch resolution as the JobRun route. The browser never sends a user, branch, Environment,
 credential, ticket, random seed, symbol, or price in its application messages.
@@ -1135,6 +1141,7 @@ Each branch version contains one application release declaration:
   spec:
     source_path: api/tutorial_api/main.py
     min_scale: 0
+    timeout_seconds: 600
     public_ingress: []
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
@@ -1149,6 +1156,8 @@ In plain language:
 
 - `source_path` identifies the FastAPI entrypoint in this repository. The backend resolves its
   indexed resource for the exact pushed commit; the workflow never stores its generated UID.
+- `timeout_seconds: 600` lets one request, including an open WebSocket, last up to ten minutes
+  instead of the default 300 seconds.
 - `enabled: true` opts the API release into repository-driven deployment.
 - `tag_regex: null` means every commit pushed to that exact CodeRepositoryBranch is eligible.
 - `cors_allowed_origins` lets browser JavaScript from any deployed development or production
@@ -1248,6 +1257,12 @@ application request only when `can_request` is true, using the returned URL and 
 credential without displaying or saving that credential. A denied or failed result is not a
 successful wake-up. Browser clients use the platform connection; WebSocket clients still obtain
 a fresh ticket for the exact route and Origin.
+
+The API also sets `timeout_seconds: 600`. The platform ends a request, and an open WebSocket
+counts as one, when that timeout elapses. Without the setting it ends after 300 seconds, exactly
+when the five-minute simulated-price stream would send its last point; 600 seconds is the
+platform's maximum. A WebSocket client still reconnects with a new ticket after that or after a
+deployment.
 
 Changing `min_scale` to `1` keeps at least one instance warm and incurs ongoing compute cost.
 It changes idle behavior, not access rights, deployment success, or data freshness. If you choose

@@ -60,6 +60,9 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     assert api_releases[0]["spec"]["automatic_redeployment"]["enabled"] is True
     assert api_releases[0]["spec"]["automatic_redeployment"]["tag_regex"] is None
     assert api_releases[0]["spec"]["revision_retention_count"] == 3
+    # One connection may last the cluster's 600-second maximum, longer than the random walk's
+    # five-minute stream; the 300-second default would cut that stream at its last point.
+    assert api_releases[0]["spec"]["timeout_seconds"] == 600
     assert api_releases[0]["spec"]["cors_allowed_origins"] == [
         "https://*.site-dev.main-sequence.app",
         "https://*.site.main-sequence.app",

@@ -103,7 +103,6 @@ class PlatformSigner:
             "iss": ISSUER,
             "aud": f"urn:mainsequence:fapi:{RELEASE_UID}",
             "sub": USER_UID,
-            "team_uids": [],
             "is_organization_admin": False,
             "resource_release_uid": RELEASE_UID,
             "organization_environment_uid": ENVIRONMENT_UID,
@@ -165,7 +164,7 @@ def test_mcp_keeps_verified_caller_and_requester_distinct(hosted_api, platform_s
 
     monkeypatch.setattr(tutorial_mcp, "deployment_context", lambda: {"repository_branch": "main"})
     assertion = platform_signer.assertion(requester={
-        "sub": OTHER_USER_UID, "team_uids": [], "is_organization_admin": False,
+        "sub": OTHER_USER_UID, "is_organization_admin": False,
     })
     with TestClient(hosted_api.app) as client:
         response = client.post("/mcp", headers={
@@ -341,6 +340,8 @@ def test_released_refresh_records_the_signed_caller(
         "forged_signature",
         "uid_header_only",
         "numeric_user_id",
+        "retired_caller_team_claim",
+        "retired_requester_team_claim",
     ],
 )
 def test_released_routes_reject_a_missing_or_invalid_caller(
@@ -376,6 +377,14 @@ def test_released_routes_reject_a_missing_or_invalid_caller(
         },
         "uid_header_only": {"X-User-UID": USER_UID, "X-Username": "jose"},
         "numeric_user_id": {ASSERTION_HEADER: platform_signer.assertion(), "X-User-ID": "42"},
+        "retired_caller_team_claim": {
+            ASSERTION_HEADER: platform_signer.assertion(team_uids=[])
+        },
+        "retired_requester_team_claim": {
+            ASSERTION_HEADER: platform_signer.assertion(requester={
+                "sub": OTHER_USER_UID, "is_organization_admin": False, "team_uids": [],
+            })
+        },
     }[case]
 
     response = http_request(hosted_api.app, method="GET", path="/me/", headers=headers)

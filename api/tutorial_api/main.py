@@ -204,14 +204,8 @@ def _repository_branch() -> str:
     return str(deployment_context()["repository_branch"])
 
 
-def _all_market_frames():
-    return read_daily_market_bar_frame(), read_daily_market_metric_frame()
-
-
 def _inspect_market_refresh_run(job_run_uid: str) -> RefreshInspection:
-    bars, metrics = _all_market_frames()
     return market_refresh_coordinator.inspect_run(
-        [bars, metrics],
         job_run_uid=job_run_uid,
     )
 
@@ -249,9 +243,7 @@ def run_market_refresh() -> RefreshActionResponse:
     """Ask the platform to run the existing market pipeline Job now."""
 
     user = User.get_logged_user()
-    bars, metrics = _all_market_frames()
     decision = market_refresh_coordinator.request_refresh(
-        [bars, metrics],
         trigger=RefreshTrigger.MANUAL,
     )
     return RefreshActionResponse(
@@ -265,6 +257,7 @@ def run_market_refresh() -> RefreshActionResponse:
         requested_by=RefreshRequester(uid=user.uid, username=user.username),
         message=decision.message,
         retry_after_seconds=decision.retry_after_seconds,
+        error_code=decision.error_code,
         stale_after_seconds=int(MARKET_STALE_AFTER.total_seconds()),
     )
 
@@ -278,8 +271,7 @@ def run_market_refresh() -> RefreshActionResponse:
 def market_refresh_status() -> RefreshStatusResponse:
     """Return the latest JobRun state without starting another run."""
 
-    bars, metrics = _all_market_frames()
-    inspection = market_refresh_coordinator.inspect([bars, metrics])
+    inspection = market_refresh_coordinator.inspect()
     latest_run = (
         JobRunStatusResponse(**inspection.latest_run.as_dict())
         if inspection.latest_run is not None

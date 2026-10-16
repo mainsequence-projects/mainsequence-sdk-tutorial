@@ -310,7 +310,6 @@ def test_released_refresh_records_the_signed_caller(
         job_run_uid="00000000-0000-4000-8000-000000000555",
         job_run_status="PENDING",
     )
-    monkeypatch.setattr(hosted_api, "_all_market_frames", lambda: (object(), object()))
     monkeypatch.setattr(hosted_api, "_repository_branch", lambda: "main")
     monkeypatch.setattr(
         hosted_api,

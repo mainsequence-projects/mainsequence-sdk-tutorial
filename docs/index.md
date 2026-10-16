@@ -558,6 +558,15 @@ The status route reads the latest JobRun and never starts one. Together, these r
 the platform's open API architecture: FastAPI's generated documentation, `curl`, Command Center,
 or another authorized program can invoke the same CodeRepository capability.
 
+Starting an update, watching the work, and reading its results are three separate steps. The POST
+and status route do not download market tables: you can request an update even when those tables
+cannot currently be read. Their `data_state` is `unknown` and `latest_observation_at` is `null`.
+That means “we have not checked the rows,” not “the table is empty” or “the update failed.”
+After the JobRun succeeds, query `GET /market/latest` to check the actual observations. A successful
+JobRun does not, on its own, prove that a later data query works or that a market has traded today.
+If the platform cannot inspect or start the Job, the response explains the problem with an
+`action` of `failed` or `unavailable` and an `error_code`; do not show that as a successful start.
+
 ### Watch that JobRun through a WebSocket
 
 An HTTP request is like asking one question and receiving one answer. A WebSocket keeps one line
@@ -619,7 +628,7 @@ When the connection is accepted, the first message looks like this:
     "uid": "<PUBLIC_USER_UID>",
     "username": "<OPTIONAL_USERNAME>"
   },
-  "data_state": "stale",
+  "data_state": "unknown",
   "job_name": "MainSequence SDK Tutorial - Market Pipeline Update",
   "job_run": {
     "uid": "<JOB_RUN_UID>",
@@ -630,7 +639,7 @@ When the connection is accepted, the first message looks like this:
     "triggered_by": "manual",
     "commit_hash": "<EXACT_COMMIT>"
   },
-  "latest_observation_at": "<LATEST_MARKET_TIME_OR_NULL>",
+  "latest_observation_at": null,
   "repository_branch": "development",
   "message": "The WebSocket is connected and is watching this branch-owned market JobRun.",
   "stale_after_seconds": 86400
@@ -643,6 +652,10 @@ sends `market_refresh.finished` and closes normally when the run becomes `SUCCEE
 still active, `market_refresh.watch_window_elapsed` explains that the client should reconnect with
 a new ticket. Deployments can also disconnect a healthy WebSocket, so reconnecting is normal
 client behavior rather than evidence that the Job failed.
+
+These events observe the JobRun, not the tables. Even a `SUCCEEDED` event keeps
+`data_state: "unknown"`; a separate data query checks the rows. This keeps the watch useful when
+a table read is slow or unavailable.
 
 Main Sequence authenticates the connection: its gateway validates and consumes the ticket and
 forwards the human the ticket belongs to. The API's request identity binds that human for as long

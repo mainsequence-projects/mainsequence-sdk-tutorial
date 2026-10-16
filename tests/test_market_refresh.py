@@ -4,6 +4,7 @@ import datetime
 from types import SimpleNamespace
 
 import pandas as pd
+import pytest
 from mainsequence.client import JobRun
 
 from mainsequence_sdk_tutorial.market_refresh import (
@@ -126,6 +127,55 @@ def test_fresh_query_does_not_contact_the_job_api(monkeypatch) -> None:
 
     assert decision.refresh_state is RefreshState.NOT_NEEDED
     assert gateway.find_calls == 0
+    assert gateway.start_calls == 0
+
+
+def test_job_control_does_not_require_a_market_observation(monkeypatch) -> None:
+    run = _run(status="RUNNING", started_at=NOW)
+    gateway = FakeGateway()
+    coordinator = _coordinator(monkeypatch, gateway)
+    decision = coordinator.request_refresh(trigger=RefreshTrigger.MANUAL, now=NOW)
+    assert decision.refresh_state is RefreshState.STARTED
+    assert decision.data_state is MarketDataState.UNKNOWN
+    assert decision.latest_observation_at is None
+    assert gateway.start_calls == 1
+    gateway.runs = [run]
+    repeated = coordinator.request_refresh(trigger=RefreshTrigger.MANUAL, now=NOW)
+    assert repeated.refresh_state is RefreshState.ALREADY_RUNNING
+    assert repeated.job_run_uid == run.uid
+    assert gateway.start_calls == 1
+    for inspection in (coordinator.inspect(), coordinator.inspect_run(job_run_uid=run.uid)):
+        assert inspection.available
+        assert inspection.latest_run.uid == run.uid
+        assert inspection.freshness.data_state is MarketDataState.UNKNOWN
+        assert inspection.freshness.latest_observation_at is None
+
+
+def test_unknown_data_cannot_trigger_an_automatic_refresh(monkeypatch) -> None:
+    gateway = FakeGateway()
+    coordinator = _coordinator(monkeypatch, gateway)
+    with pytest.raises(ValueError, match="requires observed market data"):
+        coordinator.request_refresh(trigger=RefreshTrigger.QUERY)
+    assert gateway.find_calls == gateway.start_calls == 0
+    assert market_freshness(None).data_state is MarketDataState.UNKNOWN
+    assert market_freshness([]).data_state is MarketDataState.EMPTY
+
+
+def test_job_control_failures_remain_structured_without_data(monkeypatch) -> None:
+    class UnavailableGateway(FakeGateway):
+        def list_runs(self, job_uid):
+            raise TimeoutError("private transport detail")
+
+    gateway = UnavailableGateway()
+    coordinator = _coordinator(monkeypatch, gateway)
+    result = coordinator.request_refresh(trigger=RefreshTrigger.MANUAL)
+    assert result.refresh_state is RefreshState.FAILED
+    assert result.error_code == "job_inspection_failed"
+    assert result.data_state is MarketDataState.UNKNOWN
+    for result in (coordinator.inspect(), coordinator.inspect_run(job_run_uid="unknown")):
+        assert not result.available
+        assert result.error_code == "job_inspection_failed"
+        assert "private" not in result.message
     assert gateway.start_calls == 0
 
 

@@ -21,6 +21,14 @@ teardown algorithm.
 Every evaluation starts by contacting the configured backend. Local code checks and ordinary CI
 are not tutorial evaluation evidence and satisfy no live checkpoint.
 
+For runtime refresh acceptance, call the released `POST /market/refresh` once, record its public
+JobRun UID, read `GET /market/refresh/status`, and watch that exact run through the authenticated
+WebSocket until a terminal event. Require `data_state: "unknown"` and a null observation time on
+these control/status responses: they must not download market tables. Verify the separate market
+query after completion and record its outcome independently. A successful start or status stream
+is not a successful data-read gate. On an ambiguous POST timeout, inspect the branch-owned JobRuns
+before any retry. Preserve branch isolation, authenticated caller checks, and active-run reuse.
+
 Inventory has two explicit coverage scopes. The default `--scope full` contacts both Main Sequence
 and the resolved MetaTables API. `--scope deployments` contacts Main Sequence only, so an
 unavailable data service does not prevent removal of tutorial deployments. It records

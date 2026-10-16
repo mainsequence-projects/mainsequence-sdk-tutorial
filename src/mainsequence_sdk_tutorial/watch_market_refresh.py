@@ -15,6 +15,7 @@ from mainsequence.client.models_helpers import ResourceRelease
 from mainsequence.code_repository_context import get_code_repository_context
 from websockets.sync.client import connect
 
+from .contracts import PLATFORM_WEBSOCKET_BRIDGE_SUBPROTOCOL
 from .market_refresh import RefreshStreamEvent, RefreshStreamEventType
 
 TERMINAL_STREAM_EVENTS = frozenset(
@@ -109,7 +110,7 @@ def observe_market_refresh(
     with open_connection(
         websocket_url,
         origin=normalized_origin,
-        subprotocols=[subprotocol],
+        subprotocols=[subprotocol, PLATFORM_WEBSOCKET_BRIDGE_SUBPROTOCOL],
         compression=None,
         open_timeout=min(timeout_seconds, 30.0),
         close_timeout=10.0,

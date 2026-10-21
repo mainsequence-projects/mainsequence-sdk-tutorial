@@ -46,10 +46,15 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
   and creates a new one. Only the Tutorial Helper's Agent and release follow a moved declaration.
 - The one approved exception renamed the API key from `tutorial-fastapi-release` to
   `tutorial_api`, the Helper's MCP tool prefix, which must match `^[a-z][a-z0-9_]{0,39}$`. That push
-  re-created the API release with a new UID, URL and workload User. Add a re-created workload
-  User to the Environment's owning Team, and let consumers name the API by repository and key,
+  re-created the API release with a new UID, URL and workload User. Grant a re-created workload
+  User its table roles again (see below), and let consumers name the API by repository and key,
   never by UID. Keep `tutorial_api` stable. The development frontend names this branch's release,
   never main's.
+- Workflow files use API `3.0.0`, the only version the platform accepts: each `access` entry names
+  a `policy`. Declare the smallest policy the code needs and cite that code in the file. The API
+  holds `runner` on the market Job because it only lists the Job and its runs and starts a run
+  (`SDKMarketRefreshGateway` in `market_refresh.py`); the Helper holds `user` on the API because it
+  only calls it. Never declare an object the Environment does not have.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
   `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
   `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.
@@ -57,15 +62,28 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
 
 ## MetaTables access
 
-- The locked MetaTables 0.1.37 client needs a compatible, initialized hosted API. Before a push,
-  verify its runtime and the tutorial's Environment-specific owning Team and namespace Writer
-  grant.
-- Run `scripts/prepare_metatables_access.py` to preview the operator setup, and `--apply` only
-  when authorized. Re-created workload Users need Team membership; the Team and namespace are
-  durable foundations, not teardown targets.
-- The Helper consumes the API and has no direct table grant.
-- A successful setup is not a successful migration: verify the hosted JobRun. See the
-  [learner setup](index.md#give-the-tutorial-tables-an-owning-team) for the Team layout.
+- The locked MetaTables 0.1.51 client needs the Environment's hosted MetaTables API at 0.1.51 or
+  newer, initialized with no pending system migrations. Verify its runtime before a push.
+- Table access is MetaTables roles (ADR 0024). The namespace `mainsequence-sdk-tutorial`'s owner
+  grants each workload the smallest role it needs, per Environment:
+  - migration Job: `editor` on the namespace;
+  - market Job: `editor` on `mainsequence_sdk_tutorial__daily_market_bar` and
+    `mainsequence_sdk_tutorial__daily_market_metric`, whose updaters it runs, and `data_writer`
+    on `mainsequence_sdk_tutorial__asset`, which it upserts;
+  - API: `data_viewer` on the namespace and `data_writer` on
+    `mainsequence_sdk_tutorial__user_profile`;
+  - the Helper consumes the API and holds no table role.
+- No script, Job or API prepares the namespace or grants roles: workloads are refused, and the old
+  `scripts/prepare_metatables_access.py` (Team Writer through removed routes) was deleted. In a new
+  Environment the first migration creates the namespace and gives the migration Job `editor`; a
+  person who manages that Job grants `owner` to themselves or to a people-only Team, then grants
+  the roles above. Both tutorial namespaces predate roles: an Organization admin granted their first
+  owner, and the converted Team `editor` binding is replaced by the per-workload roles (grant first,
+  then revoke the Team binding). Re-grant after a workload is re-created. Namespaces are durable
+  foundations, not teardown targets.
+- A successful grant is not a successful migration: verify the hosted JobRun. See the
+  [learner setup](index.md#give-each-workload-the-table-roles-it-needs) for the roles and how to
+  grant them.
 - Platform branch identity does not select a MetaTables DataSource; verify each consumer's and
   producer's connection before claiming data isolation.
 
@@ -121,9 +139,11 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
 
 - Main Sequence SDK guidance is the SDK-owned tree under `.agents/skills/mainsequence/`.
   SDK 9.0.24 ships it only in the skills; no command edits `AGENTS.md`.
-- CodeRepository architecture and Command Center guidance are platform-owned skills that the
+- CodeRepository workflow, release and Command Center guidance are platform-owned skills that the
   authenticated platform refresh installs under `.agents/skills/mainsequence_platform/`; select
   them from the installed platform catalog rather than a hardcoded path.
+- Copied skill sentinels (`PINNED_FROM.txt`) record package-relative `skills_path` values; replace
+  an absolute workstation path a refresh writes before committing.
 - Tau runtime implementation lives under the separately versioned `.agents/skills/ms_tau_sdk/`
   tree.
 - Table models, migrations, SQL operations, and time-index updates use the independent

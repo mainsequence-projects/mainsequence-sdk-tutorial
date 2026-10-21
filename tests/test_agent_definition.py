@@ -159,7 +159,7 @@ def test_agents_md_is_short_developer_guidance_and_the_helper_reads_system_md() 
         "tutorial-migration-job",
         "metatables --local migrations upgrade",
         "tutorial-fastapi-release",
-        "scripts/prepare_metatables_access.py",
+        "mainsequence_sdk_tutorial__user_profile",
         "contracts/command-center-sdk/",
         "install_request_identity(app)",
         "mainsequence-tutorial-test",
@@ -167,6 +167,10 @@ def test_agents_md_is_short_developer_guidance_and_the_helper_reads_system_md() 
     ):
         assert rule in maintainers, rule
     assert "Maintainer guide: maintainers.md" in mkdocs
+    # Workloads never grant MetaTables roles: the namespace's owner does, so no access script ships.
+    assert not (CODE_REPOSITORY_ROOT / "scripts" / "prepare_metatables_access.py").exists()
+    for role in ("`editor`", "`data_viewer`", "`data_writer`"):
+        assert role in maintainers, role
 
 
 def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:

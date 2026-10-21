@@ -62,11 +62,11 @@ operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. Main pins MetaTables `0.1.39` with stable SDK `9.0.27`. Development pins
-MetaTables `0.1.37` with SDK `9.0.27.dev71`: newer MetaTables releases require
-`mainsequence>=9.0.27`, which excludes that prerelease. Keep the newest compatible pair;
-never install stable on development or override a package requirement. Each branch needs
-its own local and hosted verification.
+branch. Development pins MetaTables `0.1.51` with SDK `9.0.31.dev75`: SDK builds from
+`9.0.30.dev74` on removed `ShareableObjectMixin`, and 0.1.51 is the first MetaTables client that
+no longer imports it. Main records its own stable pair. Keep the newest compatible pair;
+never install stable on development, never use MetaTables `0.1.47`, and never override a package
+requirement. Each branch needs its own local and hosted verification.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
@@ -122,13 +122,16 @@ Record the exact tested client/API artifact or source snapshot: a passing unrele
 does not verify the older published wheel. Only after this local gate passes should an authorized
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
-push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.37`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
-apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
-Writer grant. Rerun after workload recreation; preserve the Team and namespace during teardown.
-The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-an-owning-team)
-and [design contract](design-contract.md#application-migration-execution). A permission receipt
-does not replace the exact-commit migration JobRun or active-table verification.
+push, confirm the matching hosted MetaTables API (0.1.51 or newer) and its initialized runtime.
+The current lock uses `0.1.51`. Record the namespace's owner and each workload's table role from
+the namespace's Access panel or `get_access()`: the migration Job holds namespace `editor`, the
+market Job `editor` on the bar and metric tables and `data_writer` on the asset table, and the API
+namespace `data_viewer` plus `data_writer` on the profile table. The Helper needs no table role.
+Only the owner grants roles, from a person's session; no script, Job or API does. Re-grant after
+workload recreation; preserve the namespace during teardown. See the
+[learner setup](index.md#give-each-workload-the-table-roles-it-needs) and
+[design contract](design-contract.md#application-migration-execution). A role binding does not
+replace the exact-commit migration JobRun or active-table verification.
 
 Before retrying a failed hosted migration, read its exact error and use
 `metatables migrations current --provider mainsequence_sdk_tutorial.migrations:migration`
@@ -314,10 +317,10 @@ Alembic owns their schema lifecycle. The runner enables only the schema-manageme
 the exact UID already present in the reviewed plan. It disables deletion of referencing MetaTables
 and TimeIndexMetaTables, so the operation cannot expand beyond the plan; dependencies must already have been
 removed in the order shown above. While a referencing table remains, the API refuses the drop with
-`retained_referencing_table`. It also requires Writer access to the dropped table, and the runner
-never overrides ordinary deletion protection. To see the outcome before deleting anything, call
-`MetaTable.get_impact(action="drop_table", ...)` on the table with the same three options; it
-returns the same blockers the confirmed delete would.
+`retained_referencing_table`. It also requires the `editor` role on the dropped table
+(`tables.delete`), and the runner never overrides ordinary deletion protection. To see the
+outcome before deleting anything, call `MetaTable.get_impact(action="drop_table", ...)` on the
+table with the same three options; it returns the same blockers the confirmed delete would.
 
 ## Apply or resume the exact plan
 
@@ -545,11 +548,13 @@ For the real hosted run, in the development Environment:
    result is not provider success. Verify that one person's conversation/state cannot select the
    other's Secret and that another branch cannot reach this Environment's connection.
 6. With explicit authority over designated test Secrets, test rotation, deletion, invalid provider
-   keys and revoked access. Revoke a shared grant on a non-creator test object when testing read
-   denial: creators retain access. Test an ended delegation and ensure there is no workload retry.
-   Never mutate an unrelated user's Secret. Record absence of a suitable test principal/object as
-   a blocked check, not a pass. The teardown runner does not own personal news Secrets and must
-   not delete them with tutorial workloads.
+   keys and revoked access. To test read denial, the test Secret's owner revokes the
+   `value_reader` binding they gave another test user (`mainsequence secrets access list
+   <SECRET_UID>`, then `mainsequence secrets access revoke <SECRET_UID> <BINDING_UID>`), and that
+   user's next read must be refused. The owner keeps access. Test an ended delegation and ensure
+   there is no workload retry. Never mutate an unrelated user's Secret. Record absence of a
+   suitable test principal/object as a blocked check, not a pass. The teardown runner does not own
+   personal news Secrets and must not delete them with tutorial workloads.
 
 Record each result with branch, commit, versions, exact public target IDs, timestamp and sanitized
 evidence. Until a compatible stable TAU release is available, main's new checkpoint is pending

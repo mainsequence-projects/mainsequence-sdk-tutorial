@@ -1,13 +1,13 @@
-api_version: 2.3.0
+api_version: "3.0.0"
 name: mainsequence-sdk-tutorial-development
 resources:
 - key: tutorial-market-pipeline-job
   kind: job
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
     description: Fetches daily market data and derives the tutorial's 20-session analytics.
@@ -27,10 +27,10 @@ resources:
 - key: tutorial-migration-job
   kind: job
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
   spec:
     name: MainSequence SDK Tutorial - Migrations
     description: Applies the tutorial's MetaTables migrations before the API and Tutorial Helper roll out.
@@ -45,13 +45,15 @@ resources:
 - key: tutorial_api
   kind: fastapi
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
+    # The API lists the market Job and its runs and starts a run (market_refresh.py
+    # SDKMarketRefreshGateway); it never changes or deletes the Job.
     resources:
     - key: tutorial-market-pipeline-job
-      level: edit
+      policy: runner
   spec:
     mcp_enabled: true
     source_path: api/tutorial_api/main.py
@@ -73,10 +75,11 @@ resources:
   kind: harness_agent
   acts_for_requester: true
   access:
-    branch: view
+    branch: reader
+    # The Helper calls the API's MCP endpoint; it reads no logs.
     resources:
     - key: tutorial_api
-      level: view
+      policy: user
   spec:
     mcp_applications:
     - resource: tutorial_api

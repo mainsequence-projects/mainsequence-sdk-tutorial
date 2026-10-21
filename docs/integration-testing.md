@@ -54,19 +54,25 @@ merge. Then run `mainsequence code-repository sync --path .`, which runs `uv loc
 and `uv export --locked --no-dev --no-hashes` into `requirements.txt`; since SDK 9.0.5 it never
 bumps the version, commits, tags, or pushes. Refresh the copied skills with
 `uv run mainsequence code-repository update-agent-skills --path .`,
-`uv run ms-tau skills sync --path .`, and `uv run metatables copy-metatables-skills --path .`. Run `uv run pytest tests/test_sdk_release_channel.py` before committing and
-pushing a dependency refresh on either branch. The check rejects a stable fallback on
+`uv run ms-tau skills sync --path .`, and `uv run metatables copy-metatables-skills --path .`,
+and the platform skills with a signed-in
+`uv run mainsequence code-repository update-platform-skills --path .`. The SDK and MetaTables
+copies record the installed package's absolute `skills_path`; restore the package-relative
+source (`agent_scaffold/skills`, `metatables/_client_skills`) before committing, because this
+repository records no workstation path. Run `uv run pytest tests/test_sdk_release_channel.py`
+before committing and pushing a dependency refresh on either branch. The check rejects a stable fallback on
 `development`, a prerelease on `main`, or a mismatch between the lockfile, deployment
 requirements, and Tau skill pin. This is a source/release guard, not evidence that live platform
 operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. Main pins MetaTables `0.1.39` with stable SDK `9.0.27`. Development pins
-MetaTables `0.1.37` with SDK `9.0.27.dev71`: newer MetaTables releases require
-`mainsequence>=9.0.27`, which excludes that prerelease. Keep the newest compatible pair;
-never install stable on development or override a package requirement. Each branch needs
-its own local and hosted verification.
+branch. Main pins MetaTables `0.1.51` with stable SDK `9.0.30`. Move the two together: SDK
+`9.0.30` removed `ShareableObjectMixin`, which every MetaTables client from `0.1.20` to `0.1.50`
+imports, so `0.1.51` is the first client that works with it. Development records its own
+compatible pair of development builds. Keep the newest compatible pair; never install stable on
+development or override a package requirement. Each branch needs its own local and hosted
+verification.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.

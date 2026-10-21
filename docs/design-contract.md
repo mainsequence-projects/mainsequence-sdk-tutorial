@@ -500,27 +500,41 @@ runs `metatables migrations upgrade` or `downgrade` against a hosted runtime,
 entrypoint migrates at startup. Local development runs
 `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 
-Before publishing, verify the matching hosted MetaTables API, initialized runtime DataSource,
-and application access. Each Environment has its own owning tutorial Team with Writer on the
-`mainsequence-sdk-tutorial` namespace. Migration Job, pipeline Job and API workload Users are
-members, along with authorized maintainers. New workload identities need membership after a
-recreation; namespace ownership survives those changes. The Helper consumes the API, not the
-tables directly. No Organization-admin privilege is granted to a workload.
+Before publishing, verify the matching hosted MetaTables API (0.1.51 or later) and its
+initialized runtime DataSource. Access follows MetaTables roles (ADR 0024): `metadata_viewer`,
+`data_viewer`, `data_writer`, `editor` and `owner`, each including the one before it, granted on
+the `mainsequence-sdk-tutorial` namespace or on one table. Nobody creates the namespace before a
+push. In an Environment where it does not exist, the first migration's registration creates it,
+gives the migration Job `editor` and records the Job as its creating workload; the people who
+manage that Job then grant an owner (a person or a Team of people) and the other workloads'
+roles. Until then the first push stops at `populate_market`, and the next push completes it.
+Each workload holds the smallest roles its code needs:
+
+| Workload | Roles | Code that needs them |
+|---|---|---|
+| Migration Job | namespace `editor` | revisions `0001` to `0003` and catalog finalization |
+| Market Job | `editor` on `…__daily_market_bar` and `…__daily_market_metric`, `data_writer` on `…__asset` (or namespace `editor`) | the two updaters (`operations.py`, `market_metrics.py`) and the instrument upsert (`fixtures.py`) |
+| API | namespace `data_viewer`, `data_writer` on `…__user_profile` | published reads (`consumers.py`) and preference writes (`user_profiles.py`) |
+| Tutorial Helper | none | it uses only the API's MCP tools |
+
+Each `…` stands for `mainsequence_sdk_tutorial`. Workloads never grant roles and are never
+`owner`; no Organization-admin privilege is granted to a workload, and the API stays out of any
+Team that holds `editor`. Roles bind workload Users, so a recreated workload needs its roles
+again; the namespace and its owners survive that. The tutorial's own namespaces predate roles:
+an Organization admin granted each its first owner once, and the owner replaces the former
+owning Team's converted `editor` binding with the roles above.
 
 One namespace per application is this tutorial's recommended layout, not a
 repository-to-namespace authorization rule. MetaTables checks caller identity,
-Team membership and grants, not the claimed application or migration-provider
-name. Writer is required on every namespace a provider uses; consumers needing
-only reads receive Reader. Native SQL ownership is a separate prerequisite:
-namespace grants do not transfer old physical tables to the configured migration
+Team membership and roles, not the claimed application or migration-provider
+name. A provider's migration Job needs `editor` on every namespace it creates tables in;
+consumers needing only reads receive `data_viewer`. Native SQL ownership is a separate
+prerequisite: roles do not transfer old physical tables to the configured migration
 login, and reserved catalog bindings are not active-table acceptance evidence.
 
-`scripts/prepare_metatables_access.py` previews this operator setup and applies it only with
-`--apply`, through public Team and namespace APIs. It derives and cross-checks the hosted
-Environment, preserves existing grants, and verifies membership and the namespace grant.
-The [learner setup](index.md#give-the-tutorial-tables-an-owning-team) explains why service
-discovery access and table ownership are separate. A passing setup receipt is not evidence of a
-successful workload migration: require the exact-commit JobRun and six active provider bindings.
+The [learner setup](index.md#give-each-workload-its-table-roles) explains why service discovery
+access and table roles are separate. A recorded grant is not evidence of a successful workload
+migration: require the exact-commit JobRun and six active provider bindings.
 
 Because the previous release keeps serving during and after a rollout, every revision must stay
 usable by it: add tables and nullable or defaulted columns first; drop or rename in a later release.
@@ -944,8 +958,8 @@ rename or move deletes the old target and creates a new one with a new UID and U
 branch's Harness Agent keeps its Agent and release while any workflow file declares it. The one
 approved exception changed the API key from `tutorial-fastapi-release` to `tutorial_api`: the
 key is the Tutorial Helper's MCP tool prefix and must match `^[a-z][a-z0-9_]{0,39}$`. That push
-re-creates the API release with a new UID, URL and workload User; the Environment's owning Team
-must gain the new workload User, and consumers name the API by repository and key.
+re-creates the API release with a new UID, URL and workload User; the new workload User needs
+its MetaTables roles again, and consumers name the API by repository and key.
 
 The requested acceptance guarantee is stricter than graph completion: the market Job's build
 and promotion must wait for successful migration, including schedule/API access to the candidate.
@@ -1138,8 +1152,10 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate D — versioned operation
 
 - before the push, each branch Environment's MetaTables API is compatible with the branch's locked
-  client (`0.1.51` on `main`), its system migrations are current, and the tutorial's namespace and
-  physical migration access have been verified;
+  client (`0.1.51` on `main`) and its system migrations are current; where the tutorial's
+  namespace already exists, the migration Job holds `editor` on it and the market Job its roles,
+  and the physical migration login's privileges have been verified (in a new Environment the
+  first migration creates the namespace, and the roles follow the first push);
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
   `0003` for the intended DataSource, and finished before the `deploy_api` and `deploy_agent`

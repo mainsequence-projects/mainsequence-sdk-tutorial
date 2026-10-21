@@ -129,12 +129,18 @@ does not verify the older published wheel. Only after this local gate passes sho
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.39`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
-apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
-Writer grant. Rerun after workload recreation; preserve the Team and namespace during teardown.
-The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-an-owning-team)
-and [design contract](design-contract.md#application-migration-execution). A permission receipt
-does not replace the exact-commit migration JobRun or active-table verification.
+uses `0.1.51`, so that API must run `0.1.51` or later. Nobody creates the tutorial namespace
+before a push: where it does not exist, the first migration creates it and gives the migration
+Job `editor`, and the people who manage that Job grant an owner and the other workloads' roles
+after the push. Where it exists, record each workload's roles before pushing: the migration Job
+`editor` on the namespace, the market Job `editor` on its two output tables and `data_writer` on
+the instrument table, and the API `data_viewer` on the namespace and `data_writer` on the profile
+table. The Helper needs no role. Teardown preserves the namespace and its owners; rebuilt
+workloads are new workload Users and need their roles again. See the
+[learner setup](index.md#give-each-workload-its-table-roles), the
+[maintainer guide](maintainers.md#metatables-access) and the
+[design contract](design-contract.md#application-migration-execution). A recorded grant does not
+replace the exact-commit migration JobRun or active-table verification.
 
 Before retrying a failed hosted migration, read its exact error and use
 `metatables migrations current --provider mainsequence_sdk_tutorial.migrations:migration`
@@ -320,8 +326,9 @@ Alembic owns their schema lifecycle. The runner enables only the schema-manageme
 the exact UID already present in the reviewed plan. It disables deletion of referencing MetaTables
 and TimeIndexMetaTables, so the operation cannot expand beyond the plan; dependencies must already have been
 removed in the order shown above. While a referencing table remains, the API refuses the drop with
-`retained_referencing_table`. It also requires Writer access to the dropped table, and the runner
-never overrides ordinary deletion protection. To see the outcome before deleting anything, call
+`retained_referencing_table`. It also requires `editor` (`tables.delete`) on the dropped table,
+directly or through its namespace, and the runner never overrides ordinary deletion protection.
+To see the outcome before deleting anything, call
 `MetaTable.get_impact(action="drop_table", ...)` on the table with the same three options; it
 returns the same blockers the confirmed delete would.
 

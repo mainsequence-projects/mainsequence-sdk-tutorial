@@ -375,16 +375,17 @@ Agent derives that context from its persisted CodeRepositoryBranch.
 
 The Harness Agent release is repository-managed. Each CodeRepositoryBranch first receives a push
 containing `api/tau/main.py` so Django indexes that path for the exact commit. Its direct
-workflow file, `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `2.3.0`
+workflow file, `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `3.0.0`
 and declares
 exactly one `kind: harness_agent` with that `source_path` and an explicit provider, model, and
 thinking level. The workflow contains no platform UID. The Helper declares
-`mcp_applications: [{resource: tutorial_api}]`, view access to `tutorial_api`,
+`mcp_applications: [{resource: tutorial_api}]`, the `user` policy on `tutorial_api`,
 `acts_for_requester: true`, and `TAU_EXCLUDE_BASE_TOOLS` and `TAU_EXCLUDE_MAINSEQUENCE_MCP` set to
 `true`. Its model therefore sees only `tutorial_api__list_tools`, `tutorial_api__call_tool`,
 Tau's skill-scoped `read`, and the A2A Task controls. Only an Organization administrator's push
 can turn on `acts_for_requester`; with it, a call serves the person in the turn with that person's
-ordinary permissions. The API declares `mcp_enabled: true` and view access to the Helper. Django resolves the indexed source and
+ordinary permissions. The API declares `mcp_enabled: true` and no access to the Helper, because
+no API code reads it. Django resolves the indexed source and
 creates and binds the Agent identity
 and Harness Agent release for the branch whose repository event applies the file. `main` and
 `development` therefore deploy independent helpers even though both use the same source card and
@@ -941,15 +942,19 @@ Current platform `prepare_image.needs` gates readiness only; shared image prepar
 earlier. Do not claim that adding this edge enforces physical build ordering. This guarantee is
 pending backend support and live evidence; source tests and YAML validation cannot satisfy it.
 
-Workflow API 2.3.0 access is declared at resource level, beside `key`, `kind` and `spec`.
-The pipeline and migration workload Users have own-branch view and view of the exact `MetaTables`
-repository branch in their Environment. The API has those grants plus edit on
-`tutorial-market-pipeline-job`, selected by same-file key, to request a JobRun. The helper has
-only own-branch view for its bounded status inspection. These are workload permissions, not the
-human caller captured by installed request identity. MetaTables service access and active
-DataSource/table-operation permission remain separate checks. The resolved pusher must be able
-to grant every declared entry; `declared_access_not_granted` blocks application/deployment and
-its named reasons must be recorded, not worked around with broader grants.
+Workflow API 3.0.0 access is declared at resource level, beside `key`, `kind` and `spec`, and
+each entry names the smallest policy the code needs. The pipeline and migration workload Users
+hold `reader` on their own branch and on the exact `MetaTables` repository branch in their
+Environment. The API holds those plus `runner` on `tutorial-market-pipeline-job`, selected by
+same-file key: it only lists that Job, lists its runs and starts a run
+(`market_refresh.SDKMarketRefreshGateway`), so it needs neither `editor` nor any entry for the
+Helper, which no API code reads. The Helper holds own-branch `reader` and `user` on
+`tutorial_api`, the policy its MCP calls need. These are workload permissions, not the human
+caller captured by installed request identity. MetaTables service access and MetaTables roles on
+the DataSource's tables remain separate checks. The resolved pusher must be able to grant every
+declared entry; `declared_access_not_granted` blocks application/deployment and its named reasons
+must be recorded, not worked around with broader grants. No code grants one workload access to
+another; the platform refuses it.
 
 Both releases explicitly set `min_scale: 0`, preserving an economical scale-to-zero default. The
 API also sets `timeout_seconds: 600`, so one WebSocket connection may last up to ten minutes.
@@ -958,8 +963,8 @@ activation and data freshness are distinct live gates. Clients use the backend's
 runtime URL/credential only after `can_request`, with bounded backend-directed waits. Choosing
 `min_scale: 1` is an explicit ongoing-cost decision, not a readiness or authorization fix.
 
-The helper's ordinary A2A model credential comes from the AgentSession creator; its branch-view
-grant is not a provider-credential share. A future workload-owned model-calling feature must name
+The helper's ordinary A2A model credential comes from the AgentSession creator; its branch
+`reader` policy is not a provider-credential share. A future workload-owned model-calling feature must name
 the actually configured provider credential, explain owner billing and the trust placed in later
 code publishers, and verify the share before deployment. Do not add speculative credential shares
 to the current documentation helper.
@@ -1187,11 +1192,11 @@ without Gates B through F, all of which require the configured backend or deploy
   `.agents/skills/ms_tau_sdk/PINNED_FROM.txt` records that same version, and `api/tau/main.py`
   exposes `ms_tau_sdk.create_app`;
 - the first push indexes that Tau entrypoint for the exact branch;
-- the branch workflow passes live validation at API `2.3.0`, declares exactly one
+- the branch workflow passes live validation at API `3.0.0`, declares exactly one
   UID-free `harness_agent` with `source_path`, `llm_provider`, `llm_model`, and `llm_thinking`, and
   enables automatic deployment;
 - that Agent declares `acts_for_requester: true`, `mcp_applications: [{resource: tutorial_api}]`,
-  view access to `tutorial_api`, and both `TAU_EXCLUDE_*` variables, and the API declares
+  the `user` policy on `tutorial_api`, and both `TAU_EXCLUDE_*` variables, and the API declares
   `mcp_enabled: true`; the released API advertises its MCP connection;
 - repository processing successfully applies that declaration and its resulting agent deployment
   run reaches a successful terminal state for the expected commit;

@@ -46,9 +46,14 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
   and creates a new one. Only the Tutorial Helper's Agent and release follow a moved declaration.
 - The one approved exception renamed the API key from `tutorial-fastapi-release` to
   `tutorial_api`, the Helper's MCP tool prefix, which must match `^[a-z][a-z0-9_]{0,39}$`. That push
-  re-created the API release with a new UID, URL and workload User. Add a re-created workload
-  User to the Environment's owning Team, and let consumers name the API by repository and key,
+  re-created the API release with a new UID, URL and workload User. Grant a re-created workload
+  User its MetaTables roles again (below), and let consumers name the API by repository and key,
   never by UID. Keep `tutorial_api` stable.
+- The workflow uses API `3.0.0`, and each `access` entry declares the smallest policy the code
+  needs: every workload holds `reader` on its own branch and on `MetaTables`, the API `runner` on
+  the market Job (it lists the Job and its runs and starts a run), and the Helper `user` on the
+  API. `tests/test_code_repository_workflow.py` pins them. Never declare access the code does not
+  use, and never grant one workload access to another from code: the platform refuses it.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
   `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
   `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.
@@ -56,15 +61,36 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
 
 ## MetaTables access
 
-- The locked MetaTables 0.1.39 client needs a compatible, initialized hosted API. Before a push,
-  verify its runtime and the tutorial's Environment-specific owning Team and namespace Writer
-  grant.
-- Run `scripts/prepare_metatables_access.py` to preview the operator setup, and `--apply` only
-  when authorized. Re-created workload Users need Team membership; the Team and namespace are
-  durable foundations, not teardown targets.
-- The Helper consumes the API and has no direct table grant.
-- A successful setup is not a successful migration: verify the hosted JobRun. See the
-  [learner setup](index.md#give-the-tutorial-tables-an-owning-team) for the Team layout.
+- The locked MetaTables 0.1.51 client needs a compatible, initialized hosted API at that release
+  or later. Check its runtime before a push.
+- Nobody creates the namespace by hand or before a push. In a new Environment the first migration
+  creates `mainsequence-sdk-tutorial` and gives the migration Job `editor`; the people who manage
+  that Job then grant an owner (a person or a Team of people) and the other workloads' roles. That
+  first push stops at `populate_market` until the market Job has its roles; the next push
+  completes the sequence. See the [learner setup](index.md#give-each-workload-its-table-roles).
+- Each workload's roles, in every Environment:
+
+  | Workload | Roles |
+  |---|---|
+  | `tutorial-migration-job` | `editor` on the namespace |
+  | `tutorial-market-pipeline-job` | `editor` on `…__daily_market_bar` and `…__daily_market_metric`, `data_writer` on `…__asset`; or `editor` on the namespace |
+  | `tutorial_api` | `data_viewer` on the namespace, `data_writer` on `…__user_profile` |
+  | `tutorial-harness-agent` | none: it works through the API's MCP tools |
+
+  Each `…` stands for `mainsequence_sdk_tutorial`. Grant with the namespace's or table's Access
+  panel in that Environment's MetaTables Admin, or with `grant_role`.
+- Workloads never grant roles and are never `owner`: a namespace owner or a person who manages the
+  workload grants it, and Organization admins hold every action. Keep the API out of any Team that
+  holds `editor`, because a Team's role applies to every member.
+- The canonical tutorial's two namespaces predate roles. An Organization admin granted each its
+  first owner once. Their former owning Team (`mainsequence-sdk-tutorial-<Environment>`) still
+  holds `editor` from the old Writer grant, which gives every member workload, the API included,
+  more than it needs: the owner grants the roles above directly, then lowers or removes that Team
+  binding.
+- A re-created workload User has no roles until they are granted again. A re-created migration
+  Job fails with `namespace_access_required` until an owner grants it `editor`. Teardown keeps
+  the namespace and its owners; the rebuilt workloads need their roles again.
+- A successful grant is not a successful migration: verify the hosted migration JobRun's log.
 - Platform branch identity does not select a MetaTables DataSource; verify each consumer's and
   producer's connection before claiming data isolation.
 

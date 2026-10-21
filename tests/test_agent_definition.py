@@ -159,7 +159,10 @@ def test_agents_md_is_short_developer_guidance_and_the_helper_reads_system_md() 
         "tutorial-migration-job",
         "metatables --local migrations upgrade",
         "tutorial-fastapi-release",
-        "scripts/prepare_metatables_access.py",
+        # MetaTables roles: the first migration creates the namespace, people grant the rest.
+        "Nobody creates the namespace by hand or before a push",
+        "`data_writer` on `…__user_profile`",
+        "namespace_access_required",
         "contracts/command-center-sdk/",
         "install_request_identity(app)",
         "mainsequence-tutorial-test",
@@ -167,6 +170,8 @@ def test_agents_md_is_short_developer_guidance_and_the_helper_reads_system_md() 
     ):
         assert rule in maintainers, rule
     assert "Maintainer guide: maintainers.md" in mkdocs
+    # The admin-only namespace script called removed Team and MetaTables routes.
+    assert not (CODE_REPOSITORY_ROOT / "scripts" / "prepare_metatables_access.py").exists()
 
 
 def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:

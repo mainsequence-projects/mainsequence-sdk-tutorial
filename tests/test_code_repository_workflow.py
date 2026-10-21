@@ -21,7 +21,8 @@ def _resources_by_key(document: dict) -> dict[str, dict]:
 def test_release_workflow_keeps_all_releases_automatic() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 
-    # Workflow API 3.0.0 is the only version the platform applies; a 2.3.0 file deploys nothing.
+    # Workflow API 3.0.0 is the only version the platform applies; a file of any other version
+    # deploys nothing.
     assert document["api_version"] == "3.0.0"
     resources = document["resources"]
     # The backend binds Jobs and releases by workflow path plus key: never rename one. The API's

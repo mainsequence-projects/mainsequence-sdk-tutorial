@@ -318,7 +318,8 @@ deployment's migration Job migrates a hosted database.
 
 Run migrations deliberately, one process at a time for this provider and database. A migration
 connection uses the database login supplied by the environment operator; that login must have
-the required schema-changing permissions. The API's Writer checks admit the caller but do not
+the required schema-changing permissions. The API admits the migration only for a caller whose
+MetaTables role allows it (`editor` on the namespace or its tables), but that check does not
 sandbox the migration code. Keep connection material private. To evolve the application later,
 add and review a new revision rather than changing `0001`, `0002`, or `0003`.
 Downgrade is a potentially destructive schema operation, not the next beginner exercise.
@@ -415,14 +416,26 @@ uv run mainsequence-tutorial-data --local read
 This script is a consumer. It uses `TimeIndexTableRef.from_identifier(...)`; it does not know a
 physical database name and does not import the producer's calculation.
 
-For the permission exercise, select one authorized non-production test user. Grant view access to
-the **derived metric MetaTable**, verify it, and remove only the grant you added:
+MetaTables shares data through **roles**, granted to a person, a workload User or a Team on a
+namespace or on one table. Each role includes the one before it:
+
+| Role | What it adds |
+|---|---|
+| `metadata_viewer` | See the table's description, schema and lineage, but no rows |
+| `data_viewer` | Read, query and export rows |
+| `data_writer` | Insert, update and delete rows |
+| `editor` | Change, migrate and delete the table and run its updaters |
+| `owner` | Decide who has access |
+
+For the permission exercise, select one authorized non-production test user. Give that user
+`data_viewer` on the **derived metric MetaTable**, check what it allows, and remove only the
+binding you added:
 
 ```bash
 uv run python
 ```
 
-In that Python session, use the public MetaTables grant operations:
+In that Python session, use the public MetaTables role operations:
 
 ```python
 from metatables import configure_local_client, MetaTable
@@ -432,22 +445,29 @@ table = MetaTable.get(identifier="mainsequence_sdk_tutorial__daily_market_metric
 before = table.get_access()
 # Replace this with the verified test user's public UID, not an invented identity.
 test_user_uid = "<TEST_USER_UID>"
-table.set_access(test_user_uid, principal_kind="user", access_level="reader")
+table.grant_role(test_user_uid, "data_viewer")
 print(table.get_access())
-# Revoke only a new direct grant created by this exercise; preserve existing grants.
-table.revoke_access(test_user_uid, principal_kind="user")
+for action in ("tables.get_data", "tables.update_data"):
+    print(action, table.explain(action, user_uid=test_user_uid)["allowed"])
+# Revoke only the binding this exercise created; preserve existing bindings.
+table.revoke_role(test_user_uid)
 ```
 
-Inspect `before` first. If this user already has a direct grant, choose another authorized test
-user instead of changing that grant. Confirm the Reader can read but cannot write using that
-user's own authorized session. Platform identity comes from Main Sequence; table Reader/Writer
-grants are enforced by MetaTables.
+Inspect `before` first. If this user already has a binding on this table, choose another
+authorized test user: granting a role replaces the user's current binding on that table.
+`explain` must report `tables.get_data` allowed and `tables.update_data` refused: the user can
+read the measurements but not change them. Platform identity comes from Main Sequence; MetaTables
+enforces the roles, in this local SQLite runtime as in a hosted one. You may grant here because
+the person running a local API administers its runtime.
 
-Sharing applies to the published table, not to the Python class that produced it. Never guess a
-user UID and never remove a grant you did not create.
+Sharing applies to the published table, not to the Python class that produced it. A role on the
+namespace `mainsequence-sdk-tutorial` would apply to every tutorial table, including tables added
+later; this exercise binds one table only. Never guess a user UID and never remove a binding you
+did not create.
 
 Checkpoint proof: the inspection script shows real OHLCV rows plus derived measurements, and the
-temporary access grant is visible before it is removed.
+temporary `data_viewer` binding is visible, allows reading and refuses writing before it is
+removed.
 
 ## Checkpoint 6 — expose the product for Command Center
 
@@ -1402,69 +1422,112 @@ Environment's MetaTables API at that release or later. Since `0.1.48` the API le
 migration create the application's namespace. Package installation alone neither upgrades the
 hosted service nor creates this application's tables.
 
-### Give the tutorial tables an owning Team
+### Give each workload its table roles
 
-A **Team** is a group of people and workload Users. A **namespace** is a named
-collection of tables with shared access; it is not a SQL schema or a Git branch.
-Granting a Team Writer on a namespace lets its members read and update all current
-and future tables in that namespace.
+A **namespace** is a named collection of tables that share access; it is not a SQL schema or a
+Git branch. A role on a namespace applies to every table in it, including tables added later; a
+role on one table applies to that table only. This application keeps all its tables in one
+namespace, `mainsequence-sdk-tutorial`, so one grant can cover the whole collection. That is a
+recommended layout, not a rule: MetaTables checks who is calling and which Teams they belong to,
+never which repository a request comes from.
 
-We use one namespace for this application because one grant then covers its whole
-table collection. This is a recommended layout, not a restriction imposed by a
-repository name. MetaTables checks the caller and their Teams: a namespace Writer
-can register tables there from any application. An application may use several
-namespaces, but its migration Team needs Writer on each one it uses. Another
-application that only reads these tables should receive Reader, not Writer.
+Each Environment has its own MetaTables API, DataSource, namespace and workload Users, so
+everything below happens once per Environment. Both catalogs use the readable name
+`mainsequence-sdk-tutorial`; they stay separate because they are separate services.
 
-Set up one tutorial Team per Environment. The development Team must never own the
-production namespace. Both catalogs use the readable namespace
-`mainsequence-sdk-tutorial`; they remain separate because each Environment has
-its own verified MetaTables API and DataSource.
+**Nobody creates the namespace before the first push.** The deployment creates it:
 
-The migration Job creates and evolves the tables, the market Job writes prices and
-measurements, and the FastAPI application reads those rows and saves preferences.
-Their workload Users belong to the owning Team. The maintainer belongs too:
-being an Organization admin lets you administer access, but does not itself grant
-ordinary table reads. The Tutorial Helper uses the API, so it receives no direct
-table grant.
+1. The push applies the workflow file, which creates the two Jobs, the API release, the Tutorial
+   Helper and their workload Users before any step runs.
+2. The `migrate` step registers the tutorial tables in `mainsequence-sdk-tutorial`. When that
+   namespace does not exist yet in the Environment, the registration creates it, gives the
+   migration Job `editor` on it, and records the Job as the namespace's creating workload. Later
+   migrations need nothing more.
+3. The people who manage the migration Job on the platform now manage the namespace's access.
+   One of them grants `owner` on the namespace to themselves or to a Team of people, so that the
+   namespace keeps an owner if the Job is ever recreated.
+4. The owner gives every other workload the smallest role its code needs:
 
-From the branch checkout, an Organization admin previews and applies this setup:
+| Workload | Role | Why |
+|---|---|---|
+| Migration Job | `editor` on the namespace, from step 2 | It creates and evolves the tables |
+| Market Job | `editor` on `…__daily_market_bar` and `…__daily_market_metric`; `data_writer` on `…__asset` | It runs both updaters, which needs `editor` on their output tables, and it upserts the three instruments |
+| FastAPI release | `data_viewer` on the namespace; `data_writer` on `…__user_profile` | It reads the published rows and saves each caller's preferences |
+| Tutorial Helper | none | It works through the API's MCP tools and never reads a table itself |
 
-```bash
-uv run python scripts/prepare_metatables_access.py
-uv run python scripts/prepare_metatables_access.py --apply
+Each `…` stands for `mainsequence_sdk_tutorial`. Granting the market Job `editor` on the whole
+namespace is a simpler alternative, at the cost of letting it change every tutorial table.
+
+Grant in that Environment's MetaTables Admin, on the namespace's or the table's **Access** panel,
+where each workload appears under its Job or release name. From Python, work in this branch's
+checkout so that the client reaches this branch's Environment, and pass each workload's
+`workload_user_uid`, which the Main Sequence SDK returns on the Job and on the API's
+ResourceRelease:
+
+```python
+from metatables import MetaTable, Namespace
+
+namespace = next(
+    item
+    for item in Namespace.filter(search="mainsequence-sdk-tutorial")
+    if item.name == "mainsequence-sdk-tutorial"
+)
+# Replace each placeholder with the public UID the platform reports; never guess one.
+namespace.grant_role("<YOUR_USER_UID>", "owner")
+namespace.grant_role("<API_WORKLOAD_USER_UID>", "data_viewer")
+MetaTable.get(identifier="mainsequence_sdk_tutorial__user_profile").grant_role(
+    "<API_WORKLOAD_USER_UID>", "data_writer"
+)
+for identifier in (
+    "mainsequence_sdk_tutorial__daily_market_bar",
+    "mainsequence_sdk_tutorial__daily_market_metric",
+):
+    MetaTable.get(identifier=identifier).grant_role("<MARKET_JOB_WORKLOAD_USER_UID>", "editor")
+MetaTable.get(identifier="mainsequence_sdk_tutorial__asset").grant_role(
+    "<MARKET_JOB_WORKLOAD_USER_UID>", "data_writer"
+)
 ```
 
-The script derives the Environment from this Git branch, verifies the connected
-hosted database, and prints the exact workloads before making changes. It creates
-or reuses the Environment's tutorial Team, adds those workload Users and the current
-maintainer, and grants that Team Writer on this namespace only. It preserves
-existing memberships and grants. These are platform and MetaTables Security
-operations, not permission fields added to the deployment YAML.
+Managing the migration Job lets you manage the namespace's access but not use its tables, which
+is why the owner grant comes first: as an owner you hold every role you then grant.
 
-For a first deployment, the workflow must have created the Job and API records
-before the script can find their workload Users. If that first migration stops
-for missing namespace access, complete this setup and push the next reviewed
-commit to retry the workflow. After recreating a Job or release, rerun the setup:
-the Team and namespace survive, but the new workload User needs membership.
-An ordinary redeployment reuses those identities.
+In a new Environment the first push therefore stops at `populate_market`. The migration created
+the namespace, but the market Job had no role on its tables yet, so neither the API nor the
+Tutorial Helper was deployed. That is expected, not a defect. After the grants, push the next
+reviewed commit; that push runs the whole sequence. Later grants to the API need no redeployment:
+its requests succeed from the next request after the grant.
 
-The workflow still declares `access.branches` with `repository: MetaTables` and
-`level: view` for the Jobs and API. That lets them discover and reach the data
-service; the Team's namespace grant lets them use the tutorial tables. Both are
-part of a working deployment.
+A role reaches a workload User, not a workflow key. When a Job or release is recreated, its new
+workload User has no role until someone grants it again; an ordinary redeployment keeps the same
+identity. To avoid granting again, the owner may give the roles to a Team and add the workload
+Users to it, but a Team's role applies to every member, so never put the API in a Team that holds
+`editor`.
 
-If a migration reports `namespace_not_writable` or `table_not_editable`, compare
-its `caller_user_uid` with the owning Team's members and namespace Writer grant.
-A failed migration means the tables may not exist yet; it is not a successful
+Workloads never grant roles. No Job, API or Agent can give itself or another workload a
+MetaTables role, whatever it holds; only the namespace's owners and the people who manage a
+workload can. Organization admins hold every action on every namespace and table, and the
+tutorial's own namespaces show why that matters: they were created before roles existed, so an
+Organization admin granted each one its first owner once. The
+[maintainer guide](maintainers.md#metatables-access) records that step.
+
+The workflow still declares `access.branches` with `repository: MetaTables` and `policy: reader`
+for the Jobs and the API. That lets them discover and reach the data service; their roles let
+them use the tutorial tables. A working deployment needs both.
+
+If a migration reports `namespace_access_required`, the namespace already exists but the Job
+named by `caller_user_uid` cannot create tables in it: the Job was recreated, or another
+application or person already uses that name. The error lists the namespace's owners when the Job
+can see it. One of them, or a person who manages the workload that created the namespace, grants
+the Job `editor`; then push again. `table_not_editable` means the Job lacks `editor` on an
+existing table. A failed migration means the tables may not exist yet; it is not a successful
 deployment with hidden data.
 
 A database error such as `permission denied for table` is a different check:
 the physical database login must have the permissions required by the migration.
-Namespace Writer grants do not transfer an existing SQL table from an old database
-owner. Preserve the table and its migration history, and have the database operator
-correct that ownership or privilege setup before retrying the deployment. A table
-marked `reserved` is registered but not yet confirmed ready to use.
+Roles do not transfer an existing SQL table from an old database owner. Preserve the table and
+its migration history, and have the database operator correct that ownership or privilege setup
+before retrying the deployment. A table marked `reserved` is registered but not yet confirmed
+ready to use.
 
 After the push, find the migration Job and read the log of its latest run:
 

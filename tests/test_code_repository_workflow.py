@@ -21,7 +21,8 @@ def _resources_by_key(document: dict) -> dict[str, dict]:
 def test_release_workflow_keeps_all_releases_automatic() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 
-    assert document["api_version"] == "2.3.0"
+    # Workflow API 3.0.0 is the only version the platform applies; a 2.3.0 file deploys nothing.
+    assert document["api_version"] == "3.0.0"
     resources = document["resources"]
     # The backend binds Jobs and releases by workflow path plus key: never rename one. The API's
     # one approved rename gave it tutorial_api, a key that can serve as the Helper's MCP prefix.
@@ -94,7 +95,7 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     for resource in resources:
         assert forbidden_fields.isdisjoint(resource["spec"])
         assert "access" not in resource["spec"]
-        assert resource["access"]["branch"] == "view"
+        assert resource["access"]["branch"] == "reader"
     by_key = _resources_by_key(document)
     for key in (
         "tutorial-market-pipeline-job",
@@ -102,16 +103,23 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "tutorial_api",
     ):
         assert by_key[key]["access"]["branches"] == [
-            {"repository": "MetaTables", "level": "view"}
+            {"repository": "MetaTables", "policy": "reader"}
         ]
+    # Each entry declares the smallest policy the code needs. The API only lists the market Job,
+    # lists its JobRuns and runs it (market_refresh.SDKMarketRefreshGateway), so it holds runner.
+    # No API code reads the Tutorial Helper, so the API declares no Agent entry.
     assert by_key["tutorial_api"]["access"]["resources"] == [
-        {"key": "tutorial-market-pipeline-job", "level": "edit"},
-        {"key": "tutorial-harness-agent", "level": "view"},
+        {"key": "tutorial-market-pipeline-job", "policy": "runner"},
     ]
+    # The Helper only calls the API's MCP tools, which needs user.
     assert by_key["tutorial-harness-agent"]["access"] == {
-        "branch": "view",
-        "resources": [{"key": "tutorial_api", "level": "view"}],
+        "branch": "reader",
+        "resources": [{"key": "tutorial_api", "policy": "user"}],
     }
+    for resource in resources:
+        for entries in resource["access"].values():
+            for entry in entries if isinstance(entries, list) else []:
+                assert "level" not in entry, (resource["key"], entry)
     assert by_key["tutorial_api"]["spec"]["public_ingress"] == []
     for key in ("tutorial_api", "tutorial-harness-agent"):
         assert by_key[key]["spec"]["min_scale"] == 0

@@ -963,34 +963,42 @@ name and save your preferences, while its workload User asks the platform to run
 Seeing your own profile does not automatically give that program permission to run a Job.
 
 The workflow records those permissions beside the component that needs them. This is part of the
-saved application design, so the same permissions can be checked again on each push:
+saved application design, so the same permissions can be checked again on each push. Each entry
+names a **policy**: a named set of permissions on one kind of object, such as `reader` on a branch
+or `runner` on a Job.
 
 ```yaml
 - key: tutorial_api
   kind: fastapi
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
     resources:
     - key: tutorial-market-pipeline-job
-      level: edit
-    - key: tutorial-harness-agent
-      level: view
+      policy: runner
   spec:
     mcp_enabled: true
     source_path: api/tutorial_api/main.py
 ```
 
-`access` sits beside `spec`, not inside it. `branch: view` allows read-only inspection of the
-API's own branch. The `MetaTables` entry lets its workload reach that repository's service in the
-same Organization Environment. The Job entry allows it to start the one named market Job;
-it does not grant edit access to the whole branch. The Tutorial Helper entry lets the API look up
-the branch's helper Agent; it grants nothing else. `mcp_enabled: true` says that the API also
-serves MCP tools, which checkpoint 10 explains. The pipeline and migration Job also declare
-MetaTables service access. The Tutorial Helper declares read-only access to its own branch and
-to the tutorial API; the API grant lets it reach that application's MCP tools.
+`access` sits beside `spec`, not inside it. Each entry asks for the smallest policy the code
+needs:
+
+- `branch: reader` lets the API see its own CodeRepositoryBranch, which it resolves from Git to
+  describe where it runs and to find its own market Job.
+- The `MetaTables` entry, `reader` on that repository's branch in the same Organization
+  Environment, lets its workload find and reach the MetaTables service.
+- `runner` on `tutorial-market-pipeline-job` lets it find that one Job, read its runs and start a
+  run. It cannot change or delete the Job, and it gets nothing else on the branch. That is all
+  the API does with the Job (`src/mainsequence_sdk_tutorial/market_refresh.py`).
+
+`mcp_enabled: true` says that the API also serves MCP tools, which checkpoint 10 explains. The
+pipeline and migration Jobs declare the same branch and MetaTables entries. The Tutorial Helper
+declares `reader` on its own branch and `user` on the tutorial API, the policy that lets it call
+that application's MCP tools. The API declares nothing for the Helper, because no API code reads
+it: an entry the code never uses is access nobody needs.
 
 The Environment comes from the branch; `MetaTables` must be the actual, case-sensitive repository
 name available there. Separately, that service resolves the **DataSource**, the storage holding
@@ -1001,7 +1009,12 @@ The person publishing the change must be allowed to grant the declared access. I
 reports `declared_access_not_granted`, read the named entry and its reason: for example, a missing
 repository in this Environment is `not_found`. Correct the entry or obtain the access, then
 publish again. Repeating the push does not create permission. Removing an entry on a later push
-removes the grant managed by that declaration.
+removes the grant managed by that declaration, and lowering an entry to a smaller policy lowers
+its grant.
+
+Declare a workload's access here rather than granting it from code. A running Job, API or Agent
+never gives another workload access: the platform refuses that call. When a workload needs
+something the workflow cannot declare, a person who manages it grants it.
 
 ### Why the released API updates automatically
 
@@ -1058,10 +1071,10 @@ therefore declares one recurring Job beside the releases:
 - key: tutorial-market-pipeline-job
   kind: job
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
     description: Fetches daily market data and derives the tutorial's 20-session analytics.
@@ -1145,15 +1158,13 @@ Each branch version contains one application release declaration:
 - key: tutorial_api
   kind: fastapi
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
     resources:
     - key: tutorial-market-pipeline-job
-      level: edit
-    - key: tutorial-harness-agent
-      level: view
+      policy: runner
   spec:
     mcp_enabled: true
     source_path: api/tutorial_api/main.py
@@ -1947,10 +1958,10 @@ The versioned deployment intent lives beside the branch's Job and application AP
   kind: harness_agent
   acts_for_requester: true
   access:
-    branch: view
+    branch: reader
     resources:
     - key: tutorial_api
-      level: view
+      policy: user
   spec:
     mcp_applications:
     - resource: tutorial_api
@@ -1974,7 +1985,8 @@ The versioned deployment intent lives beside the branch's Job and application AP
     revision_retention_count: 3
 ```
 
-This CodeRepository uses workflow API `2.3.0`. When the workflow is applied, Main Sequence creates the
+This CodeRepository uses workflow API `3.0.0`, the only version the platform applies. When the
+workflow is applied, Main Sequence creates the
 branch-owned Agent identity and Harness Agent release, binds them to the indexed Tau resource, and
 deploys the branch's ordinary project image at the exact pushed commit, after that commit's
 migration and market-population Jobs have succeeded and the API has deployed.
@@ -1988,7 +2000,7 @@ UID, release UID, image UID, branch UID, cluster UID, or `release_kind`; Main Se
 identities and returns them after reconciliation.
 
 `mcp_applications` registers the tutorial API as the helper's MCP application in the branch's
-Environment, and the `access.resources` entry gives the helper the view access that calling it
+Environment, and the `access.resources` entry gives the helper `user`, the policy that calling it
 needs. The two `env_vars` remove Tau's general coding tools (`read`, `write`, `edit`, and `bash`,
 replaced by a `read` limited to skills) and the Main Sequence platform MCP. The model then sees
 only `tutorial_api__list_tools`, `tutorial_api__call_tool`, the skill reader, and A2A Task
@@ -2032,8 +2044,8 @@ Such a share gives the runtime access to the credential, and usage is billed to 
 Later pushes can change the code receiving it; trust the people who can publish that code.
 Removing the share stops future delivery but cannot recall credentials already delivered.
 This documentation helper makes its model calls through AgentSessions, so its workflow contains
-the read-only branch and API grants it needs, rather than adding an unrelated provider-credential
-share.
+only the branch `reader` and API `user` entries it needs, rather than adding an unrelated
+provider-credential share.
 
 After those checks pass, open [Main Sequence](https://main-sequence.app) to interact with the
 Tutorial Helper. The repository workflow remains the durable deployment instruction even if the

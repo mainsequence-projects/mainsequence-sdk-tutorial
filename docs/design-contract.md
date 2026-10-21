@@ -26,7 +26,16 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The dependency refresh on 2026-10-16 pins each branch's packages exactly:
+The dependency refresh on 2026-10-21 pins `main` exactly: `mainsequence[mcp]` `9.0.30`,
+`ms-tau-sdk` `2.0.23` and `mainsequence-metatable` `0.1.51`. The SDK and the MetaTables client
+move together: SDK 9.0.30 removed `ShareableObjectMixin`, which every MetaTables client from
+0.1.20 to 0.1.50 imports, and 0.1.51 is the first client that works with it. The `development`
+branch records its own development-build pins. The `mcp` extra installs MCP Python SDK 2.x, and
+the copied SDK, platform, Tau and MetaTables skills match the lock. The ordinary code checks
+passed with this lock on that date; they are not evidence for its live local and hosted gates,
+which a maintenance run records separately.
+
+The previous refresh, on 2026-10-16, pinned each branch's packages exactly:
 
 | Branch | Main Sequence SDK | Tau SDK | MetaTables |
 | --- | --- | --- | --- |
@@ -264,9 +273,8 @@ Required local artifacts are:
   sharing, TimeIndexTableUpdaters, and upgrading older applications;
 - Tau SDK-owned skills for repository integration, local development, project customization, and
   the Tau side of A2A communication;
-- platform-owned skills under `.agents/skills/mainsequence_platform/` for CodeRepository design,
-  Organization Environments, Command Center connections, CodeRepository workflows, and resource
-  releases.
+- platform-owned skills under `.agents/skills/mainsequence_platform/` for Organization
+  Environments, Command Center connections, CodeRepository workflows, and resource releases.
 
 The tutorial must explain the boundary accurately:
 
@@ -282,7 +290,11 @@ For a missing or intentionally stale pin, the supported refresh sequence is
 `mainsequence code-repository update-platform-skills` (requires a signed-in session), followed by
 `uv run ms-tau skills sync --path .` after the Tau SDK is installed and
 `uv run metatables copy-metatables-skills --path .` after `mainsequence-metatable` is installed.
-Routine runs must not refresh an already matching managed tree as a startup ritual.
+Routine runs must not refresh an already matching managed tree as a startup ritual. The SDK and
+MetaTables copy commands write the installed package's absolute `skills_path` into their
+`PINNED_FROM.txt`; restore the package-relative source (`agent_scaffold/skills`,
+`metatables/_client_skills`) before committing, because the repository records no workstation
+path. A test enforces it.
 
 ## Tutorial Helper Harness Agent contract
 
@@ -1127,9 +1139,9 @@ without Gates B through F, all of which require the configured backend or deploy
 
 ### Gate D — versioned operation
 
-- before the push, each branch Environment's MetaTables API is compatible with the locked
-  `0.1.37` client, its system migrations are current, and the tutorial's namespace and physical
-  migration access have been verified;
+- before the push, each branch Environment's MetaTables API is compatible with the branch's locked
+  client (`0.1.51` on `main`), its system migrations are current, and the tutorial's namespace and
+  physical migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
   `0003` for the intended DataSource, and finished before the `deploy_api` and `deploy_agent`

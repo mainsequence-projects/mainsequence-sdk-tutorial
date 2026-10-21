@@ -195,6 +195,19 @@ def test_harness_agent_uses_the_workspace_tau_sdk_entrypoint() -> None:
     assert "command=ms-tau skills sync --path ." in tau_skill_pin
 
 
+def test_copied_skill_pins_record_no_workstation_path() -> None:
+    # The SDK and MetaTables copy commands write the installed package's absolute path; the
+    # repository records no workstation path, so each pin keeps the package-relative source.
+    pins = sorted((CODE_REPOSITORY_ROOT / ".agents" / "skills").glob("*/PINNED_FROM.txt"))
+    assert {pin.parent.name for pin in pins} >= {"mainsequence", "metatables", "ms_tau_sdk"}
+    for pin in pins:
+        for line in pin.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key == "skills_path":
+                assert not Path(value).is_absolute(), f"{pin.parent.name}: {value}"
+                assert "site-packages" not in value, f"{pin.parent.name}: {value}"
+
+
 def test_tau_runtime_replaces_its_general_prompt_with_the_helper_prompt(tmp_path) -> None:
     from ms_tau_sdk.resources.loader import resource_root, tau_resource_paths
     from tau_coding.context import discover_project_context

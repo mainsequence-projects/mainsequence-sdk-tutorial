@@ -48,8 +48,8 @@ The local checkout is also enriched for coding agents:
 - `.agents/skills/mainsequence/` contains the SDK-owned Main Sequence procedures for CodeRepository
   execution, FastAPI releases, Jobs, access control, A2A, and maintenance. Its `PINNED_FROM.txt`
   records the SDK version that supplied them.
-- `.agents/skills/mainsequence_platform/` holds the platform-owned procedures, such as CodeRepository
-  design, Organization Environments, Command Center connections, and CodeRepository workflows. A
+- `.agents/skills/mainsequence_platform/` holds the platform-owned procedures, such as
+  Organization Environments, Command Center connections, and CodeRepository workflows. A
   signed-in platform refresh installs them, and its own `PINNED_FROM.txt` records the platform
   resources that were retrieved.
 - `.agents/skills/ms_tau_sdk/` contains the development procedures shipped by the exact Tau SDK
@@ -70,7 +70,8 @@ before it changes code or platform state. In this CodeRepository, for example:
 - `metatables/metatables-local-development` explains how to verify the actual data connection;
 - `mainsequence/application_surfaces/api_surfaces` governs FastAPI discovery and release;
 - the platform's Command Center skill explains the connection lifecycle;
-- the platform's CodeRepository design skill keeps the whole product architecture coherent.
+- the platform's CodeRepository workflow skill governs what each push deploys and the access each
+  running component declares.
 
 The skills do not turn business logic into magic and do not contain credentials. CodeRepository-specific
 facts still live in this repository. The skills explain how to implement those facts safely.
@@ -210,7 +211,7 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This branch pins `mainsequence-metatable` `0.1.39`; its Environment needs a compatible MetaTables
+This branch pins `mainsequence-metatable` `0.1.51`; its Environment needs a compatible MetaTables
 service. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
@@ -1396,8 +1397,10 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. This branch now uses the `0.1.39` client. Package installation
-alone neither upgrades the hosted service nor creates this application's tables.
+system migrations before pushing. This branch now uses the `0.1.51` client; keep the
+Environment's MetaTables API at that release or later. Since `0.1.48` the API lets the first
+migration create the application's namespace. Package installation alone neither upgrades the
+hosted service nor creates this application's tables.
 
 ### Give the tutorial tables an owning Team
 

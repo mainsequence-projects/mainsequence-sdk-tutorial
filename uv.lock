@@ -740,7 +740,7 @@ wheels = [
 
 [[package]]
 name = "mainsequence"
-version = "9.0.27"
+version = "9.0.30"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cachetools" },
@@ -762,9 +762,9 @@ dependencies = [
     { name = "typer" },
     { name = "urllib3" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/0f/c7/8b72fb1f38ef349ee435c03e031ebe0196f6e74069e72ecad2d55c4af8d3/mainsequence-9.0.27.tar.gz", hash = "sha256:0916ca979bfd9f2f71f5e64a2fb9501e5ffacb335c26ddabf968886f55680f59", size = 360770, upload-time = "2026-10-15T20:32:45.62Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/d7/25/e63fa76b7cea1a9f10056e71f6aa0fdd294493dd673f8a5383b5a6faae8f/mainsequence-9.0.30.tar.gz", hash = "sha256:50e5dfacf33bcd0dfbfb44249498e4107dbf3591cb5a1337d547a79ad771a710", size = 397987, upload-time = "2026-10-19T06:41:03.299Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/22/84/307839f0a1e3b1023b29abf5560a29c263df27038a65bc6faa59b44bae9c/mainsequence-9.0.27-py3-none-any.whl", hash = "sha256:d859f22201c006826324b8a96cce1d3c227b3793f229c537db0de622ab6197a7", size = 291625, upload-time = "2026-10-15T20:32:43.77Z" },
+    { url = "https://files.pythonhosted.org/packages/cc/43/142c4910c13370fb21d2c4417307f63c14574af0f2b0478ab24517b1e01e/mainsequence-9.0.30-py3-none-any.whl", hash = "sha256:32c94c68725fa1dccf5db713be71afe041478d0c799f4f8f67c7e93f172c302c", size = 316024, upload-time = "2026-10-19T06:41:01.519Z" },
 ]
 
 [package.optional-dependencies]
@@ -774,7 +774,7 @@ mcp = [
 
 [[package]]
 name = "mainsequence-metatable"
-version = "0.1.39"
+version = "0.1.51"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "alembic" },
@@ -806,14 +806,14 @@ dependencies = [
     { name = "urllib3" },
     { name = "uvicorn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d1/d7/e98176a9ab9d0ad03c12e8b65925652005880ebf58514cb1c385785c7899/mainsequence_metatable-0.1.39.tar.gz", hash = "sha256:5735d770c285556da63df6e739ba0c58593de115a61c693ee9f2935daa8e37ec", size = 1259585, upload-time = "2026-10-15T21:27:55.701Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c1/c7/d6dd8969c0e095ab684ea0ebeb88c08a45f870a6fb1f86b1dff462e87600/mainsequence_metatable-0.1.51.tar.gz", hash = "sha256:d96101e8913aa0ed3dcfb33cbe89615dfbf29aa419e3e9c4a4630ed8da4af881", size = 1283153, upload-time = "2026-10-20T14:16:19.6Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/90/24/47658efc8e0fd7c88b79937c6a8558e534de830c7ff01960364ef345b6d7/mainsequence_metatable-0.1.39-py3-none-any.whl", hash = "sha256:193e725594faa8944a0dc5eeab83fb8d4c66eb4acfc7c32c56b4e06031166f5c", size = 2402937, upload-time = "2026-10-15T21:27:53.812Z" },
+    { url = "https://files.pythonhosted.org/packages/72/0a/4a1b1fc48931c627930aaffb91b966aa04b03f79635a3d1123f76ce1eba3/mainsequence_metatable-0.1.51-py3-none-any.whl", hash = "sha256:58a7d4370dd398681e20db0e60496835056e371ec3f80a07bae850edbb98109a", size = 2462569, upload-time = "2026-10-20T14:16:17.553Z" },
 ]
 
 [[package]]
 name = "mainsequence-sdk-tutorial"
-version = "0.1.106"
+version = "0.1.107"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
@@ -842,10 +842,10 @@ docs = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115,<1" },
     { name = "jsonschema", specifier = ">=4.23,<5" },
-    { name = "mainsequence", extras = ["mcp"], specifier = "==9.0.27" },
-    { name = "mainsequence-metatable", specifier = "==0.1.39" },
+    { name = "mainsequence", extras = ["mcp"], specifier = "==9.0.30" },
+    { name = "mainsequence-metatable", specifier = "==0.1.51" },
     { name = "mcp", specifier = ">=2.3,<3" },
-    { name = "ms-tau-sdk", specifier = "==2.0.17" },
+    { name = "ms-tau-sdk", specifier = "==2.0.23" },
     { name = "pandas", specifier = ">=2.2,<3" },
     { name = "uvicorn", specifier = ">=0.34,<1" },
     { name = "websockets", specifier = ">=16,<17" },
@@ -1180,7 +1180,7 @@ wheels = [
 
 [[package]]
 name = "ms-tau-sdk"
-version = "2.0.17"
+version = "2.0.23"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -1198,9 +1198,9 @@ dependencies = [
     { name = "tau-ai" },
     { name = "uvicorn", extra = ["standard"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/94/72/632ef5e39811dc8c5ab0a7d18cb32709a4a92caf13709315196864d2e4a5/ms_tau_sdk-2.0.17.tar.gz", hash = "sha256:b1583fa28a393cf9312a6beb62586eb4bf544ed5582f66882a79ba73f9ae5f85", size = 323732, upload-time = "2026-10-15T20:39:22.945Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/00/2974af76f990906a74398bbbc6f326e6f48e73b6037e37266f4d9fe65778/ms_tau_sdk-2.0.23.tar.gz", hash = "sha256:20abb31299fb8755b6b5a35eb9b42ec18ffabcfec263810d0a0e142e4fb3ef0f", size = 331074, upload-time = "2026-10-21T13:11:03.084Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/62/65/f50b1e388d23c60f8a27e8c25d6ce94c06978a5fbdd4dd84fca8e5e1b6cd/ms_tau_sdk-2.0.17-py3-none-any.whl", hash = "sha256:9f421b46183484516afed949859874ef255d4b83fadfd8d97c57c9e38ad704cd", size = 348012, upload-time = "2026-10-15T20:39:21.488Z" },
+    { url = "https://files.pythonhosted.org/packages/25/80/74dbc0ee28d1fe224b750b103c6b7929a0c69385bb2f9b9fa8f209fb80d5/ms_tau_sdk-2.0.23-py3-none-any.whl", hash = "sha256:0812686b11bac0d764f71ba0c92eb391f0b75bf227de950151995ac86bdd97cf", size = 352179, upload-time = "2026-10-21T13:11:01.736Z" },
 ]
 
 [[package]]

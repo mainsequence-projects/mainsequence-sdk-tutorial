@@ -113,3 +113,4 @@ availability and terms of use.
 Never print or commit `.env`. It holds the backend address used by local SDK commands; the
 `mainsequence` CLI keeps the login session in the operating system's credential store, not in
 `.env`. It does not select the CodeRepository or branch; Git is the source identity.
+

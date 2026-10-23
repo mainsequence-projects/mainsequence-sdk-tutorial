@@ -1,0 +1,15 @@
+[
+  {
+    "key": "tutorial",
+    "name": "MainSequence Tutorial Helper",
+    "action": "Steps unfolding",
+    "detail": "SDK \u00b7 examples \u00b7 guided learning",
+    "sha256": "dae8193d0f4b408b1ab369f8666645fbfe28f483e2341b8990d7932119f03adb",
+    "short": "Tutorial",
+    "file": "source-assets/tutorial.svg",
+    "source": {
+      "project": "MainSequence Tutorial Helper",
+      "path": "public/navigation-icon.svg"
+    }
+  }
+]

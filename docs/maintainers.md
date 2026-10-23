@@ -46,8 +46,8 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
   and creates a new one. Only the Tutorial Helper's Agent and release follow a moved declaration.
 - The one approved exception renamed the API key from `tutorial-fastapi-release` to
   `tutorial_api`, the Helper's MCP tool prefix, which must match `^[a-z][a-z0-9_]{0,39}$`. That push
-  re-created the API release with a new UID, URL and workload User. Add a re-created workload
-  User to the Environment's owning Team, and let consumers name the API by repository and key,
+  re-created the API release with a new UID, URL and workload User. Assign that API User its
+  namespace `data_writer` role with the helper below, and let consumers name the API by repository and key,
   never by UID. Keep `tutorial_api` stable. The development frontend names this branch's release,
   never main's.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
@@ -57,15 +57,25 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
 
 ## MetaTables access
 
-- The locked MetaTables 0.1.37 client needs a compatible, initialized hosted API. Before a push,
-  verify its runtime and the tutorial's Environment-specific owning Team and namespace Writer
-  grant.
+- The locked MetaTables 0.1.52 client needs a compatible, initialized hosted API. Before a push,
+  verify that runtime. For existing tutorial storage, verify its namespace owner, Job editor Team and API
+  data_writer role. The pipeline Job operates updaters and therefore needs editor too.
 - Run `scripts/prepare_metatables_access.py` to preview the operator setup, and `--apply` only
-  when authorized. Re-created workload Users need Team membership; the Team and namespace are
-  durable foundations, not teardown targets.
+  when authorized. It uses Namespace.grant_role and Team.add_member; it never creates namespaces
+  or migrates hosted storage. A person managing the namespace's creating Job can bootstrap access;
+  no ordinary admin-only gate applies. The first migration creates the namespace when needed.
+- Re-created Job Users need editor Team membership; a re-created API needs its own data_writer
+  role. Use --separate-api-access only after reviewing a preview that shows the API's old editor
+  membership or binding. The helper removes only that API membership/binding, preserves other
+  members and unrelated grants, and verifies effective roles. An unexpected stronger role stops it.
+  The human namespace owner, Team and namespace are durable foundations, not teardown targets.
+- Both branch workflows use API 3.0.0: branch reader, cross-repository policy reader, runner on
+  the named market Job, and user on the API called by the Helper. Preserve all resource keys,
+  the single workflow file and its migration-first execution graph. Live backend validation is
+  still required; source checks alone do not prove a workflow can deploy.
 - The Helper consumes the API and has no direct table grant.
 - A successful setup is not a successful migration: verify the hosted JobRun. See the
-  [learner setup](index.md#give-the-tutorial-tables-an-owning-team) for the Team layout.
+  [learner setup](index.md#give-the-tutorial-tables-clear-roles) for the Team layout.
 - Platform branch identity does not select a MetaTables DataSource; verify each consumer's and
   producer's connection before claiming data isolation.
 

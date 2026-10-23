@@ -210,7 +210,7 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This branch pins `mainsequence-metatable` `0.1.37`, compatible with its development SDK.
+This branch pins `mainsequence-metatable` `0.1.52`, compatible with its development SDK.
 The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
@@ -317,7 +317,7 @@ deployment's migration Job migrates a hosted database.
 
 Run migrations deliberately, one process at a time for this provider and database. A migration
 connection uses the database login supplied by the environment operator; that login must have
-the required schema-changing permissions. The API's Writer checks admit the caller but do not
+the required schema-changing permissions. The API's editor checks admit the caller but do not
 sandbox the migration code. Keep connection material private. To evolve the application later,
 add and review a new revision rather than changing `0001`, `0002`, or `0003`.
 Downgrade is a potentially destructive schema operation, not the next beginner exercise.
@@ -431,16 +431,17 @@ table = MetaTable.get(identifier="mainsequence_sdk_tutorial__daily_market_metric
 before = table.get_access()
 # Replace this with the verified test user's public UID, not an invented identity.
 test_user_uid = "<TEST_USER_UID>"
-table.set_access(test_user_uid, principal_kind="user", access_level="reader")
+table.grant_role(test_user_uid, "data_viewer")
 print(table.get_access())
 # Revoke only a new direct grant created by this exercise; preserve existing grants.
-table.revoke_access(test_user_uid, principal_kind="user")
+table.revoke_role(test_user_uid)
 ```
 
 Inspect `before` first. If this user already has a direct grant, choose another authorized test
-user instead of changing that grant. Confirm the Reader can read but cannot write using that
-user's own authorized session. Platform identity comes from Main Sequence; table Reader/Writer
-grants are enforced by MetaTables.
+user instead of changing that grant. Confirm the data_viewer can read but cannot write using that
+user's own authorized session. Platform identity comes from Main Sequence; MetaTables roles separately
+authorize table operations. Check inherited Team and namespace roles too: choose a test user
+without another role that would already allow writes.
 
 Sharing applies to the published table, not to the Python class that produced it. Never guess a
 user UID and never remove a grant you did not create.
@@ -971,21 +972,21 @@ saved application design, so the same permissions can be checked again on each p
 - key: tutorial_api
   kind: fastapi
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
     resources:
     - key: tutorial-market-pipeline-job
-      level: edit
+      policy: runner
   spec:
     mcp_enabled: true
     source_path: api/tutorial_api/main.py
 ```
 
-`access` sits beside `spec`, not inside it. `branch: view` allows read-only inspection of the
+`access` sits beside `spec`, not inside it. `branch: reader` allows read-only inspection of the
 API's own branch. The `MetaTables` entry lets its workload reach that repository's service in the
-same Organization Environment. The Job entry allows it to start the one named market Job;
+same Organization Environment. The Job's `runner` policy allows it to start and stop runs of the named market Job;
 it does not grant edit access to the whole branch. `mcp_enabled: true` says that the API also
 serves MCP tools, which checkpoint 10 explains. The pipeline and migration Job also declare
 MetaTables service access. The Tutorial Helper declares read-only access to its own branch and
@@ -1057,10 +1058,10 @@ therefore declares one recurring Job beside the releases:
 - key: tutorial-market-pipeline-job
   kind: job
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
   spec:
     name: MainSequence SDK Tutorial - Market Pipeline Update
     description: Fetches daily market data and derives the tutorial's 20-session analytics.
@@ -1144,13 +1145,13 @@ Each branch version contains one application release declaration:
 - key: tutorial_api
   kind: fastapi
   access:
-    branch: view
+    branch: reader
     branches:
     - repository: MetaTables
-      level: view
+      policy: reader
     resources:
     - key: tutorial-market-pipeline-job
-      level: edit
+      policy: runner
   spec:
     source_path: api/tutorial_api/main.py
     min_scale: 0
@@ -1380,72 +1381,104 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. The tutorial now uses the `0.1.37` client. Package installation
+system migrations before pushing. The tutorial now uses the `0.1.52` client. Package installation
 alone neither upgrades the hosted service nor creates this application's tables.
 
-### Give the tutorial tables an owning Team
+<a id="give-the-tutorial-tables-an-owning-team"></a>
 
-A **Team** is a group of people and workload Users. A **namespace** is a named
-collection of tables with shared access; it is not a SQL schema or a Git branch.
-Granting a Team Writer on a namespace lets its members read and update all current
-and future tables in that namespace.
+### Give the tutorial tables clear roles
 
-We use one namespace for this application because one grant then covers its whole
-table collection. This is a recommended layout, not a restriction imposed by a
-repository name. MetaTables checks the caller and their Teams: a namespace Writer
-can register tables there from any application. An application may use several
-namespaces, but its migration Team needs Writer on each one it uses. Another
-application that only reads these tables should receive Reader, not Writer.
+A **namespace** is a named collection of tables with shared access. It is not a
+SQL schema or a Git branch. A **Team** groups people and workload Users so one
+namespace role can cover several identities.
 
-Set up one tutorial Team per Environment. The development Team must never own the
-production namespace. Both catalogs use the readable namespace
-`mainsequence-sdk-tutorial`; they remain separate because each Environment has
-its own verified MetaTables API and DataSource.
+The first workflow migration registers the tutorial's tables. If their namespace
+does not exist, registration creates it and gives the migration Job `editor`.
+You do not need to create that namespace by hand. Someone who manages its creating
+Job can then manage the namespace's access, even before they have a table role.
+Give that person durable `owner` access so ownership survives a recreated Job.
 
-The migration Job creates and evolves the tables, the market Job writes prices and
-measurements, and the FastAPI application reads those rows and saves preferences.
-Their workload Users belong to the owning Team. The maintainer belongs too:
-being an Organization admin lets you administer access, but does not itself grant
-ordinary table reads. The Tutorial Helper uses the API, so it receives no direct
-table grant.
+Each component needs the role matching its work:
 
-From the branch checkout, an Organization admin previews and applies this setup:
+| Identity | Namespace role | Why |
+| --- | --- | --- |
+| Migration Job | `editor`, through the tutorial Team | Creates and evolves managed tables |
+| Market pipeline Job | `editor`, through that Team | Registers and operates the TimeIndex updaters, not just row writes |
+| FastAPI workload User | `data_writer`, directly | Reads market data and saves personal preferences, without schema changes |
+| Maintainer | `owner`, directly | Keeps durable ownership and manages access |
+| Tutorial Helper | None | Uses the API's MCP tools, not a direct table connection |
+
+This tutorial keeps one Job editor Team per Environment, named
+`mainsequence-sdk-tutorial-<Environment name>`. Both catalogs use the readable namespace
+`mainsequence-sdk-tutorial`. Verify the actual API and DataSource before claiming
+that their data is separate; branch identity alone does not select storage.
+The maintainer joins the Team too, because a non-admin may grant a role only to
+a Team they belong to. Team control and namespace ownership are separate things.
+
+On a first deployment, let the workflow create the workload identities and let its migration
+register the namespace before applying roles. If the subsequent market Job is refused, give it
+the roles below and retry that failed workflow through the supported procedure. No hosted
+migration is run from your terminal. For an existing namespace and existing workload identities,
+prepare access before publishing the next update.
+
+From the branch checkout, an authorized maintainer previews and applies the setup:
 
 ```bash
 uv run python scripts/prepare_metatables_access.py
 uv run python scripts/prepare_metatables_access.py --apply
 ```
 
-The script derives the Environment from this Git branch, verifies the connected
-hosted database, and prints the exact workloads before making changes. It creates
-or reuses the Environment's tutorial Team, adds those workload Users and the current
-maintainer, and grants that Team Writer on this namespace only. It preserves
-existing memberships and grants. These are platform and MetaTables Security
-operations, not permission fields added to the deployment YAML.
+The script resolves the exact branch-owned Jobs and API, checks the ready hosted
+runtime and operator identity, and prints the intended changes before writing.
+It uses public `Namespace.grant_role`, `Team.add_member`, and `Team.remove_member`
+operations, then reads back memberships, roles and effective workload access.
+It never creates the namespace, runs a migration, makes a workload an owner, or
+grants the Helper table access. Setup is separate from the deployment Jobs.
 
-For a first deployment, the workflow must have created the Job and API records
-before the script can find their workload Users. If that first migration stops
-for missing namespace access, complete this setup and push the next reviewed
-commit to retry the workflow. After recreating a Job or release, rerun the setup:
-the Team and namespace survive, but the new workload User needs membership.
-An ordinary redeployment reuses those identities.
+If the preview shows the API is already in the editor Team, explicitly approve
+separating it after reviewing the exact identities:
 
-The workflow still declares `access.branches` with `repository: MetaTables` and
-`level: view` for the Jobs and API. That lets them discover and reach the data
-service; the Team's namespace grant lets them use the tutorial tables. Both are
-part of a working deployment.
+```bash
+uv run python scripts/prepare_metatables_access.py --separate-api-access
+uv run python scripts/prepare_metatables_access.py --apply --separate-api-access
+```
 
-If a migration reports `namespace_not_writable` or `table_not_editable`, compare
-its `caller_user_uid` with the owning Team's members and namespace Writer grant.
-A failed migration means the tables may not exist yet; it is not a successful
-deployment with hidden data.
+That option gives the API its direct `data_writer` role and removes only its own
+editor membership or direct editor binding. Other Team members and unrelated grants
+remain unchanged. A Team with another namespace role or an API with additional,
+unverifiable access stops the setup for review; the script does not remove unrelated
+grants to force a passing result. If an operation is refused, rerun the read-only
+preview: earlier confirmed steps may already have succeeded.
 
-A database error such as `permission denied for table` is a different check:
-the physical database login must have the permissions required by the migration.
-Namespace Writer grants do not transfer an existing SQL table from an old database
-owner. Preserve the table and its migration history, and have the database operator
-correct that ownership or privilege setup before retrying the deployment. A table
-marked `reserved` is registered but not yet confirmed ready to use.
+An Organization admin is not required for ordinary setup by an authorized owner
+or the creating Job's manager. A namespace created before the role migration may
+need a one-time admin grant of `owner`; its previous Writers became editors.
+No workload receives Organization-admin privileges.
+
+For a first deployment, wait for the workflow to create the workload identities
+and for the migration to register the namespace. For an existing namespace, an
+owner must grant its recreated migration Job `editor`, directly or through Team
+membership. Rerun the helper after recreating a Job or API because its workload
+User changes. The Team, namespace and human ownership remain foundations.
+A newly granted role applies on the next request; it does not require rebuilding
+the API. If a workflow already stopped at a failed prerequisite, inspect that exact
+run and retry through the supported workflow procedure after fixing access.
+
+The workflow's `access.branches` entry names `MetaTables` with `policy: reader`.
+It permits service discovery and access. Namespace roles separately permit table
+operations; neither layer substitutes for the other.
+
+If a migration reports `namespace_access_required`, `namespace_required`, or
+`table_not_editable`, inspect the named caller, namespace and current roles.
+Do not change physical names, run the Job as an admin or remove catalog bindings
+to get around a refusal. A failed migration is not a successful deployment with
+hidden data.
+
+A database error such as `permission denied for table` is a separate check:
+the physical database login needs the required privileges. Namespace roles do not
+transfer SQL ownership. Preserve existing tables and migration history and ask the
+database operator for the scoped repair. A `reserved` binding is not yet confirmed
+ready for use.
 
 After the push, find the migration Job and read the log of its latest run:
 
@@ -1944,10 +1977,10 @@ The versioned deployment intent lives beside the branch's Job and application AP
   kind: harness_agent
   acts_for_requester: true
   access:
-    branch: view
+    branch: reader
     resources:
     - key: tutorial_api
-      level: view
+      policy: user
   spec:
     mcp_applications:
     - resource: tutorial_api
@@ -1971,7 +2004,7 @@ The versioned deployment intent lives beside the branch's Job and application AP
     revision_retention_count: 3
 ```
 
-This CodeRepository uses workflow API `2.3.0`. When the workflow is applied, Main Sequence creates the
+This CodeRepository uses workflow API `3.0.0`. When the workflow is applied, Main Sequence creates the
 branch-owned Agent identity and Harness Agent release, binds them to the indexed Tau resource, and
 deploys the branch's ordinary project image at the exact pushed commit, after that commit's
 migration and market-population Jobs have succeeded and the API has deployed.
@@ -2087,7 +2120,7 @@ with **your own** news account. This teaches how an agent uses an application's 
 grants access, and how a tool can use a credential without placing it in the model's conversation.
 
 This exercise currently lives on `development`, with the candidate dependency refresh selecting
-`mainsequence` 9.0.27.dev71 and `ms-tau-sdk` 2.0.17.dev67, and Command Center SDK 0.5.16. Its Vite example is in the matching
+`mainsequence` 9.0.31.dev75 and `ms-tau-sdk` 2.0.23.dev75, and Command Center SDK 0.5.16. Its Vite example is in the matching
 `command-center-sdk-tutorial` development branch. Production remains on stable libraries; promote
 this exercise only when a stable TAU release includes `platform_client` and passes the hosted
 checks. A dependency update or a local test does not prove the deployed platform is compatible.
@@ -2135,10 +2168,10 @@ resource uses the stable key `tutorial_api` and `spec.mcp_enabled: true`. The He
   kind: harness_agent
   acts_for_requester: true
   access:
-    branch: view
+    branch: reader
     resources:
     - key: tutorial_api
-      level: view
+      policy: user
   spec:
     source_path: api/tau/main.py
     mcp_applications:

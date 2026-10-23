@@ -21,7 +21,7 @@ def _resources_by_key(document: dict) -> dict[str, dict]:
 def test_release_workflow_keeps_all_releases_automatic() -> None:
     document = yaml.safe_load(WORKFLOW_PATH.read_text(encoding="utf-8"))
 
-    assert document["api_version"] == "2.3.0"
+    assert document["api_version"] == "3.0.0"
     resources = document["resources"]
     # The backend binds Jobs and releases by workflow path plus key: never rename one. The API's
     # one approved rename gave it tutorial_api, a key that can serve as the Helper's MCP prefix.
@@ -94,7 +94,7 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     for resource in resources:
         assert forbidden_fields.isdisjoint(resource["spec"])
         assert "access" not in resource["spec"]
-        assert resource["access"]["branch"] == "view"
+        assert resource["access"]["branch"] == "reader"
     by_key = _resources_by_key(document)
     for key in (
         "tutorial-market-pipeline-job",
@@ -102,14 +102,14 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "tutorial_api",
     ):
         assert by_key[key]["access"]["branches"] == [
-            {"repository": "MetaTables", "level": "view"}
+            {"repository": "MetaTables", "policy": "reader"}
         ]
     assert by_key["tutorial_api"]["access"]["resources"] == [
-        {"key": "tutorial-market-pipeline-job", "level": "edit"}
+        {"key": "tutorial-market-pipeline-job", "policy": "runner"}
     ]
     assert by_key["tutorial-harness-agent"]["access"] == {
-        "branch": "view",
-        "resources": [{"key": "tutorial_api", "level": "view"}],
+        "branch": "reader",
+        "resources": [{"key": "tutorial_api", "policy": "user"}],
     }
     assert by_key["tutorial_api"]["spec"]["public_ingress"] == []
     for key in ("tutorial_api", "tutorial-harness-agent"):

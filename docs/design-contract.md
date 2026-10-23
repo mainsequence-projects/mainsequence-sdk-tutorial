@@ -26,32 +26,36 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The dependency refresh on 2026-10-16 pins each branch's packages exactly:
+The dependency refresh on 2026-10-21 selects these exact published packages.
+These are dependency targets, not new live-verification receipts:
 
 | Branch | Main Sequence SDK | Tau SDK | MetaTables |
 | --- | --- | --- | --- |
-| main | 9.0.27 | 2.0.17 | 0.1.39 |
-| development | 9.0.27.dev71 | 2.0.17.dev67 | 0.1.37 |
+| main | 9.0.30 | 2.0.23 | 0.1.52 |
+| development | 9.0.31.dev75 | 2.0.23.dev75 | 0.1.52 |
 
-MetaTables 0.1.38 and 0.1.39 require stable `mainsequence>=9.0.27`, which excludes
-`9.0.27.dev71`. Development therefore uses the newest compatible MetaTables release, 0.1.37;
-never replace its development SDK with stable or override package requirements. The `mcp`
-extra installs MCP Python SDK 2.x. Copied SDK, Tau and MetaTables skills match each lock.
+MetaTables 0.1.52 requires `mainsequence>=9.0.29,<10`; both selected SDK versions satisfy
+that range. Keep development SDKs on published `.dev` releases and main SDKs on stable
+releases; never override package requirements. The `mcp` extra installs MCP Python SDK 2.x.
+Refresh copied SDK, Tau and MetaTables skills with each lock. Each combination still needs
+its own complete local and hosted acceptance before it can be described as verified.
 
-Both published package combinations passed the real local tutorial on separate fresh SQLite
+Historical verification on 2026-10-16 used main SDK/Tau/MetaTables `9.0.27/2.0.17/0.1.39`
+and development `9.0.27.dev71/2.0.17.dev67/0.1.37`. Both passed the real local tutorial on fresh SQLite
 runtimes: system revision `0013_security_check`, application revision `0003`, six active
 provider bindings, 594 Yahoo market-bar rows and 534 metric rows. Repeated seeds, updates,
 independently recomputed measurements, caller preferences and repeated migrations passed.
 After restart, read-only fingerprints of source, bindings, rows and preferences were unchanged
 before any new write. This verifies the published startup fix independently on both branches.
 
-Both hosted MetaTables APIs now accept the authenticated maintainer and report their correct,
+At that verification, both hosted MetaTables APIs accepted the maintainer and reported their correct,
 separate Environment, a ready PostgreSQL runtime and no pending system migrations. Full
 read-only branch inventories succeed. The previous caller-assertion 401 no longer reproduces.
 
-MCP execution through the installed developer-tools connector remains blocked by
+That run also recorded an MCP developer-tools connector blocker in
 [mainsequence-devtools #6](https://github.com/mainsequence-sdk/mainsequence-devtools/issues/6):
-discovery works, but its release-detail parser incorrectly requires a list-only display name.
+discovery worked, but its release-detail parser incorrectly required a list-only display name.
+Recheck the current connector and live MCP contract; this historical report is not its current status.
 These results are not deployment, frontend, MCP tool-call or Agent acceptance; the maintenance
 run must record those gates independently at the exact published tutorial commit.
 
@@ -374,7 +378,7 @@ Agent derives that context from its persisted CodeRepositoryBranch.
 
 The Harness Agent release is repository-managed. Each CodeRepositoryBranch first receives a push
 containing `api/tau/main.py` so Main Sequence indexes that path for the exact commit. Its direct
-workflow file, `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `2.3.0`
+workflow file, `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `3.0.0`
 and declares
 exactly one `kind: harness_agent` with that `source_path` and an explicit provider, model, and
 thinking level. The workflow contains no platform UID. The Helper declares
@@ -488,24 +492,31 @@ entrypoint migrates at startup. Local development runs
 `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 
 Before publishing, verify the matching hosted MetaTables API, initialized runtime DataSource,
-and application access. Each Environment has its own owning tutorial Team with Writer on the
-`mainsequence-sdk-tutorial` namespace. Migration Job, pipeline Job and API workload Users are
-members, along with authorized maintainers. New workload identities need membership after a
-recreation; namespace ownership survives those changes. The Helper consumes the API, not the
-tables directly. No Organization-admin privilege is granted to a workload.
+and application access. The first migration creates a missing tutorial namespace and receives
+editor. Each Environment has its own tutorial editor Team for the migration and pipeline Jobs;
+the latter operates updaters and needs editor, not merely data_writer. The API instead receives
+data_writer directly. The maintainer receives owner directly so ownership survives Job recreation.
+New Job identities need Team membership; new API identities need their direct role. The Helper
+consumes the API, not the tables directly. No workload receives owner or Organization-admin privileges.
 
 One namespace per application is this tutorial's recommended layout, not a
 repository-to-namespace authorization rule. MetaTables checks caller identity,
 Team membership and grants, not the claimed application or migration-provider
-name. Writer is required on every namespace a provider uses; consumers needing
-only reads receive Reader. Native SQL ownership is a separate prerequisite:
+name. Editor is required on every namespace a provider or updater operates in; row writers use
+data_writer and read-only consumers use data_viewer. Native SQL ownership is a separate prerequisite:
 namespace grants do not transfer old physical tables to the configured migration
 login, and reserved catalog bindings are not active-table acceptance evidence.
 
 `scripts/prepare_metatables_access.py` previews this operator setup and applies it only with
 `--apply`, through public Team and namespace APIs. It derives and cross-checks the hosted
-Environment, preserves existing grants, and verifies membership and the namespace grant.
-The [learner setup](index.md#give-the-tutorial-tables-an-owning-team) explains why service
+Environment and human operator, uses Namespace.grant_role and Team.add_member/remove_member,
+and verifies both recorded and effective roles. It never creates a namespace or migrates storage.
+It refuses unexpected roles and unbound Teams with unrelated members. Moving the API out of a
+Job editor Team or replacing its direct editor role requires --separate-api-access; it changes
+only that API's reported access, never unrelated members or grants. Ordinary setup is available
+to an owner or the namespace's creating workload's manager. Pre-role namespaces may require a
+one-time administrator owner grant. A partial failure requires a fresh read-only preview.
+The [learner setup](index.md#give-the-tutorial-tables-clear-roles) explains why service
 discovery access and table ownership are separate. A passing setup receipt is not evidence of a
 successful workload migration: require the exact-commit JobRun and six active provider bindings.
 
@@ -931,8 +942,8 @@ rename or move deletes the old target and creates a new one with a new UID and U
 branch's Harness Agent keeps its Agent and release while any workflow file declares it. The one
 approved exception changed the API key from `tutorial-fastapi-release` to `tutorial_api`: the
 key is the Tutorial Helper's MCP tool prefix and must match `^[a-z][a-z0-9_]{0,39}$`. That push
-re-creates the API release with a new UID, URL and workload User; the Environment's owning Team
-must gain the new workload User, and consumers name the API by repository and key.
+re-creates the API release with a new UID, URL and workload User; that User needs data_writer
+on the namespace, not membership in the Job editor Team. Consumers name the API by repository and key.
 
 The requested acceptance guarantee is stricter than graph completion: the market Job's build
 and promotion must wait for successful migration, including schedule/API access to the candidate.
@@ -940,11 +951,12 @@ Current platform `prepare_image.needs` gates readiness only; shared image prepar
 earlier. Do not claim that adding this edge enforces physical build ordering. This guarantee is
 pending backend support and live evidence; source tests and YAML validation cannot satisfy it.
 
-Workflow API 2.3.0 access is declared at resource level, beside `key`, `kind` and `spec`.
-The pipeline and migration workload Users have own-branch view and view of the exact `MetaTables`
-repository branch in their Environment. The API has those grants plus edit on
-`tutorial-market-pipeline-job`, selected by same-file key, to request a JobRun. The helper has
-only own-branch view for its bounded status inspection. These are workload permissions, not the
+Workflow API 3.0.0 access is declared at resource level, beside `key`, `kind` and `spec`.
+The pipeline and migration workload Users have reader on their own branch and the exact
+MetaTables repository branch in their Environment. The API has those policies plus runner on
+tutorial-market-pipeline-job, selected by same-file key, to start/stop runs without editing the Job.
+The Helper has branch reader and user on tutorial_api for MCP calls. Entries use policy, not
+generic access levels. These are workload permissions, not the
 human caller captured by installed request identity. MetaTables service access and active
 DataSource/table-operation permission remain separate checks. The resolved pusher must be able
 to grant every declared entry; `declared_access_not_granted` blocks application/deployment and
@@ -1121,7 +1133,7 @@ without Gates B through F, all of which require the configured backend or deploy
 ### Gate D — versioned operation
 
 - before the push, each branch Environment's MetaTables API is compatible with the locked
-  `0.1.37` client, its system migrations are current, and the tutorial's namespace and physical
+  `0.1.52` client, its system migrations are current, and the tutorial's namespace and physical
   migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
@@ -1185,7 +1197,7 @@ without Gates B through F, all of which require the configured backend or deploy
   `.agents/skills/ms_tau_sdk/PINNED_FROM.txt` records that same version, and `api/tau/main.py`
   exposes `ms_tau_sdk.create_app`;
 - the first push indexes that Tau entrypoint for the exact branch;
-- the branch workflow passes live validation at API `2.3.0`, declares exactly one
+- the branch workflow passes live validation at API `3.0.0`, declares exactly one
   UID-free `harness_agent` with `source_path`, `llm_provider`, `llm_model`, and `llm_thinking`, and
   enables automatic deployment;
 - that Agent declares `acts_for_requester: true`, `mcp_applications: [{resource: tutorial_api}]`,

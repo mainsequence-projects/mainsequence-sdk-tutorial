@@ -62,11 +62,12 @@ operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. Main pins MetaTables `0.1.39` with stable SDK `9.0.27`. Development pins
-MetaTables `0.1.37` with SDK `9.0.27.dev71`: newer MetaTables releases require
-`mainsequence>=9.0.27`, which excludes that prerelease. Keep the newest compatible pair;
-never install stable on development or override a package requirement. Each branch needs
-its own local and hosted verification.
+branch. Both branches pin MetaTables `0.1.52`, whose SDK requirement is
+`mainsequence>=9.0.29,<10`. Main pins stable SDK `9.0.30` and Tau `2.0.23`;
+development pins SDK `9.0.31.dev75` and Tau `2.0.23.dev75`. Both SDKs satisfy the
+MetaTables requirement. Never install stable SDKs on development or override a package
+requirement. Each branch needs its own local and hosted verification; these pins alone
+are not evidence that migrations, deployments, data reads or agents pass.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
@@ -123,10 +124,14 @@ does not verify the older published wheel. Only after this local gate passes sho
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.39`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
+uses `0.1.52`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
 apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
-Writer grant. Rerun after workload recreation; preserve the Team and namespace during teardown.
-The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-an-owning-team)
+roles: a human owner, an editor Team for both Jobs, and a direct data_writer grant for the API.
+Rerun after workload recreation; preserve the owner, Team and namespace during teardown.
+The first workflow migration creates a missing namespace. For existing storage, an authorized
+owner or the creating Job's manager prepares access, not an admin-only setup step. Review the
+helper's --separate-api-access preview before explicitly removing the API from a Job editor Team.
+The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-clear-roles)
 and [design contract](design-contract.md#application-migration-execution). A permission receipt
 does not replace the exact-commit migration JobRun or active-table verification.
 
@@ -314,7 +319,7 @@ Alembic owns their schema lifecycle. The runner enables only the schema-manageme
 the exact UID already present in the reviewed plan. It disables deletion of referencing MetaTables
 and TimeIndexMetaTables, so the operation cannot expand beyond the plan; dependencies must already have been
 removed in the order shown above. While a referencing table remains, the API refuses the drop with
-`retained_referencing_table`. It also requires Writer access to the dropped table, and the runner
+`retained_referencing_table`. It also requires editor access to the dropped table, and the runner
 never overrides ordinary deletion protection. To see the outcome before deleting anything, call
 `MetaTable.get_impact(action="drop_table", ...)` on the table with the same three options; it
 returns the same blockers the confirmed delete would.

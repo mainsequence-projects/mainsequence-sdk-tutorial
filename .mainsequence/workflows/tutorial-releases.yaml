@@ -87,19 +87,19 @@ resources:
       value: 'true'
     source_path: api/tau/main.py
     command_center_icon:
-      path: .agents/command-center/idle.png
+      path: assets/agents/sequence/assets/tutorial/neutral/idle.png
       rendering: color
-      image_rendering: pixelated
+      image_rendering: auto
     command_center_animations:
       poses:
         thinking:
-          path: .agents/command-center/thinking.png
+          path: assets/agents/sequence/assets/tutorial/neutral/thinking.png
         working:
-          path: .agents/command-center/working.png
+          path: assets/agents/sequence/assets/tutorial/neutral/working.png
         error:
-          path: .agents/command-center/error.png
+          path: assets/agents/sequence/assets/tutorial/neutral/error.png
         reading:
-          path: .agents/command-center/reading.png
+          path: assets/agents/sequence/assets/tutorial/neutral/working.png
       tools:
       - application: tutorial_api
         pose: reading

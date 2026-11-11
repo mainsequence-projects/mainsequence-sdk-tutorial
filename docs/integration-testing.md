@@ -63,8 +63,8 @@ operations pass.
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
 `python -m metatables.sdk_compat` and the published dependency range before refreshing either
 branch. Both branches pin MetaTables `0.1.52`, whose SDK requirement is
-`mainsequence>=9.0.29,<10`. Main pins stable SDK `9.0.30` and Tau `2.0.23`;
-development pins SDK `9.0.31.dev75` and Tau `2.0.23.dev75`. Both SDKs satisfy the
+`mainsequence>=9.0.29,<10`. Main pins stable SDK `9.0.40` and Tau `2.0.33`;
+development pins SDK `9.0.40.dev91` and Tau `2.0.33.dev96`. Both SDKs satisfy the
 MetaTables requirement. Never install stable SDKs on development or override a package
 requirement. Each branch needs its own local and hosted verification; these pins alone
 are not evidence that migrations, deployments, data reads or agents pass.
@@ -175,7 +175,8 @@ checks smaller; it does not falsely replace them.
 | `api` | Tutorial FastAPI release and its generated backing Job | Pipeline, agent, images, data |
 | `undeclared-releases` | Any branch-owned release omitted from the current workflow | Declared API, pipeline, agent, images, data |
 | `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
-| `agent` | MainSequence Tutorial Helper Harness Agent release | Applications, pipeline, images, data |
+| `helper` / `briefing` | Only the selected role's release, generated Job and remaining durable identity | Other Agent, API, pipeline, shared images, data |
+| `agent` | Both declared Harness Agent roles | API, pipeline, images, data |
 | `deployments` | Releases, generated Jobs, pipeline Job, migration Job, helper, CodeRepository images | Migration provider tables and published data |
 | `data` | Every provider-owned tutorial table in the confirmed MetaTables API/DataSource | Deployments and CodeRepository foundations |
 | `branch` | Current branch platform state plus tables in the separately confirmed DataSource | CodeRepository, CodeRepositoryBranches, Environments, Git repository, immutable history |
@@ -379,7 +380,7 @@ After a verified empty state:
 
 A `data` teardown removes the provider tables, including the Alembic registry, from the
 confirmed DataSource. The next push recreates them: its `migrate` step applies the provider from
-an empty history, populates the market tables, then deploys the API and Tutorial Helper.
+an empty history, populates the market tables, then deploys the API and both declared Agents.
 
 For the requested strict build-after-migration acceptance, compare the migration's settled
 success time with the market Job's image-build, promotion and schedule-enablement evidence.
@@ -404,11 +405,10 @@ uv run --env-file .env mainsequence-tutorial-test verify \
 a stale artifact cannot pass this gate. It records `inventory-live.json` and
 `acceptance-live.json` together. The live inventory gate checks:
 
-- exactly one FastAPI release in each branch;
 - exactly one FastAPI release and no undeclared release in either branch;
 - exactly one scheduled pipeline Job;
 - exactly one deployment-workflow migration Job that runs for every push;
-- exactly one Tutorial Helper Harness Agent release;
+- exactly one durable Agent and runtime release for each declared role key, Helper and briefing;
 - automatic deployment policies and FastAPI browser origins;
 - the pipeline Job plus the active project image use the pushed commit,
   while any images retained for revision history remain ready;
@@ -420,9 +420,10 @@ This is only the durable-inventory portion of acceptance. The migration Job's ex
 proved by the workflow run's `migrate` step, not by inventory. The complete maintenance run must
 still verify API behavior, real data and transformation values, identity/preferences, CORS, one
 API-triggered JobRun, both authenticated WebSocket cycles, CLI/MCP semantic parity, the hosted
-Helper's tool catalogue (only `tutorial_api__list_tools`, `tutorial_api__call_tool`, skill `read`
-and Task controls, with the API listing its five read-only tools), and the four direct A2A
-questions with semantic tool evidence on both branches.
+Helper's tool catalogue (`tutorial_api__list_tools`, `tutorial_api__call_tool`, skill `read`, Task
+controls, with no personal-news tools), the briefing role's selected news extension,
+the API's five read-only tools, and role-specific direct A2A questions with semantic tool evidence
+on both branches.
 
 ## Verify the deployed market-refresh WebSocket
 
@@ -472,16 +473,17 @@ the real Yahoo-backed MetaTables.
 ## Agent evaluation model
 
 Use the same explicit model selection for every test that executes the Tutorial
-Helper, whether Tau runs locally or the request goes to the deployed agent on
+Agents, whether Tau runs locally or the request goes to a deployed Agent on
 `main` or `development`:
 
 ```text
 provider: openai-codex
-model: gpt-5.5
+model: gpt-5.6-luna
+thinking: medium
 ```
 
 For local Tau, set `TAU_LOCAL_PROVIDER=openai-codex` and
-`TAU_LOCAL_MODEL=gpt-5.5`. For deployed A2A verification, create the
+`TAU_LOCAL_MODEL=gpt-5.6-luna`. For deployed A2A verification, create the
 fresh branch-owned AgentSession with that same provider and model. Verify the
 pair against the live provider catalog and record it in the run evidence. If it
 is unavailable, stop that model-executing check; do not fall back to a provider
@@ -511,11 +513,59 @@ Use clean independent worktrees when practical:
 4. Rebuild and accept `main` at one exact commit.
 5. Run the cross-branch isolation checks.
 6. Record the Tau tool-catalog diagnostics and digest, confirm the released API advertises MCP,
-   then run the direct A2A suite independently in one fresh session per branch and require
+   then run the direct A2A suite independently in one fresh session per branch and role and require
    semantic `tutorial_api__call_tool` calls naming `tutorial_*` tools.
 7. Record Gates A through F and the cold-rebuild evidence.
 
 Evidence from one branch never satisfies the other.
+
+## Personal briefing acceptance (checkpoint 11)
+
+First run the source checks (`pytest`, Ruff and strict MkDocs) and the Vite build, Vitest and
+Playwright checks. `test_personal_news.py` tests data minimization, missing/denied/deleted keys,
+invalid delegation, cancellation, redirects, provider errors and oversized/reflected results.
+`test_tutorial_mcp.py` exercises the actual ASGI MCP mount/lifespan and local authentication with a
+test platform. These are code checks, never live integration receipts.
+
+For the real hosted run, independently in each branch's Environment:
+
+1. Validate the exact workflow with Main Sequence, including declared access and the MCP application
+   reference. Confirm the Environment's compatible MetaTables API before pushing. An authorized
+   admin's push must apply requester delegation. Record the immutable commit and ordered migration,
+   API, and both Agent deployment receipts; a `valid: true` response alone deploys nothing.
+2. Resolve the replacement `tutorial_api` release after the approved key migration. Require one
+   branch-matched FastAPI release, active MCP metadata, and working direct authenticated MCP
+   discovery. Rebind the development Vite consumer's UID/URL before publishing it. Verify the
+   host's platform-request bridge permits only the required form operations.
+3. In a fresh briefing Agent A2A session, inspect the effective catalogue: only the selected
+   `personal_briefing` extension and its two native tools, the approved
+   `tutorial_api__list_tools`/`tutorial_api__call_tool` wrappers, scoped skill read and protocol
+   controls, with no general coding tools. The API separately advertises five read-only tools.
+   Verify the Helper separately: it selects `tutorial_tools`, which adds no native tools in
+   hosted mode, and has no personal-news pair.
+   Call the application catalog, access-context and snapshot tools. Confirm caller and requester
+   are distinct where delegated and the branch/Environment matches this session. Check missing
+   authentication, disallowed Origin, unsupported symbol, and missing/stale market data separately.
+4. Use two authorized ordinary test users, not two admin sessions. Start with no personal news
+   connection. The Market Briefing Assistant must direct each person to the Vite form and must not ask for the key.
+   Each person enters their own valid Finnhub key into that form. Record only status/identities;
+   never retain submitted values or network captures containing them.
+5. Ask for a briefing. Require semantic native-news and application-MCP calls and a direct
+   non-empty A2A answer with observations, timestamp, source attribution and no fabricated
+   ETF/news causality. Inspect sanitized results/history for values. A metadata-only “connected”
+   result is not provider success. Verify that one person's conversation/state cannot select the
+   other's Secret and that another branch cannot reach this Environment's connection.
+6. With explicit authority over designated test Secrets, test rotation, deletion, invalid provider
+   keys and revoked access. Revoke a shared grant on a non-creator test object when testing read
+   denial: creators retain access. Test an ended delegation and ensure there is no workload retry.
+   Never mutate an unrelated user's Secret. Record absence of a suitable test principal/object as
+   a blocked check, not a pass. The teardown runner does not own personal news Secrets and must
+   not delete them with tutorial workloads.
+
+Record each result with branch, commit, versions, exact public target IDs, timestamp and sanitized
+evidence. Both branches now pin compatible Tau releases with per-Agent resource selection;
+main retains stable-only dependency resolution. Do not claim two-branch completion from a
+development result. A local TAU refusal proves only the no-requester guard, not hosted delegation.
 
 ## CI policy
 
@@ -524,3 +574,25 @@ receive live platform credentials and cannot satisfy any live checkpoint. A host
 workflow must use an isolated, explicitly authorized backend, require manual dispatch, retain its
 evidence artifact, and enforce the same three confirmations. Do not schedule destructive tests
 against a shared environment.
+
+## Multiple-Agent inventory and role-only cleanup
+
+Schema 7 inventories durable Agents as well as releases. Agents share api/tau/main.py, so the
+adapter reads the branch's public workflow_runs and follows exact deployment targets to prove
+resource-key bindings. It refuses missing or ambiguous evidence; it never chooses a display name
+or treats a shared source path as identity. Backend history is bounded: if the necessary binding
+is not exposed, stop and obtain current authoritative evidence, not a guessed deletion target.
+
+Use helper or briefing for role-only plans, agent for both, or deployments/full for the broader
+existing scopes. Role-only plans retain the other Agent and shared images. All plans retain the
+same exact-UID, branch, clean-worktree, active-run and hash confirmation gates. An Agent's release
+must disappear before deleting a remaining durable identity; a changed binding stops deletion.
+Re-inventory before claiming cleanup. Old schema plans cannot be replayed.
+
+Inventory of an already-unbound Agent with no public branch attribution cannot prove its owner;
+never guess from its name. Such an orphan needs authoritative ownership evidence and is not an
+automatic cleanup target.
+
+After deployment, verify both keys on each branch: selected prompt/skills/extensions, catalogues
+and direct A2A answers with GPT 5.6 Luna. Local Tau loads the whole workspace and cannot prove
+hosted selection. The Helper must lack the news pair; only the briefing Agent receives it.

@@ -39,16 +39,15 @@ uv run --group docs mkdocs build --strict
 - In a shell, the `mainsequence-tutorial-helper` CLI reads the same documentation service as the
   Helper's tools.
 
-## The Tutorial Helper
+## The tutorial Agents
 
-This repository also deploys the MainSequence Tutorial Helper. Its runtime instructions are
-`.tau/SYSTEM.md`, and its teaching workflow is `.agents/skills/tutorial-guidance/SKILL.md`; this
-file is for developers. Tau loads this file into the Agent's context too, so keep it short and
-never put runtime-only instructions here.
+The Helper teaches the learning path; MainSequence Market Briefing Assistant owns the
+requester-bound news exercise. Their runtime skills and prompts live in .tau/skills/ and
+.tau/system_prompts/. This root file and .agents/ are development guidance, not runtime context.
 
-- Its tools are the tutorial API's MCP catalogue (`src/mainsequence_sdk_tutorial/tutorial_mcp.py`),
-  reached as `tutorial_api__list_tools` and `tutorial_api__call_tool`. Add any new Helper operation
-  there, over the same services as the HTTP routes.
-- Keep `TAU_EXCLUDE_BASE_TOOLS` and `TAU_EXCLUDE_MAINSEQUENCE_MCP` set to `true` in its workflow
-  `env_vars`. `.tau/extensions/tutorial_tools/extension.py` registers tools only when Tau runs
-  locally.
+- Keep both roles in the single workflow with distinct stable keys, cards and runtime_resources.
+- Both use the approved tutorial API MCP catalogue, discovered through tutorial_api__list_tools
+  and called with tutorial_api__call_tool. Only the briefing role selects personal_briefing.
+- Keep both TAU_EXCLUDE_BASE_TOOLS and TAU_EXCLUDE_MAINSEQUENCE_MCP true. Do not enable
+  development resources for these non-coding Agents. Selections are not security sandboxes.
+- Keep mainsequence-tutorial-helper as the person's terminal adapter to the shared lookup service.

@@ -10,7 +10,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 
 class InventoryScope(StrEnum):
@@ -19,6 +19,7 @@ class InventoryScope(StrEnum):
 
 
 class ResourceKind(StrEnum):
+    AGENT = "agent"
     RESOURCE_RELEASE = "resource_release"
     JOB = "job"
     CODE_REPOSITORY_IMAGE = "code_repository_image"
@@ -36,6 +37,8 @@ class Component(StrEnum):
 
 
 class TeardownProfile(StrEnum):
+    HELPER = "helper"
+    BRIEFING = "briefing"
     API = "api"
     UNDECLARED_RELEASES = "undeclared-releases"
     PIPELINE = "pipeline"

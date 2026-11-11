@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from mainsequence_sdk_tutorial.contracts import MARKET_BRIEFING_AGENT_KEY, TUTORIAL_HELPER_KEY
+
 from .models import (
     SCHEMA_VERSION,
     Component,
@@ -18,6 +20,8 @@ from .models import (
 )
 
 PROFILE_COMPONENTS: dict[TeardownProfile, frozenset[Component]] = {
+    TeardownProfile.HELPER: frozenset({Component.AGENT}),
+    TeardownProfile.BRIEFING: frozenset({Component.AGENT}),
     TeardownProfile.API: frozenset({Component.API}),
     TeardownProfile.UNDECLARED_RELEASES: frozenset({Component.UNDECLARED_RELEASE}),
     TeardownProfile.PIPELINE: frozenset({Component.PIPELINE}),
@@ -39,6 +43,7 @@ PROFILE_COMPONENTS: dict[TeardownProfile, frozenset[Component]] = {
 
 KIND_PRIORITY = {
     ResourceKind.RESOURCE_RELEASE: 0,
+    ResourceKind.AGENT: 10,
     ResourceKind.JOB: 20,
     ResourceKind.CODE_REPOSITORY_IMAGE: 30,
     ResourceKind.META_TABLE: 40,
@@ -62,6 +67,12 @@ def _validate_inventory(inventory: Inventory) -> None:
         if resource.uid in seen:
             raise ValueError(f"Inventory contains duplicate resource UID {resource.uid}.")
         seen.add(resource.uid)
+        if resource.kind is ResourceKind.AGENT and (
+            not resource.metadata.get("runtime_release_uid")
+            or resource.metadata.get("workflow_key")
+            not in {TUTORIAL_HELPER_KEY, MARKET_BRIEFING_AGENT_KEY}
+        ):
+            raise ValueError("Agent cleanup requires an exact declared role and runtime binding.")
         if resource.kind is ResourceKind.META_TABLE:
             if inventory.scope is InventoryScope.DEPLOYMENTS:
                 raise ValueError("Deployment-only inventory cannot contain table resources.")
@@ -132,6 +143,12 @@ def build_teardown_plan(inventory: Inventory, profile: TeardownProfile) -> Teard
     selected = [
         resource for resource in inventory.resources if resource.component in selected_components
     ]
+    agent_key = {
+        TeardownProfile.HELPER: TUTORIAL_HELPER_KEY,
+        TeardownProfile.BRIEFING: MARKET_BRIEFING_AGENT_KEY,
+    }.get(profile)
+    if agent_key:
+        selected = [item for item in selected if item.metadata.get("workflow_key") == agent_key]
     ordered = _ordered(selected)
     actions = tuple(
         PlanAction(

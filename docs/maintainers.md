@@ -1,9 +1,8 @@
 # Maintainer guide
 
 This page holds the working rules for people and coding agents who change this CodeRepository. It
-is not part of the beginner's path. `AGENTS.md` keeps only a short summary, because Tau loads that
-file into the Tutorial Helper's context; the Helper's own runtime instructions are
-`.tau/SYSTEM.md`.
+is not part of the beginner's path. `AGENTS.md` keeps only a short summary, while deployed instructions live only under `.tau/`. Each Agent selects its own prompt,
+skills and extensions.
 
 ## Scope of the CodeRepository
 
@@ -48,7 +47,8 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
   `tutorial_api`, the Helper's MCP tool prefix, which must match `^[a-z][a-z0-9_]{0,39}$`. That push
   re-created the API release with a new UID, URL and workload User. Assign that API User its
   namespace `data_writer` role with the helper below, and let consumers name the API by repository and key,
-  never by UID. Keep `tutorial_api` stable.
+  never by UID. Keep `tutorial_api` stable. The development frontend names this branch's release,
+  never main's.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
   `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
   `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.
@@ -92,22 +92,25 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
   copied SDK `api_surfaces` skill documents this installation, requester-bound calls, and
   `install_mcp`; `request.state` identity is only its projection, never a separate resolver.
 
-## The Tutorial Helper's tools
+## The two tutorial Agents
 
-- The Helper's tools are the tutorial API's read-only MCP catalogue
-  (`src/mainsequence_sdk_tutorial/tutorial_mcp.py`), which it discovers with
-  `tutorial_api__list_tools` and runs with `tutorial_api__call_tool`. In a shell or manual
-  workflow, the installed `mainsequence-tutorial-helper` CLI reads the same lookup service. Do not
-  call both for one answer unless the task explicitly requires cross-verification.
-- The deployed Helper has no tools of its own. Keep `TAU_EXCLUDE_BASE_TOOLS` and
-  `TAU_EXCLUDE_MAINSEQUENCE_MCP` set to `true` in its workflow `env_vars`, and add any new Helper
-  operation to the API's MCP catalogue, over the same services as the HTTP routes.
-- MCP tools never accept an identity, UID, token or Environment argument, and their errors never
-  quote submitted values.
-- `.tau/extensions/tutorial_tools/extension.py` registers the three documentation tools only when
-  Tau runs locally, where application MCP is unavailable; it registers nothing hosted.
-- Runtime behavior belongs in `.tau/SYSTEM.md` and the `tutorial-guidance` skill, never in
-  `AGENTS.md`.
+Preserve tutorial-harness-agent as the Helper and tutorial-market-briefing-agent as the briefing
+role. Both use api/tau/main.py, but identity is branch plus workflow key, never source path or
+display name. Only the Helper uses .agents/agent_card.json; the briefing card is in spec.agent_card.
+
+Runtime skills live under .tau/skills and selected prompts under .tau/system_prompts.
+Shared .tau/AGENTS.md rules apply to both. Root AGENTS.md and .agents skills are for developers.
+
+Both exclude base coding tools and central platform MCP. Both register the approved tutorial API
+catalogue; that registration does not filter individual methods or grant permissions.
+The Helper selects tutorial_tools (local-only documentation registration), with no delegation.
+Only the briefing role selects personal_briefing and acts_for_requester. Keep delegation required,
+no personal Secret grant on either workload, and no key in chat, arguments, results or logs.
+The Vite form stores the person's key. The trusted native tool reads and uses it in the same turn.
+
+The single execution graph deploys each role after the API, migration and data prerequisites.
+Verify each role independently with GPT 5.6 Luna. Local Tau loads every .tau resource, so hosted
+selection and requester-bound access require real platform evidence.
 
 ## Live maintenance
 

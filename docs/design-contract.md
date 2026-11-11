@@ -26,13 +26,13 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The dependency refresh on 2026-10-21 selects these exact published packages.
+The dependency refresh on 2026-11-11 selects these exact published packages.
 These are dependency targets, not new live-verification receipts:
 
 | Branch | Main Sequence SDK | Tau SDK | MetaTables |
 | --- | --- | --- | --- |
-| main | 9.0.30 | 2.0.23 | 0.1.52 |
-| development | 9.0.31.dev75 | 2.0.23.dev75 | 0.1.52 |
+| main | 9.0.40 | 2.0.33 | 0.1.52 |
+| development | 9.0.40.dev91 | 2.0.33.dev96 | 0.1.52 |
 
 MetaTables 0.1.52 requires `mainsequence>=9.0.29,<10`; both selected SDK versions satisfy
 that range. Keep development SDKs on published `.dev` releases and main SDKs on stable
@@ -206,7 +206,7 @@ contract. Before the complete maintenance run can pass, perform one full cold re
 `development` and one of `main`, then re-run the cross-branch, consumer, JobRun, and agent gates.
 Repeated full rebuilds are not a substitute for resuming the exact interrupted durable operation.
 
-Inventory schema 6 seals coverage as `full` or `deployments`. Full inventory includes both live
+Inventory schema 7 seals coverage as `full` or `deployments`. Full inventory includes both live
 platform and MetaTables discovery and fails if either is unavailable. Explicit deployment-only
 inventory skips table discovery, records data as not checked, permits only non-data teardown
 profiles, and cannot pass complete rebuilt-tutorial acceptance. The runner re-derives the exact
@@ -289,21 +289,24 @@ Routine runs must not refresh an already matching managed tree as a startup ritu
 
 ## Tutorial Helper Harness Agent contract
 
-The final application surface is a repository-backed Harness Agent named `MainSequence Tutorial
-Helper`. Its scope is deliberately narrow: guide a beginner through this repository's one
+The repository-backed teaching surface is a Harness Agent named `MainSequence Tutorial
+Helper`. A separate Market Briefing Assistant handles the personal-news exercise. The Helper's
+scope is deliberately narrow: guide a beginner through this repository's one
 continuous tutorial. It is not a general platform-support agent, financial adviser, or autonomous
 operator.
 
 The repository-owned source artifacts are:
 
 - `.agents/agent_card.json`, containing the stable human-facing definition;
-- `.agents/skills/tutorial-guidance/SKILL.md`, containing the teaching and retrieval workflow;
-- `AGENTS.md`, the developer rules, which Tau also loads into the Helper's context, so it stays
-  short and holds no runtime-only instructions; and
+- `.tau/skills/tutorial-guidance/SKILL.md`, containing the teaching and retrieval workflow;
+- `AGENTS.md`, short developer rules, not the deployed non-coding Agents' runtime context;
 - `pyproject.toml` and `uv.lock`, selecting the installed `ms-tau-sdk` runtime;
 - `api/tau/main.py`, exposing the workspace Harness Agent application;
-- `.tau/SYSTEM.md`, the Tutorial Helper's system prompt, which replaces Tau's packaged
-  general prompt;
+- `.tau/system_prompts/tutorial-helper.md`, selected as the hosted Helper's system prompt;
+- `.tau/system_prompts/market-briefing.md` and `.tau/skills/market-briefing/SKILL.md`,
+  selected only for the briefing role;
+- `.tau/AGENTS.md`, shared runtime rules, and `.tau/SYSTEM.md`, the combined local-development
+  fallback, which is not proof of hosted per-Agent selection;
 - `src/mainsequence_sdk_tutorial/tutorial_mcp.py`, the tutorial API's read-only MCP tool
   catalogue, which `api/tutorial_api/main.py` serves at `/mcp`;
 - `.tau/extensions/tutorial_tools/extension.py`, registering the documentation tools in a local
@@ -376,33 +379,19 @@ application at runtime; they are not listed as source-card skills. Neither the s
 nor the tools select a CodeRepositoryBranch or Organization Environment. The deployed Harness
 Agent derives that context from its persisted CodeRepositoryBranch.
 
-The Harness Agent release is repository-managed. Each CodeRepositoryBranch first receives a push
-containing `api/tau/main.py` so Main Sequence indexes that path for the exact commit. Its direct
-workflow file, `.mainsequence/workflows/tutorial-releases.yaml`, then uses workflow API `3.0.0`
-and declares
-exactly one `kind: harness_agent` with that `source_path` and an explicit provider, model, and
-thinking level. The workflow contains no platform UID. The Helper declares
-`mcp_applications: [{resource: tutorial_api}]`, view access to `tutorial_api`,
-`acts_for_requester: true`, and `TAU_EXCLUDE_BASE_TOOLS` and `TAU_EXCLUDE_MAINSEQUENCE_MCP` set to
-`true`. Its model therefore sees only `tutorial_api__list_tools`, `tutorial_api__call_tool`,
-Tau's skill-scoped `read`, and the A2A Task controls. Only an Organization administrator's push
-can turn on `acts_for_requester`; with it, a call serves the person in the turn with that person's
-ordinary permissions. The API declares `mcp_enabled: true` and view access to the Helper. Main Sequence resolves the indexed source and
-creates and binds the Agent identity
-and Harness Agent release for the branch whose repository event applies the file. `main` and
-`development` therefore deploy independent helpers even though both use the same source card and
-display name. The declaration enables automatic deployment and accepts every pushed commit;
-repository processing builds the ordinary exact-commit project image in the helper's own
-`agent_image` step, waits for `deploy_api` after migration and market population, creates an immutable release revision, deploys
-it, and activates it after readiness succeeds.
-Learner documentation links to [Main Sequence](https://main-sequence.app) only as the place to use
-the verified deployed helper. It must not depend on screenshots or changeable interface navigation;
-deployment remains repository-managed.
+The single repository workflow declares exactly two UID-free harness_agent resources:
+tutorial-harness-agent (Helper) and tutorial-market-briefing-agent (briefing). Both use api/tau/main.py,
+explicit openai-codex/gpt-5.6-luna/medium defaults, automatic deployment and the approved API MCP.
+Each declares runtime_resources for its .tau prompt, runtime skills and extension entries.
+The Helper selects tutorial-guidance and tutorial_tools, without requester delegation. The
+briefing role selects market-briefing and personal_briefing with acts_for_requester true.
+Both exclude coding tools and central platform MCP. The Helper's default card and the briefing
+role's inline card are distinct. Source-path or display-name matching is never Agent identity.
 
-The workflow declaration and source card have different jobs. The source card states what the
-helper truthfully does. The workflow states how the branch-owned helper is built, released, and
-kept current. A valid file and successful workflow application prove configuration; the resulting
-agent deployment run and runtime A2A Agent Card prove availability.
+A selection governs model-facing resources, not a security sandbox. Each workload's grants
+and verified requester delegation authorize operations independently. The shared API catalogue
+remains available to both; it is not a per-method allowlist. Personal-news keys stay inside
+trusted extension calls. Runtime skills live under .tau/skills; .agents guidance is development-only.
 
 ## Canonical product and identity contract
 
@@ -1081,7 +1070,7 @@ portion required for the product and links advanced detail outside the required 
 | 7 | Command Center connection | Local Debug Direct receives the API's `401`; after release, Backend Proxy in the actual frontend discovers and executes all three query operations |
 | 8 | Revision, image, deployment migration Job, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, migration JobRun, successful API-triggered run, resources, and the single FastAPI release; the migration JobRun succeeded before both deployments; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches, explicit separate MetaTables connections, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; verified distinct DataSources before profile/market isolation claims; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change |
-| 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and the tutorial API's MCP tools | CLI and the three strict MCP documentation tools return equivalent canonical evidence; the hosted runtime lists only the `tutorial_api` tools, skill `read`, and Task controls, with no project extension tools or loading errors; deployed helper answers through semantic tool calls without claiming documentation is live state |
+| 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and the tutorial API's MCP tools | CLI and the three strict MCP documentation tools return equivalent canonical evidence; the hosted runtime lists the `tutorial_api` tools, skill `read`, Task controls, and no personal-news tools; the separately selected briefing runtime exposes checkpoint 11's personal-news pair, with no loading errors; deployed helper answers through semantic tool calls without claiming documentation is live state |
 
 ## Verification gates
 
@@ -1177,65 +1166,81 @@ without Gates B through F, all of which require the configured backend or deploy
 - terms and transitions are understandable without access to internal systems;
 - no wording implies that liveness proves data access or that volatility predicts returns.
 
-### Gate F — Harness Agent surface
+### Gate F — both Harness Agent roles on both branches
 
-- the source card parses and references only existing CodeRepository-owned skills;
-- every advertised capability is supported by the tutorial-guidance skill, shared lookup service,
-  lookup CLI, and the tutorial API's MCP catalogue;
-- checkpoint listing is contiguous from 0 through 10;
-- CLI `show` and MCP `tutorial_get_checkpoint` return the complete requested checkpoint, while CLI
-  `search` and MCP `tutorial_search` return bounded source excerpts with equivalent structured
-  fields;
-- retrieval remains read-only and does not import platform clients or inspect credentials;
-- `api/tutorial_api/main.py` installs `install_mcp` after request identity, and `tools/list`
-  returns exactly `tutorial_list_checkpoints`, `tutorial_get_checkpoint`, `tutorial_search`,
-  `get_access_context`, and `get_market_snapshot`, all read-only with strict input schemas;
-- `.tau/extensions/tutorial_tools/extension.py` imports shared application logic by package name,
-  never mutates `sys.path`, registers nothing in a hosted runtime, and in a local Tau session
-  registers exactly the three documentation tools with strict schemas and parallel execution;
-- `pyproject.toml` and `uv.lock` contain the resolved `ms-tau-sdk` distribution,
-  `.agents/skills/ms_tau_sdk/PINNED_FROM.txt` records that same version, and `api/tau/main.py`
-  exposes `ms_tau_sdk.create_app`;
-- the first push indexes that Tau entrypoint for the exact branch;
-- the branch workflow passes live validation at API `3.0.0`, declares exactly one
-  UID-free `harness_agent` with `source_path`, `llm_provider`, `llm_model`, and `llm_thinking`, and
-  enables automatic deployment;
-- that Agent declares `acts_for_requester: true`, `mcp_applications: [{resource: tutorial_api}]`,
-  view access to `tutorial_api`, and both `TAU_EXCLUDE_*` variables, and the API declares
-  `mcp_enabled: true`; the released API advertises its MCP connection;
-- repository processing successfully applies that declaration and its resulting agent deployment
-  run reaches a successful terminal state for the expected commit;
-- a later push creates and activates a new Harness Agent release revision whose commit equals
-  that later Git commit, after its migration and market-population JobRuns and API deployment succeeded;
-- the deployed runtime Agent Card reflects the repository source skill while adding only
-  runtime-owned interfaces, security, and capabilities;
-- runtime diagnostics report extensions enabled, zero project tools, zero extension errors, and a
-  recorded deterministic tool-catalog digest; the effective catalogue is
-  `tutorial_api__list_tools`, `tutorial_api__call_tool`, the skill-scoped `read`, and the A2A
-  Task controls, and `tutorial_api__list_tools` returns the five-tool catalogue;
-- one fresh branch-owned AgentSession is the shared conversation context for the branch's
-  representative learner questions;
-- each question uses direct A2A session communication and returns a direct, non-empty answer from
-  the relevant retrieved checkpoint, with semantic `tutorial_api__call_tool` evidence naming a
-  `tutorial_*` tool rather than a generic shell command; caller-managed asynchronous task handles, task polling, and task
-  completion alone are not accepted as answer evidence, even if the runtime keeps internal durable
-  execution records;
-- invalid negative checkpoint numbers, empty search queries, out-of-range limits, and additional
-  input fields are rejected;
-- the helper clearly distinguishes documented behavior, the tutorial API answering now, and
-  release or DeploymentRun state that its tools cannot observe;
-- a learner's request for current branch deployment state authorizes the helper's own live check:
-  a `get_access_context` call whose result names the answering branch, reported with the time of
-  inspection. The helper says that release and DeploymentRun state are outside its tools, never
-  guesses them, never asks the learner to paste discoverable UIDs, never constructs a runtime
-  hostname, and never substitutes a local URL for the deployed service.
-- a session with platform access that inspects a branch-owned release or DeploymentRun first
-  resolves the current CodeRepositoryBranch and uses its exact UID as the filter; same-named
-  resources from another branch, Organization-wide ordering, and the first search result are
-  never accepted as branch identity.
-- a live-state answer reports what was observed at the time of inspection. A generic
-  explanation, a guess such as "likely", or skipping the live check the helper can perform fails
-  this gate.
+- Discover one durable Agent and bound release for each canonical workflow key on each branch.
+  Verify repository, Environment, card, exact commit and successful DeploymentRun independently.
+- Validate the one workflow at API 3.0.0, with distinct cards, runtime_resources and automatic
+  deployment, and prove a later eligible commit updates both roles after migration/data/API.
+- Verify the selected prompt, skill and extension in each hosted session, not only source files:
+  Helper = tutorial-guidance/tutorial_tools, briefing = market-briefing/personal_briefing.
+- The hosted Helper has no native personal-news tools. The briefing role has exactly the native
+  tutorial_news_connection and tutorial_personal_news pair. Both have the approved application's
+  list/call wrappers, skill-scoped reader and protocol controls, not shell/editing/platform MCP.
+  Verify actual catalogues, errors and digests; do not infer these from cards.
+- Use direct A2A Messages, with a fresh conversation for each role and branch, and GPT 5.6 Luna.
+  Verify documentation retrieval, beginner answers, current-state honesty and branch isolation.
+- The Helper cannot use news tools. The briefing role refuses absent or ended requester access
+  without falling back to workload identity. Prove the two-person Secret isolation cases in
+  checkpoint 11 without exposing values.
+- Source regression tests, local combined Tau, successful deployment and inventory counts never
+  substitute for the hosted resource-selection and semantic tool-call evidence.
+- The runner must inventory exact role keys, each durable Agent and its bound release.
+  Teardown plans preserve unrelated Agents and shared images in role-only profiles.
+
+## Personal briefing contract — checkpoint 11
+
+The single learner path now ends with a personal market briefing. The application's MCP catalogue
+on authenticated `POST /mcp` provides `get_access_context` and `get_market_snapshot` beside the
+three documentation tools, which keep their lookup-only semantics. Two native TAU tools
+(`tutorial_news_connection`, `tutorial_personal_news`) handle the person's news connection. In a
+hosted session, extension diagnostics report one selected project extension and exactly these two
+project tools, because `tutorial_tools` registers nothing there, plus the registered application's
+`tutorial_api__list_tools`/`tutorial_api__call_tool` wrappers.
+
+The personal-news pair belongs only to the Market Briefing Assistant, alongside the shared API MCP
+tools. It cannot move into the API: a requester-bound call tells the API who the person is, but
+the SDK gives the API no way to read that person's Secret with their delegation
+(`reads_as_caller()` refuses requester-bound calls), and the API's own workload has no grant on
+personal Secrets. Only the Agent's turn holds the delegation that `platform_client` uses.
+
+The existing single workflow declares `tutorial_api` with `mcp_enabled`, and the briefing Agent with
+admin-approved `acts_for_requester` and a same-file `mcp_applications` reference. Agent deployment
+depends on API deployment and its own prepared image; API deployment remains migration-gated.
+The approved change from `tutorial-fastapi-release` to `tutorial_api` is a real release-binding
+migration, not a cosmetic name edit: resolve the replacement development release and update the
+Vite consumer before publishing it. Subsequent changes keep that key stable.
+
+Authorization has three distinct boundaries:
+
+1. The platform authenticates the person using the Vite form. The host/Node proxy keeps platform
+   credentials out of page code. The application derives the Environment from the tutorial branch,
+   reads only exact Secret metadata, and submits a create or value-only rotation on user action.
+2. The API verifies its caller and optional requester. All admitted callers may read the same
+   published tutorial measurements through these tools; there are no MCP mutations or Secret
+   operations. The API does not forward a requester assertion to the platform.
+3. The TAU extension selects the Secret name from `current_requester().uid` and requires delegated
+   platform access. Every Secret read uses the current person's ordinary permissions, never a
+   model-supplied UID or workload fallback. The agent workload gets no personal-Secret grant.
+
+The extension calls only Finnhub's fixed general-news endpoint, sends the key in a header, rejects
+redirects, bounds time and response size, and returns only five article projections. It caches
+nothing across turns. Errors, details and logs contain no values or raw response objects. External
+headlines are untrusted data. The model receives business results; the trusted Python extension
+and runtime operators can access credentials. This is not a sandbox or protection from malicious
+repository code. Deployed general coding tools and the Main Sequence platform MCP are excluded
+through the runtime settings, not by claiming that prompt instructions remove them.
+
+Source checks and mocked transport tests are regression guards only. Hosted completion requires
+real FastAPI MCP discovery, a correct caller/requester/branch projection, two ordinary people with
+independent Secrets and fresh A2A sessions, a sourced briefing, and explicit denial/expiry and
+missing/deleted/invalid-key cases. No ordinary user must gain another user's connection from
+prompt input. Sharing and administrator access must be described accurately rather than assumed
+away. Local TAU deliberately refuses required delegation; a local pass never proves this gate.
+
+Both branches use version-matched Tau releases supporting per-Agent runtime_resources. The
+current dependency matrix is recorded above; every branch and role still requires independent
+hosted acceptance. Development-only package evidence never proves main is compatible.
 
 ## Blockers and issue candidates
 
@@ -1261,5 +1266,5 @@ Destructive cleanup exists only in the maintainer-facing integration procedure. 
 learner checkpoint or a capability the Tutorial Helper may perform without separate explicit
 maintenance authority.
 
-Those subjects may be referenced after checkpoint 10. They must not become optional branches or
+Those subjects may be referenced after checkpoint 11. They must not become optional branches or
 additional tutorials inside this one required learning path.

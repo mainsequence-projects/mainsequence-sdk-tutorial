@@ -30,7 +30,7 @@ def test_parser_keeps_complete_checkpoint_markdown() -> None:
 def test_canonical_tutorial_has_one_contiguous_path_through_agent_checkpoint() -> None:
     _, sections = load_sections(str(TUTORIAL_PATH))
 
-    assert [item["number"] for item in list_checkpoints(sections)] == list(range(11))
+    assert [item["number"] for item in list_checkpoints(sections)] == list(range(12))
     assert checkpoint_section(sections, 10).checkpoint_title == "turn the CodeRepository into your helper"
 
 

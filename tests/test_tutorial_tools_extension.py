@@ -168,7 +168,7 @@ def test_extension_tools_return_the_same_canonical_structured_evidence(
     )
 
     assert checkpoints.details["schema_version"] == "1"
-    assert [item["number"] for item in checkpoints.details["checkpoints"]] == list(range(11))
+    assert [item["number"] for item in checkpoints.details["checkpoints"]] == list(range(12))
     assert checkpoint.details["source"] == "docs/index.md"
     assert checkpoint.details["section"]["checkpoint"] == 10
     _, sections = load_sections(str(CODE_REPOSITORY_ROOT / "docs" / "index.md"))

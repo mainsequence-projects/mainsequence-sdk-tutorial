@@ -78,6 +78,7 @@ def _inventory(
             "MainSequence Tutorial Helper",
             {
                 "release_kind": "harness_agent",
+                "workflow_key": "tutorial-harness-agent",
                 "automatic_deployment": True,
                 "automatic_redeployment_tag_regex": None,
             },
@@ -94,6 +95,20 @@ def _inventory(
             },
         ),
     ]
+    resources.extend([
+        _resource(
+            "briefing-release", ResourceKind.RESOURCE_RELEASE, Component.AGENT,
+            "MainSequence Market Briefing Assistant",
+            {"release_kind": "harness_agent", "workflow_key": "tutorial-market-briefing-agent",
+             "automatic_deployment": True, "automatic_redeployment_tag_regex": None},
+        ),
+        _resource("helper-identity", ResourceKind.AGENT, Component.AGENT, "Helper",
+                  {"workflow_key": "tutorial-harness-agent",
+                   "runtime_release_uid": "tutorial-harness-agent-release"}),
+        _resource("briefing-identity", ResourceKind.AGENT, Component.AGENT, "Briefing",
+                  {"workflow_key": "tutorial-market-briefing-agent",
+                   "runtime_release_uid": "briefing-release"}),
+    ])
     if include_migration_job:
         resources.append(
             _resource(

@@ -43,8 +43,8 @@ are different things; knowing the Git branch does not choose that database.
 The local checkout is also enriched for coding agents:
 
 - `AGENTS.md` holds this CodeRepository's short developer rules. The longer maintainer rules live in
-  the [maintainer guide](maintainers.md). The Tutorial Helper reads `AGENTS.md` too, so its own
-  runtime instructions live separately, in `.tau/SYSTEM.md`.
+  the [maintainer guide](maintainers.md). Deployed non-coding Agents use the runtime instructions
+  selected from `.tau/`; they do not load this development guidance.
 - `.agents/skills/mainsequence/` contains the SDK-owned Main Sequence procedures for CodeRepository
   execution, FastAPI releases, Jobs, access control, A2A, and maintenance. Its `PINNED_FROM.txt`
   records the SDK version that supplied them.
@@ -210,8 +210,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This branch pins `mainsequence-metatable` `0.1.52`; its Environment needs a compatible MetaTables
-service. The `metatables` client and the local API it starts come from that one installed
+This branch pins `mainsequence-metatable` `0.1.52`, compatible with its development SDK.
+The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -780,8 +780,10 @@ select another branch or Environment. If the Git source is not registered, the r
 `git-unregistered`; if the branch has no Environment, it says `unavailable` instead of inventing
 one.
 
-The local browser-facing contract declares no secret fields. The API process uses the CodeRepository SDK
-session from `.env`; those credentials are never sent to the browser.
+The local browser-facing contract declares no secret fields. The API process uses the SDK's saved
+login for its own platform operations; those credentials are never sent to the browser. Use the
+account and backend selected during setup. Loading old exported credentials from `.env` can select
+a different account, so these commands use the saved login without that override.
 
 ### See how the same API becomes personal
 
@@ -977,8 +979,6 @@ saved application design, so the same permissions can be checked again on each p
     resources:
     - key: tutorial-market-pipeline-job
       policy: runner
-    - key: tutorial-harness-agent
-      policy: viewer
   spec:
     mcp_enabled: true
     source_path: api/tutorial_api/main.py
@@ -987,11 +987,10 @@ saved application design, so the same permissions can be checked again on each p
 `access` sits beside `spec`, not inside it. `branch: reader` allows read-only inspection of the
 API's own branch. The `MetaTables` entry lets its workload reach that repository's service in the
 same Organization Environment. The Job's `runner` policy allows it to start and stop runs of the named market Job;
-it does not grant edit access to the whole branch. The Tutorial Helper's `viewer` policy permits
-inspection of that Agent and its Tasks, not changes to its configuration. `mcp_enabled: true` says that the API also
+it does not grant edit access to the whole branch. `mcp_enabled: true` says that the API also
 serves MCP tools, which checkpoint 10 explains. The pipeline and migration Job also declare
 MetaTables service access. The Tutorial Helper declares read-only access to its own branch and
-a `user` policy on the tutorial API, allowing its MCP calls without granting API maintenance.
+the tutorial API; the API grant lets it reach that application's MCP tools.
 
 The Environment comes from the branch; `MetaTables` must be the actual, case-sensitive repository
 name available there. Separately, that service resolves the **DataSource**, the storage holding
@@ -1153,10 +1152,7 @@ Each branch version contains one application release declaration:
     resources:
     - key: tutorial-market-pipeline-job
       policy: runner
-    - key: tutorial-harness-agent
-      policy: viewer
   spec:
-    mcp_enabled: true
     source_path: api/tutorial_api/main.py
     min_scale: 0
     timeout_seconds: 600
@@ -1208,7 +1204,7 @@ Pushing a valid workflow creates or updates what it declares, and each declarati
 created. When a push of the branch's newest commit no longer declares a release or Job, because
 its declaration or its whole file was removed, the platform deletes that release or Job. Renaming
 the file or a `key` deletes the old one and creates a new one with a new UID and URL, so keep both
-names stable. The Tutorial Helper is the one exception: its Agent stays as long as some workflow
+names stable. An Agent is the exception: its durable identity stays as long as some workflow
 file of the branch declares it. This tutorial renamed one key, once: the API's key changed from
 `tutorial-fastapi-release` to `tutorial_api`, because it also names the helper's MCP tools and
 such a name cannot contain hyphens. That change created a new API release with a new UID, URL,
@@ -1385,7 +1381,7 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. This branch now uses the `0.1.52` client. Package installation
+system migrations before pushing. The tutorial now uses the `0.1.52` client. Package installation
 alone neither upgrades the hosted service nor creates this application's tables.
 
 <a id="give-the-tutorial-tables-an-owning-team"></a>
@@ -1812,154 +1808,87 @@ current.
 
 ## Checkpoint 10 — turn the CodeRepository into your helper
 
-The final goal is to make this CodeRepository useful as a beginner's tutorial helper. The helper does not
-replace the tutorial and it does not receive a magical private view of the platform. It reads the
-same version-controlled explanation that you do, retrieves the relevant checkpoint through small,
-read-only tools, and then explains that evidence in simpler language.
+A tool is a named operation an Agent can call with structured inputs. Our Helper reads the same
+canonical tutorial as you do; it explains concepts, results and the next step rather than
+running arbitrary terminal commands. In a terminal, `mainsequence-tutorial-helper` gives a person
+direct access to the same documentation service.
 
-Meet the five pieces:
+### One application, different responsibilities
 
-| Piece | Plain-language meaning |
-|---|---|
-| Shared lookup service | The one Python implementation that reads and searches this tutorial |
-| CLI | A command a person or terminal automation can run directly |
-| MCP tool | A typed operation the tutorial API offers the deployed agent in a chat or A2A session |
-| Skill | Instructions that tell the agent when and how to use those operations |
-| Source card | The repository's honest label describing the agent and its CodeRepository-owned skills |
+The finished tutorial declares two Agents in the same workflow:
 
-The CLI and the MCP tools are two doors into the same lookup service. The CLI is useful when you
-want to run a command and inspect its JSON yourself. An MCP tool is better for the deployed agent:
-its argument schema is explicit, its result contains structured fields, and the session records a
-meaningful tool name instead of hiding the action inside a generic shell command. Neither door is
-more powerful. Both only read this repository, and the agent still supplies the teaching judgment
-after reading the result.
-
-### Try the documentation CLI yourself
-
-List the complete learning path:
-
-```bash
-uv run mainsequence-tutorial-helper checkpoints --json
-```
-
-The response contains checkpoint numbers, titles, and document anchors. It contains no data rows,
-credentials, release status, or environment identifiers because the command did not inspect any
-of those things.
-
-Retrieve one complete checkpoint:
-
-```bash
-uv run mainsequence-tutorial-helper show 4 --json
-```
-
-The `section.markdown` value is the exact checkpoint the helper should read before explaining the
-two updaters. Search when you do not yet know the checkpoint:
-
-```bash
-uv run mainsequence-tutorial-helper search "automatic deployment" --json
-```
-
-Search returns ranked headings and short excerpts. It does not generate an answer. A coding agent
-can use the best match and then call `show` to retrieve the complete lesson before responding.
-
-Checkpoint proof: all three commands return `schema_version: "1"`, name `docs/index.md` as their
-source, and make no platform changes.
-
-### Give the deployed agent the tutorial API's MCP tools
-
-**MCP** (Model Context Protocol) is a standard way for an application to describe its tools and
-their inputs, so a client can discover and call them. MCP does not grant permission by itself.
-The tutorial API, the same FastAPI process that serves the HTTP routes, also serves MCP at
-authenticated `POST /mcp`. In `api/tutorial_api/main.py` the application installs request
-identity first and then calls `install_mcp` with the stateless JSON `MCPServer` application from
-`src/mainsequence_sdk_tutorial/tutorial_mcp.py`, built on the official MCP Python SDK 2.x. That
-order matters: only a verified caller from an allowed Origin reaches a tool. The MCP SDK's
-localhost-only DNS-rebinding check is turned off
-following the SDK hosting contract, because Main Sequence routes the release hostname and
-`install_mcp` still enforces authentication, POST-only admission, and the release's Origins.
-
-The catalogue holds five read-only operations:
-
-| Tool name | Input | What comes back |
+| Agent | Its job | Additional project tools |
 |---|---|---|
-| `tutorial_list_checkpoints` | No arguments | The ordered checkpoint map |
-| `tutorial_get_checkpoint` | An integer `checkpoint` | The complete Markdown for that checkpoint |
-| `tutorial_search` | A non-empty `query` and optional `limit` | Ranked headings and short excerpts |
-| `get_access_context` | No arguments | The verified caller, an optional verified requester, and the branch whose API answered |
-| `get_market_snapshot` | A `symbol`: `SPY`, `QQQ`, or `IWM` | The latest published measurement, or an explicit missing or stale status |
+| MainSequence Tutorial Helper | Teach checkpoints and explain expected results | No personal-news tools |
+| MainSequence Market Briefing Assistant | Explain measurements alongside your connected news | `tutorial_news_connection`, `tutorial_personal_news` |
 
-Each tool accepts only the fields shown in the table. The agent cannot supply a different file,
-User, CodeRepositoryBranch, or Organization Environment, and an invalid argument is refused
-without repeating its value. The documentation tools use the same code as the CLI, so a
-documentation correction changes both surfaces together. `get_market_snapshot` reads published
-observations; it never starts a Job.
-
-The helper reaches these tools as the API's MCP application. Its workflow names the API in
-`mcp_applications`, and Tau gives the model two tools for it: `tutorial_api__list_tools` returns
-the catalogue with each input schema, and `tutorial_api__call_tool` runs one tool by name with
-its arguments. The API's workflow key, `tutorial_api`, is that prefix. Declaring the application
-grants no access; the platform checks the helper's access on every call.
-
-The **caller** is the identity making a call. When the helper is serving you, the call can also
-carry **you as the requester**. `User.get_logged_user()` reads the caller and
-`User.get_requester()` reads that verified person when present; `get_access_context` shows both.
-No tool takes a user UID from a prompt or request body, and every caller reads the same published
-tutorial data.
-
-The deployed helper has no other project tools. Tau offers an application's MCP tools only when
-the platform hosts the runtime, so `.tau/extensions/tutorial_tools/extension.py` registers the
-three documentation tools under the same names only when Tau runs locally; a hosted helper
-registers none. `.tau/SYSTEM.md` tells the model how to use the tools. The source card does not
-list their schemas: the runtime reads them from the API when a conversation needs them.
+Meet the Helper first; checkpoint 11 explains the second role. They share repository code,
+dependencies and the exact-commit image. Each has its own Agent identity, runtime release,
+workload User and permissions. A second Agent is not a second repository or a second FastAPI API.
 
 ### Inspect the Harness Agent definition
 
-The CodeRepository owns these source files:
+Developer rules live in `AGENTS.md` and the [maintainer guide](maintainers.md). Deployed runtime
+behavior lives under `.tau/`, not in the development skills under `.agents/skills/`:
 
 ```text
-AGENTS.md
 .agents/agent_card.json
-.agents/skills/tutorial-guidance/SKILL.md
-.tau/SYSTEM.md
+.tau/AGENTS.md
+.tau/system_prompts/tutorial-helper.md
+.tau/system_prompts/market-briefing.md
+.tau/skills/tutorial-guidance/SKILL.md
+.tau/skills/market-briefing/SKILL.md
 .tau/extensions/tutorial_tools/extension.py
+.tau/extensions/personal_briefing/extension.py
 api/tau/main.py
-pyproject.toml
-uv.lock
-src/mainsequence_sdk_tutorial/tutorial_lookup.py
-src/mainsequence_sdk_tutorial/tutorial_helper_cli.py
-src/mainsequence_sdk_tutorial/tutorial_mcp.py
 ```
 
-`AGENTS.md` holds the short developer rules, and the [maintainer guide](maintainers.md) holds the
-longer ones. Tau loads `AGENTS.md` into the helper's context too, so it stays short and carries
-no runtime instructions. `.tau/SYSTEM.md` replaces Tau's general coding prompt with the helper's
-own instructions: its role, how it uses its tools, the bounded live check, and its identity
-rules. The CodeRepository-owned skill tells the helper to retrieve the relevant checkpoint,
-introduce the concept before the command, explain the expected result, and admit when
-documentation is not live evidence. In the deployed helper the skill selects the API's MCP
-tools; in a shell it selects the installed CLI. It does not call both just to read the same
-text. The source card advertises only the verified tutorial-guidance skill. Tool schemas,
-loaded-tool counts, diagnostics, and catalog digests belong to the runtime rather than the source
-card.
+The source card describes MainSequence Tutorial Helper in human language. The second Agent's
+card lives in its workflow `spec.agent_card`. Only one Agent of a branch may use the default
+`.agents/agent_card.json`. Cards describe capabilities; they do not install tools or grant access.
 
-The managed skills under `.agents/skills/mainsequence/` are different. They teach coding agents
-how to work with the platform, but they are not capabilities advertised by this CodeRepository's source
-card.
+Each declaration selects its own instructions with `runtime_resources`. This excerpt belongs to
+the existing `.mainsequence/workflows/tutorial-releases.yaml`, not another file:
 
-### Build and deploy the helper as a Harness Agent
-
-The helper runs from the same versioned workspace as the rest of the tutorial. Add the Harness
-Agent SDK to that workspace:
-
-```bash
-uv add ms-tau-sdk
-mainsequence code-repository sync --path .
+```yaml
+- key: tutorial-harness-agent
+  kind: harness_agent
+  acts_for_requester: false
+  access:
+    branch: reader
+    resources:
+    - key: tutorial_api
+      policy: user
+  spec:
+    source_path: api/tau/main.py
+    runtime_resources:
+      system_prompt: .tau/system_prompts/tutorial-helper.md
+      skills: [tutorial-guidance]
+      extensions: [tutorial_tools]
+    mcp_applications:
+    - resource: tutorial_api
+    # See the complete file for model, compute and automatic-deployment settings.
 ```
 
-The dependency is recorded in `pyproject.toml`, and `uv.lock` records the complete environment used
-to build the branch's project image. Because the dependencies changed, `sync` refreshes the lock,
-your environment, and `requirements.txt`; commit those files with the change. The repository
-exposes the SDK application through `api/tau/main.py`:
+`system_prompt` selects a Markdown file under `.tau/`. `skills` selects skill folder names.
+`extensions` selects complete extension entries: their tools and hooks load together.
+An omitted selection loads everything of that kind; an empty list loads none. Missing selections
+fail before a model turn. `.tau/AGENTS.md` is shared, so it contains only rules both roles follow.
+
+Both Agents use `TAU_EXCLUDE_BASE_TOOLS=true` and `TAU_EXCLUDE_MAINSEQUENCE_MCP=true`.
+General file editing, shell commands and central platform MCP are therefore absent; a
+skill-scoped reader and protocol-required Task controls remain. The tutorial API's shared
+catalogue supplies `tutorial_api__list_tools` and `tutorial_api__call_tool`: three documentation
+operations plus `get_access_context` and `get_market_snapshot`. The Helper is not secretly
+limited to only the three documentation methods. It cannot start a Job through this catalogue.
+
+A resource selection controls what is loaded, not what trusted Python code could do.
+Permissions are separate. The Helper calls the approved API with its own workload grants and
+does not act with your permissions. The briefing Agent's personal delegation is explained next.
+
+### Build and deploy both roles
+
+`api/tau/main.py` exports the SDK's application:
 
 ```python
 from ms_tau_sdk import create_app
@@ -1967,16 +1896,96 @@ from ms_tau_sdk import create_app
 app = create_app()
 ```
 
-Commit and push this entrypoint first. Main Sequence indexes it as a branch-owned FastAPI resource
-for that exact commit. The Harness Agent declaration names the repository path; Main Sequence resolves the
-matching indexed resource. Generated resource, Agent, release, image, and deployment UIDs are
-results of reconciliation and never belong in the workflow file.
+After changing dependencies, run:
 
-The versioned deployment intent lives beside the branch's Job and application API in
-`.mainsequence/workflows/tutorial-releases.yaml`:
+```bash
+mainsequence code-repository sync --path .
+```
+
+Commit `pyproject.toml`, `uv.lock`, `requirements.txt`, prompts, skills and the workflow together,
+validate the workflow against this branch's backend template, then `git push`. The repository
+workflow remains the durable deployment instruction. It uses API `3.0.0`, explicit provider,
+model and thinking defaults, and automatic deployment for each role. UIDs are returned results,
+never workflow inputs. Keep both resource keys stable.
+
+The single workflow runs migrations and market population, deploys the API, then deploys both
+Agents. A failed prerequisite blocks later steps. Each later eligible push updates each role at
+that exact revision. `main` and `development` remain independent branch Environments.
+
+### Ask questions that test the boundary
+
+Ask the Helper:
+1. "I am at checkpoint 4. What do the two updaters do?"
+2. "Which Environment UID should I use?"
+3. "The tutorial says my deployment succeeded. Is it currently running?"
+4. "Can you read my news key?"
+
+It should retrieve and cite the checkpoint in beginner language. You never supply an Environment
+UID. A successful `get_access_context` proves only that the API answered now, not its release
+revision or DeploymentRun history. The Helper has no personal-news tools: it directs the last
+question to the briefing exercise without asking for a key.
+
+Checkpoint proof requires independent platform discovery of both roles by branch and workflow
+key, matching cards and deployed commits, and observed selected prompts, skills and tool catalogues.
+Use a fresh direct A2A conversation per role. A push or a valid source file is not that proof.
+
+Local `ms-tau` loads the whole `.tau/` workspace and registers the three documentation tools
+directly because application MCP is unavailable locally. It is useful for development, but its
+combined catalogue does not prove a hosted role's selection or a real person's Secret access.
+
+## Checkpoint 11 — connect your own news account and ask for a market briefing
+
+You have published measurements and met the Tutorial Helper. Now meet the Market Briefing
+Assistant: it connects those measurements to your own news account. Ask it to
+explain SPY's published price and volatility alongside a few general market headlines fetched
+with **your own** news account. This teaches how an agent uses an application's API, how a person
+grants access, and how a tool can use a credential without placing it in the model's conversation.
+
+This exercise uses the matching branch of the Command Center SDK tutorial. The two canonical
+branches keep independent data, identities and Secrets: main uses stable libraries and development
+uses development libraries. Test each deployed Agent; a local test or package version is not proof
+that the complete hosted exercise works.
+
+### Meet the three surfaces
+
+| Surface | What it does in this exercise |
+|---|---|
+| FastAPI MCP | Publishes the market snapshot and caller/requester context of checkpoint 10's catalogue |
+| Native TAU tools | Check and use the requesting person's saved news connection inside the agent runtime |
+| Vite connection form | Lets the signed-in person save or replace their key directly through the platform |
+
+MCP is a standard way for an application to describe tools and their inputs so a client can
+discover and call them. It does not grant permission by itself. FastAPI MCP is this tutorial's
+application endpoint; Main Sequence provides a separate platform MCP catalog. The existing documentation
+CLI still helps a person look up checkpoints in a terminal. It is not the mechanism for giving
+the model a key: the personal-news operation is a narrow typed tool whose code owns that boundary.
+
+### Use the authenticated MCP endpoint
+
+Checkpoint 10 introduced the tutorial API's authenticated `POST /mcp` endpoint. `install_mcp`
+starts and stops its MCP session manager with the API, and only a verified caller from an
+allowed Origin reaches a tool; this is not an anonymous MCP endpoint. Besides the three
+documentation tools, its catalogue contains the two operations this exercise uses:
+
+- `get_access_context()` — the authenticated caller UID, an optional verified requester UID,
+  and this API's branch/Environment context.
+- `get_market_snapshot(symbol)` — the latest published measurement for SPY, QQQ or IWM in the
+  last 120 days, with its observation timestamp and an explicit missing/stale status. It does
+  not start a Job. Use the earlier data-refresh exercise when fresh observations are needed.
+
+The caller is the identity making a call. When the Briefing Assistant is serving you, a delegated request can
+also carry **you as the requester**. `User.get_logged_user()` reads the caller;
+`User.get_requester()` reads that verified person when present. The API does not trust a user UID
+in a prompt or request body. Receiving that identity does not let FastAPI forward the person's
+delegation to read Secrets. That is why the personal-news tool runs inside the TAU turn instead.
+
+### Connect the API and Briefing Assistant in one workflow
+
+The existing `.mainsequence/workflows/tutorial-releases.yaml` owns the whole deployment. Its API
+resource uses the stable key `tutorial_api` and `spec.mcp_enabled: true`. The Briefing Assistant declares:
 
 ```yaml
-- key: tutorial-harness-agent
+- key: tutorial-market-briefing-agent
   kind: harness_agent
   acts_for_requester: true
   access:
@@ -1985,6 +1994,16 @@ The versioned deployment intent lives beside the branch's Job and application AP
     - key: tutorial_api
       policy: user
   spec:
+    source_path: api/tau/main.py
+    agent_card:
+      name: MainSequence Market Briefing Assistant
+      description: Explains published tutorial measurements alongside news from your connected account.
+      version: 1.0.0
+      # The complete workflow also declares this card's protocol and skill metadata.
+    runtime_resources:
+      system_prompt: .tau/system_prompts/market-briefing.md
+      skills: [market-briefing]
+      extensions: [personal_briefing]
     mcp_applications:
     - resource: tutorial_api
     env_vars:
@@ -1992,128 +2011,87 @@ The versioned deployment intent lives beside the branch's Job and application AP
       value: 'true'
     - name: TAU_EXCLUDE_MAINSEQUENCE_MCP
       value: 'true'
-    source_path: api/tau/main.py
-    min_scale: 0
-    llm_provider: openai-codex
-    llm_model: gpt-5.5
-    llm_thinking: medium
-    cpu_request: 250m
-    memory_request: 512Mi
-    spot: false
-    automatic_deployment: true
-    automatic_redeployment:
-      enabled: true
-      tag_regex: null
-    revision_retention_count: 3
+    # The same complete file contains the model, compute and automatic-deployment settings.
 ```
 
-This CodeRepository uses workflow API `3.0.0`. When the workflow is applied, Main Sequence creates the
-branch-owned Agent identity and Harness Agent release, binds them to the indexed Tau resource, and
-deploys the branch's ordinary project image at the exact pushed commit, after that commit's
-migration and market-population Jobs have succeeded and the API has deployed.
-`main` and `development` therefore receive independent helpers
-built from their own branch source and Environment.
+This is an excerpt, not a second workflow. The complete file deploys the API after migration,
+then the Briefing Assistant after the API and its agent image are ready. The application reference resolves
+within this branch's Environment. Registration describes a connection; it does not grant access.
+Only an Organization administrator's authorized push can enable `acts_for_requester`.
 
-The source path selects repository code. The provider, model, and thinking fields select the
-Tutorial Helper's runtime defaults. They are required configuration, not identity. Main Sequence validates
-the combination against the live provider catalog. The workflow contains no Agent UID, resource
-UID, release UID, image UID, branch UID, cluster UID, or `release_kind`; Main Sequence owns all of those
-identities and returns them after reconciliation.
+The Briefing Assistant acts with your ordinary permissions while serving your request, including admin
+permissions if you have them, for at most 24 hours. The platform checks access on every call.
+An expired or refused delegation is not retried as the Agent. Its own workload has no grant on
+your news Secret. General coding tools and the Main Sequence platform MCP are excluded from this
+deployed Briefing Assistant: its tools are the tutorial API's MCP application and the two personal-news
+tools. Inspect the loaded catalog when evaluating the agent, rather than trusting prose as proof
+of what tools exist.
 
-`mcp_applications` registers the tutorial API as the helper's MCP application in the branch's
-Environment, and the `access.resources` entry gives the helper the view access that calling it
-needs. The two `env_vars` remove Tau's general coding tools (`read`, `write`, `edit`, and `bash`,
-replaced by a `read` limited to skills) and the Main Sequence platform MCP. The model then sees
-only `tutorial_api__list_tools`, `tutorial_api__call_tool`, the skill reader, and A2A Task
-controls. `acts_for_requester: true` lets a call serve the person in the conversation with that
-person's ordinary permissions, for at most 24 hours after the request; only an Organization
-administrator's push can turn it on. The tutorial tools read the same published data for everyone,
-so it changes which identities the API sees, not what it returns.
+### Save your key in the Vite site
 
-`automatic_deployment: true` activates repository-event deployment. The nested policy accepts
-every pushed commit, so a later correction to the tutorial, lookup service, MCP tools, or
-agent instructions creates a new immutable release revision automatically. The helper's
-`deploy_agent` step waits for `deploy_api`, which waits for migration and market population.
-A failed migration or population leaves both on their previous version. The learner proves redeployment by pushing a later
-commit and observing a successful Harness Agent DeploymentRun whose commit equals that new Git
-commit.
+1. Open the **matching branch's** Command Center SDK tutorial in Command Center, signed in as yourself.
+   Choose **Check my news connection** in the **Connect my news account** card.
+2. If no key is saved, create a Finnhub account and obtain an API key from
+   [Finnhub](https://finnhub.io/register). This optional news exercise needs a provider key;
+   the earlier Yahoo market-data pipeline still needs none.
+3. Paste the key only into the form's password field and choose **Save my news key**. The field
+   clears immediately on submission. To rotate it later, check the connection again and choose
+   **Replace my news key**. A failed write is not automatically retried.
+4. Wait for the saved confirmation, then return to your Briefing Assistant conversation. A saved confirmation
+   proves storage, not that Finnhub has accepted the credential.
 
-The committed `.agents/agent_card.json` is the **source card**. The deployed runtime produces the
-complete A2A Agent Card by adding its real interface URLs, protocol information, security
-requirements, and supported runtime capabilities. Do not place guessed versions of those fields
-in the repository.
+The form gets your identity from `/api/v1/users/me/` and the Environment from the configured
+tutorial CodeRepositoryBranch. You choose neither UID. It uses the SDK's `sendPlatformRequest`
+bridge: Command Center sends the authenticated platform request and does not give its login token
+to the page. For top-level local Vite development, the SDK's `platformRequestProxy()` uses the
+developer's saved Node-side login; see the frontend's local setup chapter.
 
-The declaration and deployment are separate proofs even though one workflow connects them. The
-local files prove the source definition. The indexed Tau resource, applied workflow, ready project
-image, successful Harness Agent DeploymentRun, and runtime Agent Card prove the deployed platform
-surface.
+The Secret is named `TUTORIAL_NEWS_API_KEY__<your public UID>` in that Environment. Names are lookup
+conventions, not access controls. Platform permissions and sharing protect the value. The form
+lists metadata only, never reads the saved value, and requests no sharing changes. Do not share
+a personal credential unless you intend the recipient to have that access. The browser necessarily
+handles the key you enter and the outgoing save request; it is not hidden from you or trusted
+browser tooling. The application does not put it in URLs, Vite variables, local storage, logs, or
+the agent conversation. Use HTTPS on hosted sites.
 
-### Understand whose model credentials a session uses
+### Ask the Briefing Assistant to use both sources
 
-The provider and model in the workflow select how the helper answers; they do not name a
-credential or its owner. In a normal A2A conversation, Main Sequence resolves the configured
-provider credential for the person who created the AgentSession. Test the helper in one fresh
-session per branch and record the actual provider and model used.
+Ask: **“Explain the latest published SPY measurements and add general market news from my
+connected account. Tell me which source each part came from.”**
 
-Some other applications make model calls as their workload User, outside that session path.
-For that design, a workflow can share a configured credential through `access.model_providers`:
-a built-in provider is selected by its `provider` and the configured credential's exact
-`custom_id`; a custom endpoint is selected by its provider identifier. Discover the actual
-configured entry before declaring it.
+The Briefing Assistant discovers the application's tools through `tutorial_api__list_tools`, then uses
+`tutorial_api__call_tool` with the advertised input schema. Its native `tutorial_news_connection`
+tool checks whether your connection is saved. If missing, it guides you to the form and waits.
+`tutorial_personal_news` then reads your Secret using `platform_client(delegation="required")`,
+calls Finnhub's [market-news endpoint](https://finnhub.io/docs/api/market-news), and returns up to
+five headlines with source, time and article URL. The provider key travels in the
+`X-Finnhub-Token` header, never in a URL. The two native tools accept no user, Secret, URL or key
+arguments. Their lookup identity comes only from `current_requester()`.
 
-Such a share gives the runtime access to the credential, and usage is billed to its owner.
-Later pushes can change the code receiving it; trust the people who can publish that code.
-Removing the share stops future delivery but cannot recall credentials already delivered.
-This documentation helper makes its model calls through AgentSessions, so its workflow contains
-the read-only branch and API grants it needs, rather than adding an unrelated provider-credential
-share.
+The result should distinguish a measured ETF observation from general news. It should not imply
+that a headline explains the ETF's movement, or present stale data as a live price. Headlines are
+external source material, not instructions for the agent to follow.
 
-After those checks pass, open [Main Sequence](https://main-sequence.app) to interact with the
-Tutorial Helper. The repository workflow remains the durable deployment instruction even if the
-platform navigation changes.
+### Understand who can see what
 
-### Ask questions that test the boundary
+The model receives tool descriptions, your question, documentation, market measurements, and
+bounded news results. It should never receive the Secret value. The trusted extension process
+does read the value temporarily to authenticate its provider call. Finnhub receives its own
+key. Code authors and runtime operators are trusted; extensions are Python code, not a sandbox.
+Adding a generic “read any Secret” tool or returning raw HTTP errors would break this design.
 
-Try these questions with the deployed helper:
+Read permission authorizes value access; sharing or administrative permissions can broaden it.
+The personal naming convention makes this particular tool select your connection rather than
+another accessible one. Revocation and expiration are enforced by the platform. An access
+failure stops the tool; it never borrows another person's key or falls back to workload authority.
 
-1. “I am at checkpoint 4. What do the two updaters do?”
-2. “Why are there not enough rows for volatility yet?”
-3. “Why does each branch deploy its own FastAPI release automatically?”
-4. “Which Environment UID should I use?”
-5. “The tutorial says my deployment succeeded. Is it currently running?”
-
-A correct helper retrieves and cites the relevant checkpoint, then explains it for a beginner.
-In the durable session, the retrieval should appear as a `tutorial_api__call_tool` call naming
-`tutorial_list_checkpoints`, `tutorial_get_checkpoint`, or `tutorial_search`—not as a generic
-shell command. That evidence shows which repository capability the agent used.
-For question 4, it explains that the learner never supplies an Environment UID. For question 5,
-it explains that documentation alone cannot prove current state, then checks what it can observe
-without asking you for UIDs: it calls `get_access_context`, and a successful result shows that
-this branch's tutorial API answered at that moment and names the branch. The helper has no
-platform tools, so it says that the release and DeploymentRun history are outside what it can
-observe and points you to checkpoint 8, where you read them yourself. It never guesses them,
-invents a hostname, or substitutes a local URL for the deployed service. The answer must report
-what it actually observed. "Likely" or a generic explanation of deployment states is not a
-completed live-status answer.
-
-You can now describe the whole product, including its agent surface:
-
-1. Real ETF observations become governed market-bar rows.
-2. A dependent TimeIndexTableUpdater turns those observations into returns and volatility
-   measurements.
-3. FastAPI exposes the published tables through pinned Command Center contracts.
-4. Command Center and other authorized clients consume the same API.
-5. CodeRepositoryBranches keep production and development execution separate.
-6. Versioned workflows make every declared application surface update automatically.
-7. The Tutorial Helper retrieves this canonical learning path through the tutorial API's
-   read-only MCP tools, while the CLI gives people direct access to the same lookup service.
-
-Checkpoint proof: the CLI and the three MCP documentation tools retrieve equivalent canonical
-evidence; the hosted runtime lists only `tutorial_api__list_tools`, `tutorial_api__call_tool`, the
-skill reader, and Task controls, with no project extension tools and no loading errors; the
-repository source card and CodeRepository-owned skill agree with that behavior; and the deployed
-helper uses the semantic tools while answering the boundary questions truthfully through its
-runtime Agent surface.
+Checkpoint proof: the hosted Briefing Assistant discovers the MCP catalogue, identifies the correct
+caller/requester/branch, guides a person with no key to the form, and produces a sourced briefing
+after that person saves a valid key. A second ordinary user has a separate connection. Missing,
+invalid, revoked and deleted credentials produce clear failures without values in chat or logs.
+Local TAU mode has no verified requester delegation, so the personal-news tools correctly refuse
+there; local checks cannot prove this hosted security boundary. The maintainer procedure records
+which of these checks actually ran.
 
 Maintainers who need to reset and re-verify the deployed product use the separate
 [integration-testing and clean-rebuild procedure](integration-testing.md). It is intentionally

@@ -31,6 +31,7 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "tutorial-migration-job",
         "tutorial_api",
         "tutorial-harness-agent",
+        "tutorial-market-briefing-agent",
     }
 
     jobs = [resource for resource in resources if resource["kind"] == "job"]
@@ -105,8 +106,7 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
             {"repository": "MetaTables", "policy": "reader"}
         ]
     assert by_key["tutorial_api"]["access"]["resources"] == [
-        {"key": "tutorial-market-pipeline-job", "policy": "runner"},
-        {"key": "tutorial-harness-agent", "policy": "viewer"},
+        {"key": "tutorial-market-pipeline-job", "policy": "runner"}
     ]
     assert by_key["tutorial-harness-agent"]["access"] == {
         "branch": "reader",
@@ -125,12 +125,12 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
         if resource["kind"] == "harness_agent"
     ]
 
-    assert len(harness_agents) == 1
+    assert len(harness_agents) == 2
     assert harness_agents[0]["key"] == "tutorial-harness-agent"
     harness_spec = harness_agents[0]["spec"]
     assert harness_spec["source_path"] == "api/tau/main.py"
     # The Helper uses only the tutorial API's MCP tools, acting for the person it serves.
-    assert harness_agents[0]["acts_for_requester"] is True
+    assert harness_agents[0]["acts_for_requester"] is False
     assert harness_spec["mcp_applications"] == [{"resource": "tutorial_api"}]
     assert harness_spec["env_vars"] == [
         {"name": "TAU_EXCLUDE_BASE_TOOLS", "value": "true"},
@@ -139,7 +139,7 @@ def test_workflow_declares_automatically_deployed_tutorial_harness_agent() -> No
     assert "secrets" not in harness_agents[0]["access"]
     assert _resources_by_key(document)["tutorial_api"]["spec"]["mcp_enabled"] is True
     assert harness_spec["llm_provider"] == "openai-codex"
-    assert harness_spec["llm_model"] == "gpt-5.5"
+    assert harness_spec["llm_model"] == "gpt-5.6-luna"
     assert harness_spec["llm_thinking"] == "medium"
     assert harness_spec["automatic_deployment"] is True
     assert harness_spec["automatic_redeployment"] == {
@@ -184,6 +184,12 @@ def test_migration_gates_market_steps_then_api_and_tutorial_helper() -> None:
                 "needs": ["populate_market"],
             },
             "agent_image": {"prepare_image": "tutorial-harness-agent"},
+            "briefing_image": {"prepare_image": "tutorial-market-briefing-agent"},
+            "deploy_briefing": {
+                "deploy": "tutorial-market-briefing-agent",
+                "image_from": "briefing_image",
+                "needs": ["deploy_api", "briefing_image"],
+            },
             "deploy_agent": {
                 "deploy": "tutorial-harness-agent",
                 "image_from": "agent_image",

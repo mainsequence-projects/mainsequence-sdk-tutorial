@@ -10,6 +10,7 @@ from mainsequence_sdk_tutorial.contracts import (
     CODE_REPOSITORY_NAME,
     EXPECTED_CODE_REPOSITORY_UID,
     EXPECTED_REPOSITORY,
+    TUTORIAL_AGENT_KEYS,
 )
 from mainsequence_sdk_tutorial.migrations import migration
 
@@ -82,8 +83,12 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
         ),
         _check(
             "exact-harness-agent-release",
-            counts[(ResourceKind.RESOURCE_RELEASE, Component.AGENT)] == 1,
-            "The branch must own exactly one MainSequence Tutorial Helper Harness Agent release.",
+            {
+                item.metadata.get("workflow_key") for item in resources
+                if item.kind is ResourceKind.RESOURCE_RELEASE and item.component is Component.AGENT
+            } == TUTORIAL_AGENT_KEYS
+            and counts[(ResourceKind.RESOURCE_RELEASE, Component.AGENT)] == len(TUTORIAL_AGENT_KEYS),
+            "Each declared tutorial Agent key must have exactly one runtime release.",
         ),
     ]
 
@@ -152,13 +157,26 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
     checks.append(
         _check(
             "agent-automatic",
-            len(agents) == 1
-            and agents[0].metadata.get("release_kind") == "harness_agent"
-            and agents[0].metadata.get("automatic_deployment") is True
-            and agents[0].metadata.get("automatic_redeployment_tag_regex") is None,
-            "The Tutorial Helper Harness Agent release must follow every synchronized commit.",
+            len(agents) == len(TUTORIAL_AGENT_KEYS)
+            and all(
+                item.metadata.get("release_kind") == "harness_agent"
+                and item.metadata.get("automatic_deployment") is True
+                and item.metadata.get("automatic_redeployment_tag_regex") is None
+                for item in agents
+            ),
+            "Every declared tutorial Agent release must follow synchronized commits.",
         )
     )
+
+    identities = [item for item in resources if item.kind is ResourceKind.AGENT]
+    checks.append(_check(
+        "exact-durable-agents",
+        len(identities) == len(TUTORIAL_AGENT_KEYS)
+        and {item.metadata.get("workflow_key") for item in identities} == TUTORIAL_AGENT_KEYS
+        and {item.metadata.get("runtime_release_uid") for item in identities}
+        == {item.uid for item in agents},
+        "Every Agent key must have one independently discoverable durable identity and bound release.",
+    ))
 
     expected_identifiers = {
         str(model.__metatable_identifier__) for model in migration.metatable_models

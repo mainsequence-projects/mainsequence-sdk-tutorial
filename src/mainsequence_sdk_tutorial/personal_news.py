@@ -118,7 +118,7 @@ async def personal_news(*, fetch: bool, signal: Any = None) -> dict[str, Any]:
         if person is None:
             return {
                 "status": "requester_required",
-                "message": "Ask in your own hosted Tutorial Helper session. Local mode has no verified requester delegation.",
+                "message": "Ask in your own hosted Market Briefing Assistant session. Local mode has no verified requester delegation.",
             }
         name = PERSONAL_NEWS_SECRET_PREFIX + str(UUID(person.uid))
         client = platform_client(delegation="required")

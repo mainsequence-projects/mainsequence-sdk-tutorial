@@ -1,9 +1,8 @@
 # Maintainer guide
 
 This page holds the working rules for people and coding agents who change this CodeRepository. It
-is not part of the beginner's path. `AGENTS.md` keeps only a short summary, because Tau loads that
-file into the Tutorial Helper's context; the Helper's own runtime instructions are
-`.tau/SYSTEM.md`.
+is not part of the beginner's path. `AGENTS.md` keeps only a short summary, while deployed instructions live only under `.tau/`. Each Agent selects its own prompt,
+skills and extensions.
 
 ## Scope of the CodeRepository
 
@@ -93,30 +92,25 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
   copied SDK `api_surfaces` skill documents this installation, requester-bound calls, and
   `install_mcp`; `request.state` identity is only its projection, never a separate resolver.
 
-## The Tutorial Helper's tools
+## The two tutorial Agents
 
-- The Helper's tools are the tutorial API's read-only MCP catalogue
-  (`src/mainsequence_sdk_tutorial/tutorial_mcp.py`), which it discovers with
-  `tutorial_api__list_tools` and runs with `tutorial_api__call_tool`. In a shell or manual
-  workflow, the installed `mainsequence-tutorial-helper` CLI reads the same lookup service. Do not
-  call both for one answer unless the task explicitly requires cross-verification.
-- Apart from the personal-news pair below, the deployed Helper has no tools of its own. Keep
-  `TAU_EXCLUDE_BASE_TOOLS` and `TAU_EXCLUDE_MAINSEQUENCE_MCP` set to `true` in its workflow
-  `env_vars`, and add any new Helper operation to the API's MCP catalogue, over the same services
-  as the HTTP routes.
-- MCP tools never accept an identity, UID, token or Environment argument, and their errors never
-  quote submitted values.
-- `.tau/extensions/tutorial_tools/extension.py` registers the three documentation tools only when
-  Tau runs locally, where application MCP is unavailable; it registers nothing hosted.
-- The separate `.tau/extensions/personal_briefing/extension.py` registers the Helper's only native
-  tools, `tutorial_news_connection` and `tutorial_personal_news`, which check and use a requesting
-  person's Finnhub connection (checkpoint 11). It stays in Tau because only the Agent's turn holds
-  the person's delegation: the API receives the requester's identity but cannot use it to read
-  that person's Secret. Follow the version-matched Tau security skill. Never accept Secret values,
-  Secret names, user UIDs, or arbitrary URLs as tool arguments. Use required delegation, return
-  only whitelisted business fields, and keep secrets out of results, logs, and shared state.
-- Runtime behavior belongs in `.tau/SYSTEM.md` and the `tutorial-guidance` skill, never in
-  `AGENTS.md`.
+Preserve tutorial-harness-agent as the Helper and tutorial-market-briefing-agent as the briefing
+role. Both use api/tau/main.py, but identity is branch plus workflow key, never source path or
+display name. Only the Helper uses .agents/agent_card.json; the briefing card is in spec.agent_card.
+
+Runtime skills live under .tau/skills and selected prompts under .tau/system_prompts.
+Shared .tau/AGENTS.md rules apply to both. Root AGENTS.md and .agents skills are for developers.
+
+Both exclude base coding tools and central platform MCP. Both register the approved tutorial API
+catalogue; that registration does not filter individual methods or grant permissions.
+The Helper selects tutorial_tools (local-only documentation registration), with no delegation.
+Only the briefing role selects personal_briefing and acts_for_requester. Keep delegation required,
+no personal Secret grant on either workload, and no key in chat, arguments, results or logs.
+The Vite form stores the person's key. The trusted native tool reads and uses it in the same turn.
+
+The single execution graph deploys each role after the API, migration and data prerequisites.
+Verify each role independently with GPT 5.6 Luna. Local Tau loads every .tau resource, so hosted
+selection and requester-bound access require real platform evidence.
 
 ## Live maintenance
 

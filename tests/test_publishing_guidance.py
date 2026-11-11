@@ -8,7 +8,7 @@ GUIDANCE = [
     CODE_REPOSITORY_ROOT / "README.md",
     CODE_REPOSITORY_ROOT / "AGENTS.md",
     *sorted((CODE_REPOSITORY_ROOT / "docs").glob("*.md")),
-    CODE_REPOSITORY_ROOT / ".agents" / "skills" / "tutorial-guidance" / "SKILL.md",
+    CODE_REPOSITORY_ROOT / ".tau" / "skills" / "tutorial-guidance" / "SKILL.md",
 ]
 MIGRATION_COMMAND = re.compile(r"\bmetatables\b.*\bmigrations\s+(upgrade|downgrade)\b")
 

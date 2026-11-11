@@ -33,7 +33,7 @@ resources:
       policy: reader
   spec:
     name: MainSequence SDK Tutorial - Migrations
-    description: Applies the tutorial's MetaTables migrations before the API and Tutorial Helper roll out.
+    description: Applies the tutorial's MetaTables migrations before the API and both tutorial Agents roll out.
     execution_path: scripts/migrate_tutorial.py
     cpu_request: '0.25'
     memory_request: '0.5'
@@ -71,7 +71,7 @@ resources:
     revision_retention_count: 3
 - key: tutorial-harness-agent
   kind: harness_agent
-  acts_for_requester: true
+  acts_for_requester: false
   access:
     branch: reader
     resources:
@@ -86,6 +86,10 @@ resources:
     - name: TAU_EXCLUDE_MAINSEQUENCE_MCP
       value: 'true'
     source_path: api/tau/main.py
+    runtime_resources:
+      system_prompt: .tau/system_prompts/tutorial-helper.md
+      skills: [tutorial-guidance]
+      extensions: [tutorial_tools]
     command_center_icon:
       path: .agents/command-center/idle.png
       rendering: color
@@ -105,7 +109,58 @@ resources:
         pose: reading
     min_scale: 0
     llm_provider: openai-codex
-    llm_model: gpt-5.5
+    llm_model: gpt-5.6-luna
+    llm_thinking: medium
+    cpu_request: 250m
+    memory_request: 512Mi
+    spot: false
+    automatic_deployment: true
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
+    revision_retention_count: 3
+- key: tutorial-market-briefing-agent
+  kind: harness_agent
+  acts_for_requester: true
+  access:
+    branch: reader
+    resources:
+    - key: tutorial_api
+      policy: user
+  spec:
+    source_path: api/tau/main.py
+    agent_card:
+      name: MainSequence Market Briefing Assistant
+      description: Explains published market measurements alongside news from your own connected account, without exposing your key.
+      version: 1.0.0
+      capabilities:
+        extensions:
+        - uri: https://mainsequence.ai/a2a/extensions/response-kind/v1
+          required: false
+          params:
+            supportedResponseKinds: [message]
+            defaultResponseKind: message
+      skills:
+      - id: market-briefing
+        name: Personal Market Briefing
+        description: Combines published ETF measurements with requester-bound general market news.
+        tags: [market, news, tutorial]
+        examples: [Explain the latest SPY measurements alongside news from my connected account.]
+        path: .tau/skills/market-briefing/SKILL.md
+    runtime_resources:
+      system_prompt: .tau/system_prompts/market-briefing.md
+      skills: [market-briefing]
+      extensions: [personal_briefing]
+    mcp_applications:
+    - resource: tutorial_api
+    env_vars:
+    - name: TAU_EXCLUDE_BASE_TOOLS
+      value: 'true'
+    - name: TAU_EXCLUDE_MAINSEQUENCE_MCP
+      value: 'true'
+    min_scale: 0
+    llm_provider: openai-codex
+    llm_model: gpt-5.6-luna
     llm_thinking: medium
     cpu_request: 250m
     memory_request: 512Mi
@@ -116,7 +171,7 @@ resources:
       tag_regex: null
     revision_retention_count: 3
 # One ordered workflow: migrate, admit the market image step, populate data,
-# then deploy the API and Tutorial Helper. Keep the same market Job for refreshes.
+# then deploy the API and both Agents. Keep the same market Job for refreshes.
 # prepare_image gates readiness; the backend may build shared images earlier.
 execution:
   steps:
@@ -143,3 +198,9 @@ execution:
       deploy: tutorial-harness-agent
       image_from: agent_image
       needs: [deploy_api, agent_image]
+    briefing_image:
+      prepare_image: tutorial-market-briefing-agent
+    deploy_briefing:
+      deploy: tutorial-market-briefing-agent
+      image_from: briefing_image
+      needs: [deploy_api, briefing_image]

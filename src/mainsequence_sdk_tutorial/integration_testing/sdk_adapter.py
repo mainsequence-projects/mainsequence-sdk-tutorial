@@ -3,13 +3,19 @@
 from __future__ import annotations
 
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
 import yaml
-from mainsequence.client.exceptions import NotFoundError
-from mainsequence.client.models_foundry import CodeRepository, CodeRepositoryImage
+from mainsequence.client.agent_runtime_models import Agent
+from mainsequence.client.exceptions import NotFoundError, raise_for_response
+from mainsequence.client.models_foundry import (
+    CodeRepository,
+    CodeRepositoryBranch,
+    CodeRepositoryImage,
+)
 from mainsequence.client.models_helpers import (
     CodeRepositoryResource,
     DeploymentRun,
@@ -17,7 +23,7 @@ from mainsequence.client.models_helpers import (
     JobRun,
     ResourceRelease,
 )
-from mainsequence.client.utils import API_ENDPOINT
+from mainsequence.client.utils import API_ENDPOINT, make_request
 from mainsequence.code_repository_context import get_code_repository_context
 from metatables import MetaTable
 from metatables.endpoint import resolve_api_endpoint
@@ -31,6 +37,7 @@ from mainsequence_sdk_tutorial.contracts import (
     JOB_NAME,
     MIGRATION_JOB_ENTRYPOINT,
     MIGRATION_JOB_NAME,
+    TUTORIAL_AGENT_KEYS,
 )
 from mainsequence_sdk_tutorial.migrations import migration
 
@@ -71,9 +78,9 @@ def _api_origin(endpoint: str) -> str:
     return normalized_origin(f"{parsed.scheme}://{parsed.netloc}")
 
 
-def _workflow_release_sources(code_repository_root: Path) -> dict[tuple[str, str], str]:
+def _workflow_release_sources(code_repository_root: Path) -> dict[str, tuple[str, str]]:
     document = yaml.safe_load((code_repository_root / WORKFLOW_PATH).read_text(encoding="utf-8"))
-    sources: dict[tuple[str, str], str] = {}
+    sources: dict[str, tuple[str, str]] = {}
     for resource in document.get("resources", []):
         resource_kind = str(resource.get("kind") or "")
         if resource_kind not in {"fastapi", "static_site", "harness_agent"}:
@@ -84,13 +91,54 @@ def _workflow_release_sources(code_repository_root: Path) -> dict[tuple[str, str
         if not source_path or not key:
             raise RuntimeError("Every tutorial release workflow entry needs a key and source_path.")
         source = (resource_kind, source_path)
-        if source in sources:
-            raise RuntimeError(
-                "The tutorial workflow declares the same release kind and source_path more "
-                "than once."
-            )
-        sources[source] = key
+        if key in sources:
+            raise RuntimeError("The tutorial workflow declares a resource key more than once.")
+        sources[key] = source
     return sources
+
+
+def _workflow_release_keys(branch_uid: str) -> dict[str, str]:
+    """Read sealed workflow steps, not names or shared entrypoint paths, as identity evidence."""
+
+    response = make_request(
+        s=CodeRepositoryBranch.build_session(),
+        loaders=CodeRepositoryBranch.LOADERS,
+        r_type="GET",
+        url=f"{CodeRepositoryBranch.get_object_url()}/{branch_uid}/",
+        payload={"params": {"include": "workflow_runs"}},
+        time_out=30,
+    )
+    raise_for_response(response)
+    document = response.json()
+    if str(document.get("uid")) != branch_uid or str(
+        document.get("code_repository_uid")
+    ) != EXPECTED_CODE_REPOSITORY_UID:
+        raise RuntimeError("Workflow evidence belongs to another repository branch.")
+    if not isinstance(document.get("workflow_runs"), list):
+        raise RuntimeError("The backend must expose workflow_runs for exact Agent binding.")
+    bindings: dict[str, str] = {}
+    visited: set[str] = set()
+    for run in document["workflow_runs"]:
+        if run.get("workflow_path") != WORKFLOW_PATH.as_posix():
+            continue
+        for step in run.get("steps", []):
+            key = str(step.get("resource_key") or "")
+            if key not in {*TUTORIAL_AGENT_KEYS, "tutorial_api"}:
+                continue
+            if step.get("operation") != "deploy" or key in visited:
+                continue
+            uid = step.get("deployment_run_uid")
+            if not uid:
+                continue
+            deployment = DeploymentRun.get(pk=str(uid))
+            if str(deployment.code_repository_branch_uid) != branch_uid:
+                raise RuntimeError("Workflow deployment belongs to another branch.")
+            target_uid = str(deployment.target.uid)
+            if target_uid in bindings and bindings[target_uid] != key:
+                raise RuntimeError("Workflow target has ambiguous resource keys.")
+            bindings[target_uid] = key
+            visited.add(key)
+    return bindings
 
 
 def _provider_table_contract() -> tuple[set[str], dict[str, set[str]], dict[str, int]]:
@@ -158,6 +206,7 @@ class SDKIntegrationAdapter:
             )
 
         workflow_sources = _workflow_release_sources(self.code_repository_root)
+        workflow_keys = _workflow_release_keys(branch_uid)
 
         releases: list[tuple[ResourceRelease, ResourceRelease, CodeRepositoryResource, bool]] = []
         for release_summary in ResourceRelease.filter(code_repository_branch_uid=branch_uid):
@@ -177,14 +226,22 @@ class SDKIntegrationAdapter:
                     release_summary,
                     release_detail,
                     current_source,
-                    release_source in workflow_sources,
+                    workflow_sources.get(workflow_keys.get(release_uid, "")) == release_source,
                 )
             )
         release_job_components: dict[str, Component] = {}
+        release_job_keys: dict[str, str] = {}
         resources: list[InventoryResource] = []
         for release_summary, release, current_source, is_declared in releases:
             release_uid = _required_uid(release, "ResourceRelease")
             release_kind = _string_value(release.release_kind)
+            workflow_key = workflow_keys.get(release_uid)
+            if release_kind == "harness_agent" and (
+                not is_declared or workflow_key not in TUTORIAL_AGENT_KEYS
+            ):
+                raise RuntimeError(
+                    "Cannot prove this Agent's declared workflow-key binding; cleanup is blocked."
+                )
             if is_declared and release_kind == "fastapi":
                 component = Component.API
             elif is_declared and release_kind == "harness_agent":
@@ -194,6 +251,7 @@ class SDKIntegrationAdapter:
             related_job_uid = str(getattr(release, "related_job_uid", "") or "").strip()
             if related_job_uid:
                 release_job_components[related_job_uid] = component
+                release_job_keys[related_job_uid] = workflow_key or ""
             resources.append(
                 InventoryResource(
                     uid=release_uid,
@@ -216,12 +274,39 @@ class SDKIntegrationAdapter:
                         "cors_allowed_origins": list(
                             getattr(release, "cors_allowed_origins", None) or []
                         ),
-                        "workflow_key": workflow_sources.get(
-                            (release_kind, str(current_source.path or ""))
-                        ),
+                        "workflow_key": workflow_key,
                     },
                 )
             )
+
+        agent_releases = {
+            item.uid: item for item in resources
+            if item.kind is ResourceKind.RESOURCE_RELEASE and item.component is Component.AGENT
+        }
+        bound_agent_releases: set[str] = set()
+        # Agent.filter is scoped by the SDK to this Git-resolved Environment.
+        for agent in Agent.filter():
+            if str(agent.code_repository_branch_uid or "") != branch_uid:
+                continue
+            release_uid = str(agent.runtime_release_uid or "")
+            if release_uid not in agent_releases or release_uid in bound_agent_releases:
+                raise RuntimeError("Agent/release binding is missing or ambiguous; cleanup is blocked.")
+            bound_agent_releases.add(release_uid)
+            release = agent_releases[release_uid]
+            agent_uid = _required_uid(agent, "Agent")
+            resources = [
+                replace(item, depends_on_uids=(*item.depends_on_uids, agent_uid))
+                if item.uid == release_uid else item for item in resources
+            ]
+            resources.append(InventoryResource(
+                uid=agent_uid, kind=ResourceKind.AGENT, component=Component.AGENT,
+                name=agent.name, code_repository_branch_uid=branch_uid,
+                organization_environment_uid=environment_uid,
+                metadata={"workflow_key": release.metadata["workflow_key"],
+                          "runtime_release_uid": release_uid},
+            ))
+        if bound_agent_releases != set(agent_releases):
+            raise RuntimeError("A declared Agent release has no discoverable durable Agent.")
 
         jobs = list(Job.filter(code_repository_branch_uid=branch_uid))
         tutorial_jobs: list[Job] = []
@@ -251,6 +336,7 @@ class SDKIntegrationAdapter:
                     metadata={
                         "execution_path": job.execution_path,
                         "generated_for_release": job_uid in release_job_components,
+                        "workflow_key": release_job_keys.get(job_uid),
                         "automatic_deployment": bool(job.automatic_deployment),
                         "automatic_redeployment_tag_regex": (
                             job.automatic_redeployment_policy.tag_regex
@@ -380,6 +466,8 @@ class SDKIntegrationAdapter:
         return resources
 
     def _model_and_kwargs(self, resource: InventoryResource):
+        if resource.kind is ResourceKind.AGENT:
+            return Agent, {}
         if resource.kind is ResourceKind.RESOURCE_RELEASE:
             return ResourceRelease, {}
         if resource.kind is ResourceKind.JOB:
@@ -402,6 +490,16 @@ class SDKIntegrationAdapter:
             instance = model.get(pk=resource.uid, **kwargs)
         except NotFoundError:
             return False
+        if resource.kind is ResourceKind.AGENT:
+            current_release = str(instance.runtime_release_uid or "")
+            if current_release and current_release != resource.metadata["runtime_release_uid"]:
+                raise RuntimeError("Agent runtime binding changed since the plan.")
+            if not current_release:
+                try:
+                    ResourceRelease.get(pk=resource.metadata["runtime_release_uid"])
+                except NotFoundError:
+                    return True
+                raise RuntimeError("Agent lost its binding while the planned release still exists.")
         if resource.kind is ResourceKind.META_TABLE:
             if str(instance.data_source_uid or "") != resource.metadata.get(
                 "data_source_uid"

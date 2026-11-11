@@ -1,7 +1,7 @@
 {
   "name": "MainSequence Tutorial Helper",
-  "description": "Guides beginners through the MainSequence tutorial and explains their market data alongside news from their own connected account.",
-  "version": "1.3.0",
+  "description": "Guides beginners through the MainSequence tutorial using canonical documentation and approved read-only API tools.",
+  "version": "1.4.0",
   "capabilities": {
     "extensions": [
       {
@@ -33,9 +33,9 @@
         "Why does each branch deploy its own FastAPI release automatically?",
         "The tutorial says my deployment succeeded. Is it currently running?",
         "Which tutorial checkpoint should I complete next?",
-        "Help me connect my news account and explain SPY alongside the latest general market headlines."
+        "Which Agent should I use for a personal market briefing?"
       ],
-      "path": ".agents/skills/tutorial-guidance/SKILL.md"
+      "path": ".tau/skills/tutorial-guidance/SKILL.md"
     }
   ]
 }

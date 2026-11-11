@@ -12,6 +12,10 @@ CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
 EXPECTED_CODE_REPOSITORY_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"
 EXPECTED_REPOSITORY = "github.com/mainsequence-projects/mainsequence-sdk-tutorial"
 CODE_REPOSITORY_AGENT_NAME = "MainSequence Tutorial Helper"
+TUTORIAL_HELPER_KEY = "tutorial-harness-agent"
+MARKET_BRIEFING_AGENT_KEY = "tutorial-market-briefing-agent"
+MARKET_BRIEFING_AGENT_NAME = "MainSequence Market Briefing Assistant"
+TUTORIAL_AGENT_KEYS = frozenset({TUTORIAL_HELPER_KEY, MARKET_BRIEFING_AGENT_KEY})
 TUTORIAL_TABLE_APP = "mainsequence_sdk_tutorial"
 METATABLE_NAMESPACE = "mainsequence-sdk-tutorial"
 

@@ -66,10 +66,9 @@ requirements, and Tau skill pin. This is a source/release guard, not evidence th
 operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
-`python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. Main pins MetaTables `0.1.51` with stable SDK `9.0.30`. Move the two together: SDK
-`9.0.30` removed `ShareableObjectMixin`, which every MetaTables client from `0.1.20` to `0.1.50`
-imports, so `0.1.51` is the first client that works with it. Development records its own
+its published dependency range before refreshing either branch. Main pins MetaTables `0.1.93`
+with stable SDK `9.0.53` and Tau `3.0.9`. Move the MetaTables client and the SDK together:
+`0.1.93` requires `mainsequence[mcp]>=9.0.49,<10`. Development records its own
 compatible pair of development builds. Keep the newest compatible pair; never install stable on
 development or override a package requirement. Each branch needs its own local and hosted
 verification.
@@ -129,17 +128,13 @@ does not verify the older published wheel. Only after this local gate passes sho
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.51`, so that API must run `0.1.51` or later. Nobody creates the tutorial namespace
-before a push: where it does not exist, the first migration creates it and gives the migration
-Job `editor`, and the people who manage that Job grant an owner and the other workloads' roles
-after the push. Where it exists, record each workload's roles before pushing: the migration Job
-`editor` on the namespace, the market Job `editor` on its two output tables and `data_writer` on
-the instrument table, and the API `data_viewer` on the namespace and `data_writer` on the profile
-table. The Helper needs no role. Teardown preserves the namespace and its owners; rebuilt
-workloads are new workload Users and need their roles again. See the
-[learner setup](index.md#give-each-workload-its-table-roles), the
+uses `0.1.93`, so that API must run `0.1.93` or later. Nobody creates the tutorial namespace
+before a push and nobody grants the tutorial's workloads a role on it: the first migration
+creates it, this branch owns it, and every workload of the branch holds `editor` through the
+branch, rebuilt workloads included. Teardown preserves the namespace. See the
+[learner setup](index.md#how-each-workload-gets-its-table-roles), the
 [maintainer guide](maintainers.md#metatables-access) and the
-[design contract](design-contract.md#application-migration-execution). A recorded grant does not
+[design contract](design-contract.md#application-migration-execution). A role listing does not
 replace the exact-commit migration JobRun or active-table verification.
 
 Before retrying a failed hosted migration, read its exact error and use

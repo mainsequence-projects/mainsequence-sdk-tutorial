@@ -34,6 +34,9 @@ certifi==2026.10.19
     #   curl-cffi
     #   httpcore
     #   httpx
+    #   mainsequence
+    #   mainsequence-metatable
+    #   ms-tau-sdk
     #   requests
 cffi==2.1.1
     # via
@@ -81,7 +84,9 @@ googleapis-common-protos==1.75.1
     # via
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
-grpcio==1.83.0
+grpcio==1.83.0 ; python_full_version < '3.15'
+    # via opentelemetry-exporter-otlp-proto-grpc
+grpcio==1.86.1 ; python_full_version >= '3.15'
     # via opentelemetry-exporter-otlp-proto-grpc
 h11==0.16.0
     # via
@@ -141,11 +146,11 @@ linkify-it-py==2.2.0
     # via markdown-it-py
 loguru==0.7.3
     # via fastembed
-mainsequence==9.0.30
+mainsequence==9.0.53
     # via
     #   mainsequence-metatable
     #   mainsequence-sdk-tutorial
-mainsequence-metatable==0.1.51
+mainsequence-metatable==0.1.93
     # via mainsequence-sdk-tutorial
 mako==1.4.3
     # via alembic
@@ -173,7 +178,7 @@ more-itertools==11.1.0
     # via
     #   jaraco-classes
     #   jaraco-functools
-ms-tau-sdk==2.0.23
+ms-tau-sdk==3.0.9
     # via mainsequence-sdk-tutorial
 multitasking==0.0.13
     # via yfinance
@@ -186,39 +191,48 @@ numpy==2.5.2
     #   yfinance
 onnxruntime==1.31.0
     # via fastembed
-opentelemetry-api==1.44.0
+opentelemetry-api==1.46.2
     # via
     #   mainsequence
     #   mainsequence-metatable
     #   mcp
+    #   ms-tau-sdk
+    #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
     #   opentelemetry-sdk
     #   opentelemetry-semantic-conventions
-opentelemetry-exporter-otlp==1.44.0
+opentelemetry-exporter-http-transport==0.67b2
+    # via opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp==1.46.2
     # via
     #   mainsequence
     #   mainsequence-metatable
-opentelemetry-exporter-otlp-proto-common==1.44.0
+opentelemetry-exporter-otlp-common==0.67b2
     # via
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-exporter-otlp-proto-grpc==1.44.0
+opentelemetry-exporter-otlp-proto-common==1.46.2
+    # via
+    #   opentelemetry-exporter-otlp-proto-grpc
+    #   opentelemetry-exporter-otlp-proto-http
+opentelemetry-exporter-otlp-proto-grpc==1.46.2
     # via opentelemetry-exporter-otlp
-opentelemetry-exporter-otlp-proto-http==1.44.0
+opentelemetry-exporter-otlp-proto-http==1.46.2
     # via opentelemetry-exporter-otlp
-opentelemetry-proto==1.44.0
+opentelemetry-proto==1.46.2
     # via
     #   opentelemetry-exporter-otlp-proto-common
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-sdk==1.44.0
+opentelemetry-sdk==1.46.2
     # via
     #   mainsequence
     #   mainsequence-metatable
+    #   opentelemetry-exporter-otlp-common
     #   opentelemetry-exporter-otlp-proto-grpc
     #   opentelemetry-exporter-otlp-proto-http
-opentelemetry-semantic-conventions==0.65b0
+opentelemetry-semantic-conventions==0.67b2
     # via opentelemetry-sdk
 packaging==26.3
     # via
@@ -327,6 +341,7 @@ requests==2.34.2
     #   fastembed
     #   mainsequence
     #   mainsequence-metatable
+    #   opentelemetry-exporter-http-transport
     #   opentelemetry-exporter-otlp-proto-http
     #   yfinance
 rich==15.0.0

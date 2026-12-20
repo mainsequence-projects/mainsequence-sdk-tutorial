@@ -159,9 +159,9 @@ def test_agents_md_is_short_developer_guidance_and_the_helper_reads_system_md() 
         "tutorial-migration-job",
         "metatables --local migrations upgrade",
         "tutorial-fastapi-release",
-        # MetaTables roles: the first migration creates the namespace, people grant the rest.
+        # MetaTables roles: the first migration creates the namespace, its branch owns it.
         "Nobody creates the namespace by hand or before a push",
-        "`data_writer` on `…__user_profile`",
+        "`branch_access`",
         "namespace_access_required",
         "contracts/command-center-sdk/",
         "install_request_identity(app)",

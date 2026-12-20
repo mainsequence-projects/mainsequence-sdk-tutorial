@@ -4,8 +4,8 @@ import datetime
 from types import SimpleNamespace
 from uuid import UUID
 
-from metatables import runtime_context
-from metatables.runtime_contract import RuntimeContext
+from metatables import RuntimeContext
+from metatables.client import runtime_context
 
 from mainsequence_sdk_tutorial import table_connection, user_profiles
 from mainsequence_sdk_tutorial.user_profiles import UserPreferences
@@ -20,7 +20,7 @@ def _offline_sqlite_runtime(monkeypatch) -> None:
     context = RuntimeContext(
         git_source=None,
         dialect="sqlite",
-        paramstyle="named",
+        paramstyle="qmark",
         data_source={"uid": DATA_SOURCE_UID},
         default_schema="main",
     )
@@ -49,7 +49,7 @@ def test_read_user_profile_compiles_one_row_select(monkeypatch) -> None:
 
     assert user_profiles.read_user_profile(USER_UID) is None
     assert operations[0].operation == "select"
-    assert UUID(USER_UID).hex in operations[0].statement.parameters.values()
+    assert UUID(USER_UID).hex in operations[0].statement.parameters
     assert operations[0].data_source_uid == DATA_SOURCE_UID
     assert operations[0].dialect == "sqlite"
     assert operations[0].limits.max_rows == 1
@@ -91,6 +91,6 @@ def test_save_user_preferences_compiles_one_row_upsert(monkeypatch) -> None:
     assert saved.preferred_symbol == "IWM"
     assert operations[0].operation == "insert"
     assert "ON CONFLICT (user_uid) DO UPDATE" in operations[0].statement.sql
-    assert operations[0].statement.parameters["user_uid"] == UUID(USER_UID).hex
+    assert UUID(USER_UID).hex in operations[0].statement.parameters
     assert operations[0].data_source_uid == DATA_SOURCE_UID
     assert operations[0].limits.max_rows == 1

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
-from metatables.transfer import TransferDeadlineError, TransferLimitError
+from metatables import TransferDeadlineError, TransferLimitError
 
 from mainsequence_sdk_tutorial.market_data import (
     BAR_COLUMNS,

@@ -211,7 +211,7 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This branch pins `mainsequence-metatable` `0.1.51`; its Environment needs a compatible MetaTables
+This branch pins `mainsequence-metatable` `0.1.93`; its Environment needs a compatible MetaTables
 service. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
@@ -416,8 +416,8 @@ uv run mainsequence-tutorial-data --local read
 This script is a consumer. It uses `TimeIndexTableRef.from_identifier(...)`; it does not know a
 physical database name and does not import the producer's calculation.
 
-MetaTables shares data through **roles**, granted to a person, a workload User or a Team on a
-namespace or on one table. Each role includes the one before it:
+MetaTables shares data through **roles**, granted to a person, a Team of people or a code
+repository branch on a namespace or on one table. Each role includes the one before it:
 
 | Role | What it adds |
 |---|---|
@@ -1416,110 +1416,63 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. This branch now uses the `0.1.51` client; keep the
-Environment's MetaTables API at that release or later. Since `0.1.48` the API lets the first
-migration create the application's namespace. Package installation alone neither upgrades the
+system migrations before pushing. This branch now uses the `0.1.93` client; keep the
+Environment's MetaTables API at that release or later. Since `0.1.93` the branch whose migration
+Job registers the tables owns the namespace it creates. Package installation alone neither upgrades the
 hosted service nor creates this application's tables.
 
-### Give each workload its table roles
+### How each workload gets its table roles
 
 A **namespace** is a named collection of tables that share access; it is not a SQL schema or a
-Git branch. A role on a namespace applies to every table in it, including tables added later; a
-role on one table applies to that table only. This application keeps all its tables in one
-namespace, `mainsequence-sdk-tutorial`, so one grant can cover the whole collection. That is a
-recommended layout, not a rule: MetaTables checks who is calling and which Teams they belong to,
-never which repository a request comes from.
+Git branch. A role on a namespace applies to every table in it, including tables added later. This
+application keeps all its tables in one namespace, `mainsequence-sdk-tutorial`.
 
 Each Environment has its own MetaTables API, DataSource, namespace and workload Users, so
 everything below happens once per Environment. Both catalogs use the readable name
 `mainsequence-sdk-tutorial`; they stay separate because they are separate services.
 
-**Nobody creates the namespace before the first push.** The deployment creates it:
+**Nobody creates the namespace or grants a role for the tutorial to deploy.** The push does it:
 
 1. The push applies the workflow file, which creates the two Jobs, the API release, the Tutorial
    Helper and their workload Users before any step runs.
 2. The `migrate` step registers the tutorial tables in `mainsequence-sdk-tutorial`. When that
-   namespace does not exist yet in the Environment, the registration creates it, gives the
-   migration Job `editor` on it, and records the Job as the namespace's creating workload. Later
-   migrations need nothing more.
-3. The people who manage the migration Job on the platform now manage the namespace's access.
-   One of them grants `owner` on the namespace to themselves or to a Team of people, so that the
-   namespace keeps an owner if the Job is ever recreated.
-4. The owner gives every other workload the smallest role its code needs:
+   namespace does not exist yet in the Environment, the registration creates it, and this
+   repository branch owns it.
+3. The branch's workloads hold `editor` on the namespace through the branch: the migration Job,
+   the market Job, the API and the Helper, including any of them that is later renamed or
+   recreated. The migration provider in `src/mainsequence_sdk_tutorial/migrations/__init__.py`
+   also declares that role with `branch_access`, and each migration renews it.
 
-| Workload | Role | Why |
-|---|---|---|
-| Migration Job | `editor` on the namespace, from step 2 | It creates and evolves the tables |
-| Market Job | `editor` on `…__daily_market_bar` and `…__daily_market_metric`; `data_writer` on `…__asset` | It runs both updaters, which needs `editor` on their output tables, and it upserts the three instruments |
-| FastAPI release | `data_viewer` on the namespace; `data_writer` on `…__user_profile` | It reads the published rows and saves each caller's preferences |
-| Tutorial Helper | none | It works through the API's MCP tools and never reads a table itself |
+The first push in a new Environment therefore runs the whole sequence: migrate, fill the market
+tables, then deploy the API and the Tutorial Helper.
 
-Each `…` stands for `mainsequence_sdk_tutorial`. Granting the market Job `editor` on the whole
-namespace is a simpler alternative, at the cost of letting it change every tutorial table.
+| Workload | What it does with the tables |
+|---|---|
+| Migration Job | creates and evolves the tables |
+| Market Job | runs both updaters, which needs `editor` on their output tables, and upserts the three instruments |
+| FastAPI release | reads the published rows and saves each caller's preferences |
+| Tutorial Helper | nothing: it works through the API's MCP tools and never reads a table itself |
 
-Grant in that Environment's MetaTables Admin, on the namespace's or the table's **Access** panel,
-where each workload appears under its Job or release name. From Python, work in this branch's
-checkout so that the client reaches this branch's Environment, and pass each workload's
-`workload_user_uid`, which the Main Sequence SDK returns on the Job and on the API's
-ResourceRelease:
+A branch's role applies to every workload of the branch, so each of them holds `editor`.
 
-```python
-from metatables import MetaTable, Namespace
-
-namespace = next(
-    item
-    for item in Namespace.filter(search="mainsequence-sdk-tutorial")
-    if item.name == "mainsequence-sdk-tutorial"
-)
-# Replace each placeholder with the public UID the platform reports; never guess one.
-namespace.grant_role("<YOUR_USER_UID>", "owner")
-namespace.grant_role("<API_WORKLOAD_USER_UID>", "data_viewer")
-MetaTable.get(identifier="mainsequence_sdk_tutorial__user_profile").grant_role(
-    "<API_WORKLOAD_USER_UID>", "data_writer"
-)
-for identifier in (
-    "mainsequence_sdk_tutorial__daily_market_bar",
-    "mainsequence_sdk_tutorial__daily_market_metric",
-):
-    MetaTable.get(identifier=identifier).grant_role("<MARKET_JOB_WORKLOAD_USER_UID>", "editor")
-MetaTable.get(identifier="mainsequence_sdk_tutorial__asset").grant_role(
-    "<MARKET_JOB_WORKLOAD_USER_UID>", "data_writer"
-)
-```
-
-Managing the migration Job lets you manage the namespace's access but not use its tables, which
-is why the owner grant comes first: as an owner you hold every role you then grant.
-
-In a new Environment the first push therefore stops at `populate_market`. The migration created
-the namespace, but the market Job had no role on its tables yet, so neither the API nor the
-Tutorial Helper was deployed. That is expected, not a defect. After the grants, push the next
-reviewed commit; that push runs the whole sequence. Later grants to the API need no redeployment:
-its requests succeed from the next request after the grant.
-
-A role reaches a workload User, not a workflow key. When a Job or release is recreated, its new
-workload User has no role until someone grants it again; an ordinary redeployment keeps the same
-identity. To avoid granting again, the owner may give the roles to a Team and add the workload
-Users to it, but a Team's role applies to every member, so never put the API in a Team that holds
-`editor`.
+People are separate. Managing the migration Job on the platform lets you manage the namespace's
+access, but not use its tables: to read them in that Environment's MetaTables Admin, give yourself,
+or a Team of people, a role on the namespace's **Access** panel. Never add a workload to a Team to
+give it a role.
 
 Workloads never grant roles. No Job, API or Agent can give itself or another workload a
-MetaTables role, whatever it holds; only the namespace's owners and the people who manage a
-workload can. Organization admins hold every action on every namespace and table, and the
-tutorial's own namespaces show why that matters: they were created before roles existed, so an
-Organization admin granted each one its first owner once. The
-[maintainer guide](maintainers.md#metatables-access) records that step.
+MetaTables role, whatever it holds.
 
 The workflow still declares `access.branches` with `repository: MetaTables` and `policy: reader`
 for the Jobs and the API. That lets them discover and reach the data service; their roles let
 them use the tutorial tables. A working deployment needs both.
 
-If a migration reports `namespace_access_required`, the namespace already exists but the Job
-named by `caller_user_uid` cannot create tables in it: the Job was recreated, or another
-application or person already uses that name. The error lists the namespace's owners when the Job
-can see it. One of them, or a person who manages the workload that created the namespace, grants
-the Job `editor`; then push again. `table_not_editable` means the Job lacks `editor` on an
-existing table. A failed migration means the tables may not exist yet; it is not a successful
-deployment with hidden data.
+If a migration reports `namespace_access_required`, the namespace already exists and this branch
+does not own it. With `owning_branch_uid` in the error, another application owns the name. Without
+it, the namespace is older than branch ownership and has no owner MetaTables could record; an
+owner of it, or an Organization admin, decides who gets it. `table_not_editable` means the Job
+lacks `editor` on an existing table. A failed migration means the tables may not exist yet; it is
+not a successful deployment with hidden data.
 
 A database error such as `permission denied for table` is a different check:
 the physical database login must have the permissions required by the migration.

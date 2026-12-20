@@ -10,7 +10,12 @@ from types import ModuleType
 import pytest
 
 from mainsequence_sdk_tutorial import data_cli
-from mainsequence_sdk_tutorial.contracts import MIGRATION_JOB_ENTRYPOINT, MIGRATION_PROVIDER
+from mainsequence_sdk_tutorial.contracts import (
+    ALEMBIC_VERSION_TABLE_NAME,
+    METATABLE_NAMESPACE,
+    MIGRATION_JOB_ENTRYPOINT,
+    MIGRATION_PROVIDER,
+)
 
 CODE_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 JOB_MODULE = "scripts.migrate_tutorial"
@@ -57,6 +62,16 @@ def test_migration_job_applies_every_owned_provider_and_reports_it(
         f"{MIGRATION_PROVIDER}: 0003 (migrated) on ds-1",
         f"{MIGRATION_PROVIDER}: 0003 (already current) on ds-1",
     ]
+
+
+def test_the_provider_keeps_its_history_and_declares_its_branch_role() -> None:
+    from mainsequence_sdk_tutorial.migrations import migration
+
+    # The applied Alembic history is bound to this provider key and version table.
+    assert migration.migration_provider_key == "mainsequence_sdk_tutorial:mainsequence-sdk-tutorial"
+    assert migration.alembic_registry.__alembic_version_table_name__ == ALEMBIC_VERSION_TABLE_NAME
+    # Every workload of the branch holds `editor` on its own namespace; nobody grants it.
+    assert migration.branch_access == {METATABLE_NAMESPACE: "editor"}
 
 
 def test_the_platform_runs_the_job_entrypoint_as_a_script(

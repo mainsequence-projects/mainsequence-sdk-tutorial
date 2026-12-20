@@ -46,8 +46,8 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
   and creates a new one. Only the Tutorial Helper's Agent and release follow a moved declaration.
 - The one approved exception renamed the API key from `tutorial-fastapi-release` to
   `tutorial_api`, the Helper's MCP tool prefix, which must match `^[a-z][a-z0-9_]{0,39}$`. That push
-  re-created the API release with a new UID, URL and workload User. Grant a re-created workload
-  User its MetaTables roles again (below), and let consumers name the API by repository and key,
+  re-created the API release with a new UID, URL and workload User. It keeps its MetaTables role
+  through the branch (below); let consumers name the API by repository and key,
   never by UID. Keep `tutorial_api` stable.
 - The workflow uses API `3.0.0`, and each `access` entry declares the smallest policy the code
   needs: every workload holds `reader` on its own branch and on `MetaTables`, the API `runner` on
@@ -61,36 +61,28 @@ file into the Tutorial Helper's context; the Helper's own runtime instructions a
 
 ## MetaTables access
 
-- The locked MetaTables 0.1.51 client needs a compatible, initialized hosted API at that release
+- The locked MetaTables 0.1.93 client needs a compatible, initialized hosted API at that release
   or later. Check its runtime before a push.
-- Nobody creates the namespace by hand or before a push. In a new Environment the first migration
-  creates `mainsequence-sdk-tutorial` and gives the migration Job `editor`; the people who manage
-  that Job then grant an owner (a person or a Team of people) and the other workloads' roles. That
-  first push stops at `populate_market` until the market Job has its roles; the next push
-  completes the sequence. See the [learner setup](index.md#give-each-workload-its-table-roles).
-- Each workload's roles, in every Environment:
-
-  | Workload | Roles |
-  |---|---|
-  | `tutorial-migration-job` | `editor` on the namespace |
-  | `tutorial-market-pipeline-job` | `editor` on `…__daily_market_bar` and `…__daily_market_metric`, `data_writer` on `…__asset`; or `editor` on the namespace |
-  | `tutorial_api` | `data_viewer` on the namespace, `data_writer` on `…__user_profile` |
-  | `tutorial-harness-agent` | none: it works through the API's MCP tools |
-
-  Each `…` stands for `mainsequence_sdk_tutorial`. Grant with the namespace's or table's Access
-  panel in that Environment's MetaTables Admin, or with `grant_role`.
-- Workloads never grant roles and are never `owner`: a namespace owner or a person who manages the
-  workload grants it, and Organization admins hold every action. Keep the API out of any Team that
-  holds `editor`, because a Team's role applies to every member.
-- The canonical tutorial's two namespaces predate roles. An Organization admin granted each its
-  first owner once. Their former owning Team (`mainsequence-sdk-tutorial-<Environment>`) still
-  holds `editor` from the old Writer grant, which gives every member workload, the API included,
-  more than it needs: the owner grants the roles above directly, then lowers or removes that Team
-  binding.
-- A re-created workload User has no roles until they are granted again. A re-created migration
-  Job fails with `namespace_access_required` until an owner grants it `editor`. Teardown keeps
-  the namespace and its owners; the rebuilt workloads need their roles again.
-- A successful grant is not a successful migration: verify the hosted migration JobRun's log.
+- Nobody creates the namespace by hand or before a push, and nobody grants the tutorial's
+  workloads a role on it. In a new Environment the first migration creates
+  `mainsequence-sdk-tutorial`, and this repository branch owns it. See the
+  [learner setup](index.md#how-each-workload-gets-its-table-roles).
+- Every workload of the branch (`tutorial-migration-job`, `tutorial-market-pipeline-job`,
+  `tutorial_api`, `tutorial-harness-agent`) holds `editor` on the namespace through the branch,
+  also after it is renamed or recreated. The migration provider declares the same role with
+  `branch_access` (`src/mainsequence_sdk_tutorial/migrations/__init__.py`); keep it at most
+  `editor` and never `owner`.
+- Never add a workload User to a Team to give it a role, and never grant one workload User a role
+  directly: a recreated workload gets a new User, while its branch stays the same.
+- Workloads never grant roles. People get roles on the namespace themselves or through a Team;
+  another repository's workloads get one when an owner grants their branch.
+- The canonical tutorial's two namespaces predate roles. Their former owning Team
+  (`mainsequence-sdk-tutorial-<Environment>`) still holds `editor` from the old Writer grant; no
+  workload needs it any more.
+- A migration refused with `namespace_access_required` means this branch does not own the
+  namespace: with `owning_branch_uid` another application owns the name; without it the namespace
+  is older than branch ownership. Read the error before changing anything.
+- A successful migration is checked in the hosted migration JobRun's log, not in a role listing.
 - Platform branch identity does not select a MetaTables DataSource; verify each consumer's and
   producer's connection before claiming data isolation.
 

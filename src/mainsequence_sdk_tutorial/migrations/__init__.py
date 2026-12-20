@@ -31,6 +31,8 @@ migration = build_metatable_migration_provider(
     target_metadata=Base.metadata,
     alembic_registry=TutorialAlembicVersion,
     metatable_models=metatable_provider_models(),
+    # Every workload of this branch holds `editor` on the namespace its migration Job created.
+    branch_access={METATABLE_NAMESPACE: "editor"},
 )
 
 __all__ = ["TutorialAlembicVersion", "migration"]

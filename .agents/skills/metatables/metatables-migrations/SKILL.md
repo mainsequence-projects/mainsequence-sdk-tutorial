@@ -12,19 +12,17 @@ client. It covers application-facing models and workflows. Client-library
 implementation, this repository's development/release tooling, and API internals
 have separate ownership.
 
-In a copied skill, resolve the `docs/` and `src/metatables/examples/` paths below relative to
-this skill's `references/` directory. The client CLI bundles the matching version's
-guides and examples there, including their linked documents. In the MetaTables
-source checkout, read the same paths from the repository root.
+The `metatables/examples/` files named in this skill ship inside the installed package;
+`python -c "import metatables.examples as e; print(e.__path__[0])"` prints their folder.
 
 For application development and mutation tests, use the
 [local development skill](../metatables-local-development/SKILL.md) to select and
 verify local SQLite before writing, then return to the intended environment after
 verification within the requested scope.
 
-Read `docs/client/define-and-migrate-tables.md`,
-`docs/concepts/table-contracts-and-lifecycle.md`, and the tested
-`src/metatables/examples/tables.py`. Managed authoring is migration-first: define SQLAlchemy
+Read [Define and migrate managed tables](https://potential-doodle-wn39mnm.pages.github.io/client/define-and-migrate-tables/),
+[Table contracts and lifecycle](https://potential-doodle-wn39mnm.pages.github.io/concepts/table-contracts-and-lifecycle/), and the tested
+`metatables/examples/tables.py`. Managed authoring is migration-first: define SQLAlchemy
 models, select a provider, author and apply a revision with the client, then
 finalize catalog bindings through the API. Use the
 [table skill](../metatables-meta-tables/SKILL.md) for contract design. The catalog
@@ -32,16 +30,39 @@ sync in `metatables migrations upgrade` also copies changed table descriptions,
 labels and column metadata to existing tables; a metadata-only change needs no
 revision (see the [table discovery skill](../metatables-table-discovery/SKILL.md)).
 
-Check `docs/reference/capabilities.md` and `metatables migrations --help` before
+Check [Supported capabilities](https://potential-doodle-wn39mnm.pages.github.io/reference/capabilities/) and `metatables migrations --help` before
 promising a command. The API's own catalog migrations are a separate history: a
 hosted API's deployment applies them before it rolls out, and Local mode runs them
-from Settings; see `docs/operations/catalog-migrations.md`. They are not
+from Settings; see [Initialize and upgrade the runtime database](https://potential-doodle-wn39mnm.pages.github.io/operations/catalog-migrations/). They are not
 application-provider revisions.
+
+## Access rule: Teams for people, branches for workloads
+
+This is part of the MetaTables model, not a preference. Apply it whenever you set up,
+repair or explain access:
+
+- **An application's own Jobs, releases and Agents** get their roles from their code
+  repository branch. The branch owns the namespace its migration Job creates (`editor`,
+  for every workload of the branch, recreated ones included); declare other roles with
+  `branch_access` on the migration provider. Nobody grants anything for an application
+  to deploy.
+- **Another repository's workloads** get a role when an owner of the namespace grants
+  their branch: `grant_role(<branch_uid>, "<role>", principal_kind="branch")`, once per
+  Environment.
+- **People** get roles themselves or through a Team.
+- **Never add a workload User to a Team to give it a role, and never propose it.** A
+  recreated or renamed workload gets a new User that is in no Team; its branch does not
+  change.
+- A direct grant to one workload User is only for a workload that must hold a different
+  role from the rest of its branch. It has to be granted again after every recreation.
+- When a workload is refused (`namespace_access_required`, `table_not_editable`,
+  `table_access_required`), the fix is a grant to its branch, which the error names as
+  `caller_branch_uid`. Do not grant the `caller_user_uid`.
 
 ## Recommended workflow
 
 Follow this sequence, which mirrors how the MetaTables API deploys its own system
-migrations. Read `docs/client/deploy-application-migrations.md`.
+migrations. Read [Migrate in the deployment workflow](https://potential-doodle-wn39mnm.pages.github.io/client/deploy-application-migrations/).
 
 1. **Develop locally.** Author the revision and apply it to verified local SQLite
    with the [local development skill](../metatables-local-development/SKILL.md).
@@ -59,29 +80,67 @@ migrations. Read `docs/client/deploy-application-migrations.md`.
    exist yet is created by that registration, and the Job gets `editor` on it.
    Nothing is created by hand and no Organization admin is needed: do not tell the
    user to create the namespace before the push.
-4. **Grant the other workloads, and an owner.** Follow "Give the Job access" in
-   `docs/client/deploy-application-migrations.md`, in each Environment. A person who
-   manages the Job in the platform manages the namespace's access: they grant
-   `data_writer` to resources that only read and write rows, in the namespace's Access
-   panel (find a workload by its Job or release name) or with `grant_role` and its
-   `workload_user_uid`. Until then those resources' requests are refused; they succeed
-   on the next request after the grant, with no redeployment, so do not redeploy or
-   change code for that. They also grant `owner` to themselves or to a Team they belong
-   to, so the namespace keeps an owner when the Job is recreated: their authority
-   follows the workload User that created the namespace, and a recreated Job runs as a
-   new one. Managing the Job gives no access to the namespace's tables until they grant
-   themselves a role. A Team holding the roles with the workloads as members is
-   optional; it saves granting again when a Job or release is recreated.
+4. **Give the other workloads their roles through the branch.** Declare
+   `branch_access` on the provider, one role per namespace the application's
+   resources use (ADR 0029). In a scaffolded provider it is an argument of the
+   builder call (client 0.1.70 and later; 0.1.69 accepts it only on
+   `AlembicMetaTableMigration`):
 
-   Step 4 is the person's action, made in MetaTables, not in the repository. Tell the
-   user the step; with their explicit go-ahead you may run `grant_role` from their
-   session against the target Environment. Never put grants in the migration Job:
-   workloads are refused. If the namespace name is already taken, the first run stops
+   ```python
+   # ledger/migrations/access.py: one constant for every provider of the repository
+   BRANCH_ACCESS = {"orders": "editor"}
+
+   # ledger/migrations/__init__.py
+   migration = build_metatable_migration_provider(
+       ...,
+       branch_access=BRANCH_ACCESS,
+   )
+   ```
+
+   A new provider gets it from `metatables migrations scaffold --branch-access
+   orders=editor`. Never set `migration.branch_access` after construction: that skips
+   the checks that refuse `owner` and unknown roles before anything is sent.
+
+   After each finalization the Job declares those roles for every workload of its own
+   code repository branch: the FastAPI, Agents and other Jobs deployed from the same
+   workflow file. They have the role on their first request in every Environment, and
+   a renamed or recreated Job or release keeps it. Nobody grants anything. Each role is
+   at most the Job's own (`editor` on a namespace its branch owns) and never `owner`. The
+   declaration replaces the previous one, so a namespace removed from `branch_access`
+   loses the branch's role at the next migration. With several providers in one
+   repository, give each the same `branch_access` from one constant: a provider whose
+   mapping differs from one an earlier provider sent in the same run fails with
+   `BranchAccessConflict` before sending, because it would remove the other's
+   namespaces. A refused namespace fails the Job with `BranchAccessRefused` after
+   finalization; its message says who to ask. A local run by a developer declares
+   nothing and continues.
+
+   Every workload of a branch gets the same role. When one resource of the branch must
+   not hold another's role, leave that namespace out of `branch_access` and use hand
+   grants instead.
+
+5. **Grant an owner, and anyone outside the branch.** This is a person's action in
+   MetaTables, in each Environment; follow "Give the Job access" in
+   [Migrate in the deployment workflow](https://potential-doodle-wn39mnm.pages.github.io/client/deploy-application-migrations/). A person who manages the Job in the
+   platform manages the namespace's access, and keeps managing it after the Job is
+   deleted through edit on its branch. The application needs no grant of its own: its
+   branch owns the namespace its migration Job creates, recreated Jobs included. Managing the Job gives no access to the
+   namespace's tables until they grant themselves a role. People, Teams and another
+   repository's workloads get roles only this way: an owner grants another
+   repository's branch with `grant_role(<branch_uid>, "data_viewer",
+   principal_kind="branch")`, once per Environment, and its workloads keep the role
+   through renames. A grant takes effect on the next request, with no redeployment.
+
+   Tell the user step 5; with their explicit go-ahead you may run `grant_role` from
+   their session against the target Environment. Never put `grant_role` calls in the
+   migration Job: workloads are refused by the access routes. If the namespace name is already taken, the first run stops
    with `namespace_access_required`; an owner grants the Job `editor`, or the
    application uses another namespace. A namespace created before ADR 0024 has no
    owner until an Organization admin grants one. Recommend one namespace per
    application; it is not required (see "Namespaces and applications" in
-   `docs/security/ownership-and-sharing.md`).
+   [Ownership, roles, and inheritance](https://potential-doodle-wn39mnm.pages.github.io/security/ownership-and-sharing/)). To share part of the application's
+   tables, add a namespace to those tables; see
+   [Namespaces of a table](#namespaces-of-a-table).
 
 Rules:
 
@@ -99,11 +158,54 @@ Rules:
 - Tables belong to their namespace's roles, never to one workload User. A table
   created in a namespace gets no binding of its own. Workloads cannot create tables
   outside a namespace (`namespace_required`). Workload Users change with each
-  Environment and each recreated Job: a direct role needs granting again, a Team
-  only membership. Do not run the Job as an Organization admin to get around a
+  Environment and each recreated Job: a direct role needs granting again, a
+  branch's role nothing. Teams are for people: never add a workload User to a Team to
+  give it a role. Do not run the Job as an Organization admin to get around a
   refusal.
-- The Job needs `editor` on every namespace the provider uses; resources that only
-  read and write rows need `data_writer`.
+- The Job needs `editor` on every namespace the provider's tables declare. Its branch
+  owns the namespaces it creates, so it has `editor` there; resources that only read
+  and write rows need `data_writer`, which `branch_access` gives them through the branch.
+
+## Namespaces of a table
+
+A table can be in several namespaces (ADR 0028). A role on a namespace applies to every
+table in it; a table's role for a caller is the strongest across its namespaces.
+
+- `__metatable_namespace__` is the application's namespace: one name. A subclass that
+  sets it replaces what its base set.
+- `__metatable_namespaces__` lists further namespaces and only adds. A table is in
+  every name that it or any of its base classes lists there. Put the attribute on a
+  mixin and give that base to the tables of the subset:
+
+  ```python
+  class LedgerTable(PlatformManagedMetaTable):
+      __abstract__ = True
+      __metatable_namespace__ = "ledger"
+
+  class Reporting:
+      __metatable_namespaces__ = ("ledger-reporting",)
+
+  class Statement(Reporting, LedgerTable, Base): ...   # ledger and ledger-reporting
+  class Posting(LedgerTable, Base): ...                # ledger only
+  ```
+
+- To share some tables of an application with a Team, declare a second namespace on
+  those tables and have an owner grant the Team a role on it once. Do not grant table
+  by table, do not split the application's namespace in two, and do not move tables.
+- A namespace is not a schema change. Do not create a revision, a versions folder or a
+  second provider for it, and do not list a model in two providers' registries: a table
+  belongs to one provider. `upgrade head` applies the declaration at finalization, also
+  when no revision is pending.
+- The migration adds the namespaces the code declares, creating a missing one (the Job
+  gets `editor` and is its creating workload), and removes the declared ones the code
+  no longer lists. Removing a name therefore removes access for that namespace's
+  principals at the next deployment. A namespace a person added by hand is never
+  removed by a migration.
+- A subset restricts only principals that hold no role on the application's namespace:
+  roles add up and there is no deny. Tell the user this when they design a subset.
+- The owners of every namespace a table is in are owners of the table.
+- Never change `__metatable_namespace__` of the Alembic version table; the migration
+  stops if the version table is not in the namespace its provider gives it.
 
 ## Source and runtime context
 
@@ -113,7 +215,7 @@ Rules:
 - Git source facts come from the current checkout through the SDK. Do not ask the
   user to choose a branch or environment for a migration.
 - An explicit `METATABLES_API_URL` selects an API endpoint, not a branch or a
-  storage binding. See `docs/client/installation-and-connection.md`.
+  storage binding. See [Install and connect](https://potential-doodle-wn39mnm.pages.github.io/client/installation-and-connection/).
 - Provider references resolve in the application process, for example
   `ledger.migrations:migration`. The API needs no provider code or allowlist.
 
@@ -140,7 +242,14 @@ Rules:
 
    Always pass `--module` and `--alembic-version-table-name`. Without them the
    scaffold creates a top-level `migrations` module and the shared
-   `public.alembic_version` table.
+   `public.alembic_version` table. Pass `--branch-access NAMESPACE=ROLE` for each
+   namespace the application's workloads use (step 4 of the recommended workflow);
+   without it the provider carries a comment showing where `branch_access` goes.
+
+   `--namespace` names the provider: its migration namespace, its revisions folder
+   `versions/<namespace>/` and the catalog namespace of its Alembic version table.
+   It does not decide which namespaces the tables are in; the models do (see
+   [Namespaces of a table](#namespaces-of-a-table)).
 6. Edit the generated `registry.py` so it returns exactly the models owned by
    that migration stream. Scaffolding alone selects no models and creates no
    tables.
@@ -152,9 +261,45 @@ Rules:
      --message "create ledger"
    ```
 
+   Autogenerate compares only the target's tables, by schema and name, and never
+   proposes dropping a table. Write a table's drop by hand in a revision created with
+   `--no-autogenerate`. Do not set `include_name_hook` to get drops generated: the
+   hook replaces that protection, and one that admits another owner's table lets a
+   revision delete it.
+
+   After the first revision, upgrade to the script heads before authoring the next:
+   autogenerate refuses a baseline that is not applied or whose active tables the
+   connection cannot see, and reserves no table. Adding tables is not a reason for
+   that refusal. If models are already ahead of the history, the upgrade applies the
+   existing revisions and reports `physical_table_missing` for the tables still to
+   author; run `revision` again to create them.
+
+Do not call `commit()` or `rollback()` on the connection inside a revision. Its own
+commit cannot be undone when the run later fails, and its own rollback fails the
+migration without recording the revision. Use `op.get_bind().begin_nested()` to
+recover from an error.
+
 Use `--source-root` and `--code-repository-root` when the application does not
 use the default `src/` layout. Keep applied revisions immutable; add a new
 revision for every later schema change.
+
+A column that holds a secret (password, API key, token) is declared with
+`EncryptedString(secret=...)`; autogenerate renders it as `sa.Text()` and the
+migration never needs the Secret. Changing a column between `String` and
+`EncryptedString` needs no DDL: the next upgrade's finalization updates the
+catalog's mark, and the application re-encrypts or decrypts existing rows itself.
+See the [contracts skill](../metatables-meta-tables/SKILL.md#secrets-in-columns-application-encrypted-columns).
+
+## Retire a table
+
+A plain `delete()` of an Alembic-managed table answers 409. Retire it through its
+provider: remove the model from the registry and the metadata, write the
+`op.drop_table` in a `--no-autogenerate` revision, and upgrade. Use
+`delete_with_cascade(confirm_cascade_delete=True, override_schema_management_protection=True)`
+only for a teardown the user confirmed, after
+`get_impact(action="drop_table", override_schema_management_protection=True)`: it
+also deletes the referencing tables, changes one runtime only and writes no revision.
+See "Retire a table" in [Define and migrate managed tables](https://potential-doodle-wn39mnm.pages.github.io/client/define-and-migrate-tables/).
 
 ## Provider placement
 
@@ -198,6 +343,32 @@ batch blocks, `JSONB` runs as JSON, and `postgresql_where` predicates also apply
 SQLite. Raw PostgreSQL SQL, such as `ctid`, `::` casts or `jsonb_*` functions, must
 branch on `op.get_bind().dialect.name`.
 
+A SQLite rebuild that fails with "cannot rebuild ... without losing" names what batch
+mode cannot keep. Write that table's change as SQL, branched on the dialect; never
+remove the clause to get the migration through.
+
+In SQL given to `sa.text()`, a server default, check or computed column, escape a colon
+before a word (`'{"a"\:1}'`), and keep that backslash in generated revisions.
+Unescaped, SQLAlchemy writes `NULL` in its place, on PostgreSQL too.
+
+A revision autogenerated on SQLite (client 0.1.75 and later) carries PostgreSQL's
+types and SQL: keep its `op.get_context().dialect.name` conditionals. Autogenerate
+takes the previous state from the provider's revisions, replayed offline, so a
+revision must have no effect outside the database. Review every warning it prints:
+
+- **cannot compare the PostgreSQL type:** a change such as `JSON` to `JSONB` was not
+  detected. Write it by hand or autogenerate on PostgreSQL.
+- **does not record the PostgreSQL definition:** the downgrade starts with a check
+  that raises outside SQLite. Write the real previous types, defaults or index
+  options from the revisions that created them, then remove the check. Never remove
+  the check alone, and never accept SQLite's `JSON`, `DATETIME` or `CHAR(32)` there.
+
+With client 0.1.74 or earlier, do not upgrade a local SQLite database that holds data
+worth keeping: a batch rebuild destroys `UUID` values and drops indexes and constraints.
+Upgrade the client first.
+
+See "Autogenerate on SQLite" in [Define and migrate managed tables](https://potential-doodle-wn39mnm.pages.github.io/client/define-and-migrate-tables/).
+
 The client imports and executes application revisions, using the connection
 resolved for the selected environment. Environment operators supply the database
 login's DDL privileges. MetaTables does not mint migration roles or sandbox DDL.
@@ -214,7 +385,7 @@ from metatables import upgrade_application
 result = upgrade_application("ledger.migrations:migration")
 ```
 
-`src/metatables/examples/scripts/setup_metatables.py` shows the pattern. Keep
+`metatables/examples/scripts/setup_metatables.py` shows the pattern. Keep
 migration execution out of a library's import-time side effects. Remove the retired
 `application_migration_providers` setting and use Python references instead of aliases.
 Application migration histories remain separate from API system migrations.
@@ -230,7 +401,7 @@ only on `migrated=False` or equal revision heads: missing/unreadable tables must
 still fail, and only explicit removals may delete a catalog binding.
 
 For a slow migration, read the "Migration timings" section in
-`docs/client/deploy-application-migrations.md`. Enable INFO logging for
+[Migrate in the deployment workflow](https://potential-doodle-wn39mnm.pages.github.io/client/deploy-application-migrations/). Enable INFO logging for
 `metatables.migrations.runner` to see preparation, database setup, table checks,
 Alembic, finalization and total duration. The API logs inspection and total time
 per finalization batch. Measure these separately from platform job scheduling
@@ -252,7 +423,7 @@ This command copies guidance; Python imports alone do not refresh it.
   that registry.
 - Physical identity is DataSource UID + physical schema + physical table name.
   A logical identifier or contract hash does not replace it. See
-  `docs/concepts/identity-and-scope.md`.
+  [Identity and scope](https://potential-doodle-wn39mnm.pages.github.io/concepts/identity-and-scope/).
 - Repeated setup reuses compatible bindings and applied revision history.
 - `.register()` is lifecycle plumbing, not the ordinary way to create an
   application table. External registration cannot stand in for a managed
@@ -260,10 +431,19 @@ This command copies guidance; Python imports alone do not refresh it.
 
 ## Failure handling
 
-Read `docs/operations/recovery-and-observability.md`.
+Read [Recovery, deletion, and observability](https://potential-doodle-wn39mnm.pages.github.io/operations/recovery-and-observability/).
 
 - If provider loading fails, verify the import path, model registry, metadata,
   version-table binding, and installed `metatables` version.
+- If `revision` refuses because `target_metadata` holds no table, the models are not
+  defined or imported yet, or they use another declarative base than the target.
+  Target their base's metadata or `metadata_for_models(models)`; listing them in the
+  registry alone does not add them. Use `--no-autogenerate` only for a revision meant
+  to be written by hand.
+- If a revision generated before client 0.1.73 holds a `drop_table`, confirm the table
+  is this provider's before applying it: those versions could generate drops of other
+  owners' tables. If it is not, remove the drop and its downgrade counterpart from a
+  revision that was never applied; if it was applied somewhere, tell the user.
 - If the provider loads another package's code or revisions, find the file that
   its module resolves to with
   `python -c "import importlib.util as u; print(u.find_spec('migrations').origin)"`,
@@ -272,12 +452,30 @@ Read `docs/operations/recovery-and-observability.md`.
   module (see [Provider placement](#provider-placement)), preserving its provider
   identity and applied revision history. Do not edit files in `site-packages`.
 - If reservation fails with `namespace_access_required` (403), the namespace already
-  exists: it is taken, or the Job was recreated with a new workload User. An owner the
-  error lists, or a manager of the workload that created the namespace, grants the
-  `caller_user_uid` `editor`, or adds it to a Team that holds it, then the Job is
-  re-run. With `namespace_required`, set the table's namespace. With
-  `table_not_editable`, an owner of the table or its namespace grants `editor`. Do
-  not change code or physical names to get around it.
+  exists and the Job's branch does not own it. With `owning_branch_uid` in the error,
+  another application owns it: choose a namespace of your own. Without it, it is an
+  older namespace MetaTables could not give an owner; the security check's record lists
+  why under `namespace_owners`. A namespace the Job's own branch owns never refuses it,
+  even after the Job is recreated. With `namespace_required`, set the table's namespace. With
+  `table_not_editable`, an owner of the table or of one of its namespaces grants the
+  caller's branch `editor` the same way. Do not change code or physical names to get around it.
+- If finalization reports `namespace_access_required` for a table, the code declares a
+  namespace that exists and the Job lacks `tables.create` on it. The table keeps its
+  namespaces and the other tables are finalized. An owner of that namespace grants the
+  Job `editor`, then the Job is re-run. With `last_namespace`, the code no longer
+  declares the only namespace the table is in: keep one on the model.
+- If a Job or FastAPI of the application suddenly sees no tables after a deploy, and
+  the application does not declare `branch_access`, a Job or release key was probably
+  renamed in the workflow file: the platform recreated it with a new workload User
+  that holds no role. A Job that reads "no table" as "nothing to do" then reports
+  success and does nothing. Check with the namespace's explain,
+  `GET /namespaces/<uid>/access/explain/?action=tables.get_data&user_uid=<workload_user_uid>`:
+  no source applies. Fix: declare `branch_access` (step 4) and run the migration; a
+  person grants the new workload User only as a stopgap.
+- If the Job fails with `BranchAccessRefused`, finalization succeeded and only the
+  declaration was refused. `namespace_access_required`: the namespace is not the
+  branch's own; declare roles only on namespaces the branch owns or was shared. `role_above_caller`: declare a role at most the Job's
+  own. `namespace_not_found`: no table registered into that name yet; fix the name.
 - If reservation fails otherwise, compare provider scope and physical identities
   before changing code. Do not create a second catalog row for the same table.
 - If Alembic succeeds but finalization fails, physical DDL may already be
@@ -315,6 +513,6 @@ Read `docs/operations/recovery-and-observability.md`.
 Verify provider scope and placement, revision content, the selected environment
 connection, repeat execution, and final active bindings. Check that the deployment
 workflow runs the migration Job before every resource that uses the tables, and
-that in each Environment the Job's workload User holds `editor` on its namespaces, the
+that in each Environment the Job's branch owns its namespaces (`owning` binding), the
 other resources hold the roles they need, and a person or Team holds `owner`. Report
 separately what was checked offline and what was exercised against a configured API.

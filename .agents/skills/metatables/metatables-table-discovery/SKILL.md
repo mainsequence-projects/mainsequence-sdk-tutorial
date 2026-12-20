@@ -9,15 +9,12 @@ Table search ranks the tables you can read using one document per table, built
 from the table's own metadata: identifier, description, labels, namespace, time
 index and cadence, and every column's name, type, label, description and logical
 name. What you write on a model is exactly what search reads. The decision is
-`docs/adr/api/0018-table-search.md`.
+[ADR 0018: Table search by meaning and columns](https://potential-doodle-wn39mnm.pages.github.io/adr/api/0018-table-search/).
 
 This skill is authoritative for descriptions, labels and column metadata. Other
 MetaTables skills defer to it. Storage design (physical names, grain, foreign
 keys, indexes) stays with the [table skill](../metatables-meta-tables/SKILL.md);
 schema evolution with the [migrations skill](../metatables-migrations/SKILL.md).
-
-In a copied skill, resolve `docs/` paths relative to this skill's `references/`
-directory.
 
 ## Part 1: Find a table
 
@@ -48,7 +45,7 @@ time-index tables. Both accept the list filters (`namespace`, `labels__in`,
   measure. `bond prices`, `fx spot rates`, `portfolio positions`. Not a question,
   not SQL, not a physical table name.
 - Run two to four variants before concluding anything: a synonym (`sovereign
-  debt`), a market or vendor term (`M Bonos`, `CETES`, `Valmer`), and column words
+  debt`), a market or vendor term (`M Bonos`, `CETES`, the vendor's name), and column words
   (`clean price`, `yield`).
 
 ### Read the results
@@ -80,7 +77,7 @@ These rules apply to every `PlatformManagedMetaTable`,
 | Table description | `__metatable_description__` |
 | Labels | `__metatable_labels__` |
 | Identifier | `__metatable_identifier__` |
-| Namespace | `__metatable_namespace__` |
+| Namespaces | `__metatable_namespace__`, `__metatable_namespaces__` |
 | Column label, description, logical name | `mapped_column(..., info={"label": ..., "description": ..., "logical_name": ...})` |
 | Time index and cadence | `__time_index_name__`, `__index_names__`, `__cadence__` |
 
@@ -98,7 +95,7 @@ English, in this order:
    Bonos, Udibonos and CETES)". Always include the plain English noun even when a
    vendor term is standard: keyword search matches words, and "Bonos" does not
    match "bond".
-3. **Source and coverage.** Who produces it and from what: "from the Valmer daily
+3. **Source and coverage.** Who produces it and from what: "from the vendor's daily
    price vector".
 4. **Timing,** for time-index tables: when rows arrive, in words: "published after
    the Mexican market close".
@@ -141,8 +138,8 @@ key, the time index and the identity dimensions.
 - Two to six labels, lowercase and hyphenated: `fixed-income`.
 - Draw them from these facets: domain or asset class (`fixed-income`, `fx`,
   `equities`, `accounting`), geography (`mexico`, `global`), data kind (`prices`,
-  `reference-data`, `positions`, `transactions`, `risk`), and source (`valmer`,
-  `banxico`) when the source is not the namespace.
+  `reference-data`, `positions`, `transactions`, `risk`), and source (`vendor`,
+  `central-bank`) when the source is not the namespace.
 - Reuse labels you see on existing tables in search results instead of creating
   near-duplicates (`fixed_income` next to `fixed-income`).
 - Do not repeat the namespace or the cadence as a label.
@@ -150,11 +147,15 @@ key, the time index and the identity dimensions.
 ### Identifier and namespace
 
 - `__metatable_identifier__` is `<namespace>.<concept>` in full words:
-  `valmer.mx_sovereign_bond_prices`. It is identity and never changes after the
+  `vendor.mx_sovereign_bond_prices`. It is identity and never changes after the
   table is published.
 - `__metatable_namespace__` is the owning application or source, not a SQL schema.
   Its description (one or two sentences about the application or source) is
   written once by someone with `editor` on the namespace; do not repeat it in table descriptions.
+- A table can be in further namespaces, listed in `__metatable_namespaces__`; search
+  reads the name and description of each. The `namespace` filter matches a table that
+  is in that namespace, and `table.namespace_names` lists them all. See the
+  [migrations skill](../metatables-migrations/SKILL.md#namespaces-of-a-table).
 
 ### Time-index tables, in addition
 
@@ -181,12 +182,12 @@ class Base(DeclarativeBase):
 
 
 class SovereignBondPrice(PlatformTimeIndexMetaTable, Base):
-    __tablename__ = schema_table_name("valmer", "mx_sovereign_bond_prices")
-    __metatable_namespace__ = "valmer"
-    __metatable_identifier__ = "valmer.mx_sovereign_bond_prices"
+    __tablename__ = schema_table_name("vendor", "mx_sovereign_bond_prices")
+    __metatable_namespace__ = "vendor"
+    __metatable_identifier__ = "vendor.mx_sovereign_bond_prices"
     __metatable_description__ = (
         "One row per ISIN per valuation date. End-of-day prices and yields of "
-        "Mexican government bonds (M Bonos, Udibonos and CETES) from the Valmer "
+        "Mexican government bonds (M Bonos, Udibonos and CETES) from the vendor's "
         "daily price vector, published after the Mexican market close."
     )
     __metatable_labels__ = ["fixed-income", "mexico", "prices"]
@@ -221,7 +222,7 @@ class SovereignBondPrice(PlatformTimeIndexMetaTable, Base):
     yield_to_maturity: Mapped[float | None] = mapped_column(
         Float, nullable=True,
         info={"label": "Yield to maturity",
-              "description": "Annual yield to maturity in percent; null when Valmer publishes no yield."},
+              "description": "Annual yield to maturity in percent; null when the vendor publishes no yield."},
     )
 ```
 

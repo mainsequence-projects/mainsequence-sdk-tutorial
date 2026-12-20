@@ -19,9 +19,7 @@ from mainsequence.client.models_helpers import (
 )
 from mainsequence.client.utils import API_ENDPOINT
 from mainsequence.code_repository_context import get_code_repository_context
-from metatables import MetaTable
-from metatables.endpoint import resolve_api_endpoint
-from metatables.runtime_context import get_runtime_context
+from metatables import MetaTable, get_runtime_context, resolve_api_endpoint
 
 from mainsequence_sdk_tutorial.contracts import (
     CODE_REPOSITORY_NAME,

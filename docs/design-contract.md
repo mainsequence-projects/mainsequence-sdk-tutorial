@@ -257,7 +257,7 @@ the tutorial evaluation; live destructive execution requires a separately author
 A supported CodeRepository checkout includes CodeRepository-specific instructions plus versioned Main Sequence
 skills so a coding agent can work from current domain contracts instead of memory.
 
-Required local artifacts are:
+After the local setup in checkpoint 0, the following files should be present:
 
 - `AGENTS.md`, the short developer instructions this CodeRepository owns entirely; SDK 9.0.24
   removed the managed Main Sequence block, and the maintainer rules live in `docs/maintainers.md`;

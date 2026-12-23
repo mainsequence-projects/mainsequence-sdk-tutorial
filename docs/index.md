@@ -42,7 +42,19 @@ The data catalog is a separate MetaTables API. Its selected **DataSource** is th
 contains catalog records and application rows. A platform Environment and a MetaTables DataSource
 are different things; knowing the Git branch does not choose that database.
 
-The local checkout is also enriched for coding agents:
+If you use a coding agent, install its guidance locally after you have installed the locked
+packages and signed in. Your checkout contains three version records, not the generated guidance.
+From the root of your checkout, run:
+
+```bash
+uv run mainsequence code-repository update-agent-skills --path .
+uv run mainsequence code-repository update-platform-skills --path .
+uv run ms-tau skills sync --path .
+uv run metatables copy-metatables-skills --path .
+```
+
+These files help your coding agent understand your installation. Keep them on your computer.
+Here is what you will find after setup:
 
 - `AGENTS.md` holds this CodeRepository's short developer rules. The longer maintainer rules live in
   the [maintainer guide](maintainers.md). The two deployed Agents share `.tau/AGENTS.md` and each loads its own instructions from `.tau/system_prompts/`.
@@ -84,17 +96,7 @@ mainsequence --version
 sed -n '1,80p' .agents/skills/mainsequence/PINNED_FROM.txt
 ```
 
-For a newly set-up CodeRepository with no sentinel, or after intentionally updating the SDK, the supported
-enrichment sequence is:
-
-```bash
-mainsequence code-repository update-sdk --path .
-mainsequence code-repository update-platform-skills --path .
-uv run ms-tau skills sync --path .
-uv run metatables copy-metatables-skills --path .
-```
-
-`update-sdk` upgrades the SDK and then copies the new version's own guidance into the skills.
+When you intentionally upgrade the SDK, `mainsequence code-repository update-sdk --path .` upgrades the SDK and then copies the new version's own guidance into the skills.
 `mainsequence code-repository update-agent-skills --path .` copies only the guidance, without
 signing in. `update-platform-skills` needs a signed-in session because it retrieves the
 platform-owned guidance. No command edits `AGENTS.md`: since SDK 9.0.24 the SDK's instructions

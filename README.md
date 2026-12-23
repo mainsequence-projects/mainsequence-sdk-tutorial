@@ -9,7 +9,7 @@ MetaTables DailyMarketBar updater and published MetaTable
         ↓
 DailyMarketMetric updater: returns and realized volatility
         ↓
-FastAPI implementing pinned Command Center SDK contracts
+FastAPI serving the market contracts shared with the Command Center tutorial
         ↕ API-triggered refresh through the existing branch Job and JobRun
         ↕ authenticated WebSocket status for that exact JobRun
         ↕ interactive simulated-price WebSocket for a live graph and table
@@ -20,6 +20,8 @@ main and development CodeRepositoryBranches with automatic application delivery
         ↓
 MainSequence Tutorial Helper using the API's read-only MCP tools
         ↕ the same documentation service backs the helper CLI
+        ↕ authenticated FastAPI MCP market snapshot and caller/requester context
+MainSequence Market Briefing Assistant with a personal-news tool using the learner's saved Secret, entered through the Vite site
 ```
 
 Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.
@@ -43,18 +45,16 @@ migration Job in the deployment workflow, never by hand and never at application
 That release policy is versioned with the CodeRepository under
 `.mainsequence/workflows/tutorial-releases.yaml`. The backend validates and applies the file for
 the exact CodeRepositoryBranch that was pushed: FastAPI opts in to automatic redeployment, and the
-Tutorial Helper is declared as an automatically deployed Harness Agent. Every push first runs the
-migration Job (`scripts/migrate_tutorial.py`) from the new image, then deploys the API and the
-Tutorial Helper; a failed migration stops both. Both branches maintain their own Jobs, API, and
-Tutorial Helper.
+two Agents update automatically. Each push runs the migration Job, populates the market tables,
+then deploys the API and both Agents. A failed prerequisite stops that rollout.
 
 Publishing is a plain `git push`; the workflow file decides what deploys. Since SDK 9.0.5,
 `mainsequence code-repository sync` only refreshes `uv.lock`, the local environment, and
 `requirements.txt` after a dependency change. It does not change the version, commit, tag, or
-push. The lock installs `mainsequence-metatable` 0.1.52, which needs a compatible, initialized
+push. The lock installs `mainsequence-metatable` 0.1.95, which needs a compatible, initialized
 MetaTables API in the branch's Environment: against an incompatible API the migration Job fails
-before it migrates anything, so neither the API nor the Tutorial Helper rolls out. Confirm the
-hosted API's version before pushing.
+before it migrates anything, so the API and Agents stay on their previous revisions. Confirm the
+hosted API's version before pushing. The migration provider declares the branch’s namespace role; recreated workloads inherit it.
 
 The one FastAPI release carries the ordinary HTTP routes and two WebSocket lessons. A browser
 obtains a one-time platform ticket for the exact path, then either observes trusted branch-owned
@@ -74,15 +74,15 @@ Command Center connections, Jobs, and releases. The tutorial explains why that c
 before asking an agent to change the product. The separately copied `.agents/skills/metatables/`
 procedures govern tables and updaters.
 
-The final CodeRepository surface is the MainSequence Tutorial Helper. Its
+The first of our two Agents is the MainSequence Tutorial Helper. Its
 CodeRepository-owned skill uses the tutorial API's read-only MCP tools in the
 deployed agent and the `mainsequence-tutorial-helper` CLI in a shell. Both
 interfaces call one shared service that lists, retrieves, and searches sections
 of the single tutorial. The CLI gives people a directly runnable command; the
 API's MCP endpoint, served at `/mcp` by the same FastAPI process, gives the
-deployed agent typed inputs, structured results, and observable tool calls. The
-deployed agent has no other tools. Neither interface proves live platform state
-or grants additional permissions. The helper's release is maintained in the same branch-owned
+deployed agent typed inputs, structured results, and observable tool calls.
+Only the Market Briefing Assistant receives the two personal-news tools in checkpoint 11. Neither interface proves live platform state or grants additional
+permissions. The helper's release is maintained in the same branch-owned
 workflow file rather than through a separate manual build-and-deploy recipe.
 
 Start with the [single tutorial](docs/index.md). The
@@ -109,3 +109,4 @@ availability and terms of use.
 Never print or commit `.env`. It holds the backend address used by local SDK commands; the
 `mainsequence` CLI keeps the login session in the operating system's credential store, not in
 `.env`. It does not select the CodeRepository or branch; Git is the source identity.
+

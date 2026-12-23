@@ -1,7 +1,7 @@
 schema=1
 library_name=mainsequence-metatable
 namespace=metatables
-pinned_version=0.1.52
+pinned_version=0.1.95
 skills_path=metatables/_client_skills
-copied_at_utc=2026-10-21T18:55:05Z
+copied_at_utc=2026-12-23T09:11:11Z
 command=metatables copy-metatables-skills

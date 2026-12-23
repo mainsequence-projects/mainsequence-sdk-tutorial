@@ -10,8 +10,9 @@ from metatables import (
     PlatformTimeIndexMetaTable,
     TimeIndexTableUpdateConfig,
     TimeIndexTableUpdater,
+    TransferDeadlineError,
+    TransferRetryExhausted,
 )
-from metatables.transfer import TransferDeadlineError, TransferRetryExhausted
 from pydantic import Field
 
 from .contracts import (

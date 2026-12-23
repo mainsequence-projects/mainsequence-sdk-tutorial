@@ -105,6 +105,8 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         assert by_key[key]["access"]["branches"] == [
             {"repository": "MetaTables", "policy": "reader"}
         ]
+    # The smallest policies the code needs: the API lists the market Job and its runs and starts
+    # a run (Job runner); the Helper only calls the API (Release user). Neither changes the other.
     assert by_key["tutorial_api"]["access"]["resources"] == [
         {"key": "tutorial-market-pipeline-job", "policy": "runner"}
     ]
@@ -112,6 +114,10 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "branch": "reader",
         "resources": [{"key": "tutorial_api", "policy": "user"}],
     }
+    for resource in resources:
+        access = resource["access"]
+        for entry in (*access.get("branches", []), *access.get("resources", [])):
+            assert "policy" in entry and "level" not in entry
     assert by_key["tutorial_api"]["spec"]["public_ingress"] == []
     for key in ("tutorial_api", "tutorial-harness-agent"):
         assert by_key[key]["spec"]["min_scale"] == 0

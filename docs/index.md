@@ -43,13 +43,12 @@ are different things; knowing the Git branch does not choose that database.
 The local checkout is also enriched for coding agents:
 
 - `AGENTS.md` holds this CodeRepository's short developer rules. The longer maintainer rules live in
-  the [maintainer guide](maintainers.md). Deployed non-coding Agents use the runtime instructions
-  selected from `.tau/`; they do not load this development guidance.
+  the [maintainer guide](maintainers.md). The two deployed Agents share `.tau/AGENTS.md` and each loads its own instructions from `.tau/system_prompts/`.
 - `.agents/skills/mainsequence/` contains the SDK-owned Main Sequence procedures for CodeRepository
   execution, FastAPI releases, Jobs, access control, A2A, and maintenance. Its `PINNED_FROM.txt`
   records the SDK version that supplied them.
-- `.agents/skills/mainsequence_platform/` holds the platform-owned procedures, such as CodeRepository
-  design, Organization Environments, Command Center connections, and CodeRepository workflows. A
+- `.agents/skills/mainsequence_platform/` holds the platform-owned procedures, such as
+  Organization Environments, Command Center connections, and CodeRepository workflows. A
   signed-in platform refresh installs them, and its own `PINNED_FROM.txt` records the platform
   resources that were retrieved.
 - `.agents/skills/ms_tau_sdk/` contains the development procedures shipped by the exact Tau SDK
@@ -70,7 +69,8 @@ before it changes code or platform state. In this CodeRepository, for example:
 - `metatables/metatables-local-development` explains how to verify the actual data connection;
 - `mainsequence/application_surfaces/api_surfaces` governs FastAPI discovery and release;
 - the platform's Command Center skill explains the connection lifecycle;
-- the platform's CodeRepository design skill keeps the whole product architecture coherent.
+- the platform's CodeRepository workflow skill governs what each push deploys and the access each
+  running component declares.
 
 The skills do not turn business logic into magic and do not contain credentials. CodeRepository-specific
 facts still live in this repository. The skills explain how to implement those facts safely.
@@ -191,7 +191,7 @@ The important files are:
 | `src/mainsequence_sdk_tutorial/market_metrics.py` | The transformation updater and understandable measurements |
 | `src/mainsequence_sdk_tutorial/command_center_api.py` | Exact Command Center discovery and tabular response construction |
 | `src/mainsequence_sdk_tutorial/user_profiles.py` | Scoped reads and updates for the calling user's application preferences |
-| `contracts/command-center-sdk/` | Wire schemas pinned to one Command Center SDK Git commit |
+| `contracts/command-center-sdk/` | Wire schemas shared by the two tutorials |
 | `api/tutorial_api/main.py` | Thin HTTP routes over the published data |
 | `tests/fixtures/` | Recorded real observations that keep ordinary code checks deterministic |
 
@@ -210,8 +210,8 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This branch pins `mainsequence-metatable` `0.1.52`, compatible with its development SDK.
-The `metatables` client and the local API it starts come from that one installed
+This branch pins `mainsequence-metatable` `0.1.95`; its Environment needs a compatible MetaTables
+service. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
 First learn against a local database, not shared application data. From this checkout:
@@ -298,8 +298,7 @@ nor the service's catalog initialization seeds market prices.
 Every migration command in this checkpoint carries `--local`, so it changes only your local SQLite
 database. You never run `metatables migrations upgrade` or `downgrade` against a hosted
 environment. Hosted databases are migrated by a Job in the deployment workflow, which you meet in
-Checkpoint 8: each push runs it from the new version's image before the API and the Tutorial
-Helper go online.
+Checkpoint 8: each push runs it from the new version's image before the API and both Agents go online.
 
 The same client operation is available in Python:
 
@@ -317,7 +316,8 @@ deployment's migration Job migrates a hosted database.
 
 Run migrations deliberately, one process at a time for this provider and database. A migration
 connection uses the database login supplied by the environment operator; that login must have
-the required schema-changing permissions. The API's editor checks admit the caller but do not
+the required schema-changing permissions. The API admits the migration only for a caller whose
+MetaTables role allows it (`editor` on the namespace or its tables), but that check does not
 sandbox the migration code. Keep connection material private. To evolve the application later,
 add and review a new revision rather than changing `0001`, `0002`, or `0003`.
 Downgrade is a potentially destructive schema operation, not the next beginner exercise.
@@ -414,14 +414,26 @@ uv run mainsequence-tutorial-data --local read
 This script is a consumer. It uses `TimeIndexTableRef.from_identifier(...)`; it does not know a
 physical database name and does not import the producer's calculation.
 
-For the permission exercise, select one authorized non-production test user. Grant view access to
-the **derived metric MetaTable**, verify it, and remove only the grant you added:
+MetaTables shares data through **roles**, granted to a person, a Team of people or a code
+repository branch on a namespace or on one table. Each role includes the one before it:
+
+| Role | What it adds |
+|---|---|
+| `metadata_viewer` | See the table's description, schema and lineage, but no rows |
+| `data_viewer` | Read, query and export rows |
+| `data_writer` | Insert, update and delete rows |
+| `editor` | Change, migrate and delete the table and run its updaters |
+| `owner` | Decide who has access |
+
+For the permission exercise, select one authorized non-production test user. Give that user
+`data_viewer` on the **derived metric MetaTable**, check what it allows, and remove only the
+binding you added:
 
 ```bash
 uv run python
 ```
 
-In that Python session, use the public MetaTables grant operations:
+In that Python session, use the public MetaTables role operations:
 
 ```python
 from metatables import configure_local_client, MetaTable
@@ -433,21 +445,27 @@ before = table.get_access()
 test_user_uid = "<TEST_USER_UID>"
 table.grant_role(test_user_uid, "data_viewer")
 print(table.get_access())
-# Revoke only a new direct grant created by this exercise; preserve existing grants.
+for action in ("tables.get_data", "tables.update_data"):
+    print(action, table.explain(action, user_uid=test_user_uid)["allowed"])
+# Revoke only the binding this exercise created; preserve existing bindings.
 table.revoke_role(test_user_uid)
 ```
 
-Inspect `before` first. If this user already has a direct grant, choose another authorized test
-user instead of changing that grant. Confirm the data_viewer can read but cannot write using that
-user's own authorized session. Platform identity comes from Main Sequence; MetaTables roles separately
-authorize table operations. Check inherited Team and namespace roles too: choose a test user
-without another role that would already allow writes.
+Inspect `before` first. If this user already has a binding on this table, choose another
+authorized test user: granting a role replaces the user's current binding on that table.
+`explain` must report `tables.get_data` allowed and `tables.update_data` refused: the user can
+read the measurements but not change them. Platform identity comes from Main Sequence; MetaTables
+enforces the roles, in this local SQLite runtime as in a hosted one. You may grant here because
+the person running a local API administers its runtime.
 
-Sharing applies to the published table, not to the Python class that produced it. Never guess a
-user UID and never remove a grant you did not create.
+Sharing applies to the published table, not to the Python class that produced it. A role on the
+namespace `mainsequence-sdk-tutorial` would apply to every tutorial table, including tables added
+later; this exercise binds one table only. Never guess a user UID and never remove a binding you
+did not create.
 
 Checkpoint proof: the inspection script shows real OHLCV rows plus derived measurements, and the
-temporary access grant is visible before it is removed.
+temporary `data_viewer` binding is visible, allows reading and refuses writing before it is
+removed.
 
 ## Checkpoint 6 — expose the product for Command Center
 
@@ -549,8 +567,7 @@ token, as the requester, and it asks Main Sequence to start this branch's real m
 and watch that platform work in Checkpoint 8, through the released API.
 
 After Checkpoint 8 releases the API, use an authenticated platform connection to call
-`POST /market/refresh`, followed by `GET /market/refresh/status`. Command Center's Backend Proxy
-is one such connection. For a programmatic client, ask Main Sequence for this release's runtime
+`POST /market/refresh`, followed by `GET /market/refresh/status`. The companion Vite site does this through the Command Center SDK. For a programmatic client, ask Main Sequence for this release's runtime
 access, wait for permission to send the request, and use the returned URL and credential together.
 The credential belongs to that release; the local `$TOKEN` above is not its replacement.
 
@@ -780,10 +797,8 @@ select another branch or Environment. If the Git source is not registered, the r
 `git-unregistered`; if the branch has no Environment, it says `unavailable` instead of inventing
 one.
 
-The local browser-facing contract declares no secret fields. The API process uses the SDK's saved
-login for its own platform operations; those credentials are never sent to the browser. Use the
-account and backend selected during setup. Loading old exported credentials from `.env` can select
-a different account, so these commands use the saved login without that override.
+The local browser-facing contract declares no secret fields. The API process uses the CodeRepository SDK
+session from `.env`; those credentials are never sent to the browser.
 
 ### See how the same API becomes personal
 
@@ -908,35 +923,27 @@ simulated ready/start/point/stop flow; local route tests do not satisfy that liv
 
 ## Checkpoint 7 — use the API in Command Center
 
-Keep FastAPI running. In a local Command Center development instance, create one connection of type
-`command_center.adapter_from_api` and select **Debug Direct** transport.
+A graph is another way to read the same measurements you inspected in Checkpoint 6.
+The companion **Command Center SDK tutorial** is a Vite site. Open it inside Command Center
+in the same Environment as your API. If you are publishing your own copy for the first time,
+complete Checkpoint 8 first, then return here.
 
-Use:
+1. Choose SPY and adjusted close. Compare the latest date and price with the API response.
+   Switch to the 20-session return. The units change from dollars to a percentage.
+2. Request a refresh. The site asks the API to start or reuse a market JobRun and follows
+   that run over a WebSocket. Compare the run identifier with the one in the Jobs view.
+   A successful update on a market holiday can leave the last trading date unchanged.
+3. Start the simulated stream. Watch the chart and newest table row change together, then
+   stop it. Switch back to SPY: these simulated ticks never change the published bars.
 
-```text
-Debug API base URL: http://127.0.0.1:8001
-Secrets: none
-```
+The site workflow resolves the API by repository and key (`mainsequence-sdk-tutorial`,
+`tutorial_api`) in its own Environment. The browser uses the Command Center SDK for
+authenticated HTTP and WebSocket access. The two tutorials agree on the shape of the
+market responses through their checked-in schemas. A successful sign-in proves who you
+are; matching dates, values and run identifiers show you are using the intended API.
 
-Choose **Discover contract**. Debug Direct is deliberately browser-to-local-API and uses
-`credentials: omit`. The tutorial API allows the local Command Center development origins on port
-5173, so the browser can read the API's answer: `401`, with the detail
-`Authenticated request user could not be resolved.` This is request identity doing its job. Every
-route needs a signed-in caller, also locally, and Debug Direct sends no token. The tutorial does not
-add a token field or teach browser authentication, so it does not try to make this connection
-pass.
-
-Command Center therefore displays the data through the released API. After Checkpoint 8 releases
-it at a backend-reachable HTTPS URL, create the same connection type with **Backend Proxy**
-transport. The connection identity and operation payloads stay the same; the Command Center backend
-then owns discovery, policy, execution, and any future secret injection. Choose
-**Discover contract**: the well-known route lets Command Center render the three query operations
-without provider-specific frontend code. Execute `latestMarketSnapshot`, then `listMarketBars` and
-`listMarketMetrics` for SPY.
-
-Checkpoint proof: the local Debug Direct connection receives the API's `401` instead of data, and
-after Checkpoint 8 the Backend Proxy connection discovers the contract and displays the same SPY
-values the released API returns.
+Checkpoint proof: explain which graph reads stored observations and which uses temporary
+ticks. Compare the latest real measurement in the site and API for the same instrument.
 
 ## Checkpoint 8 — put one tested version online
 
@@ -966,7 +973,9 @@ name and save your preferences, while its workload User asks the platform to run
 Seeing your own profile does not automatically give that program permission to run a Job.
 
 The workflow records those permissions beside the component that needs them. This is part of the
-saved application design, so the same permissions can be checked again on each push:
+saved application design, so the same permissions can be checked again on each push. Each entry
+names a **policy**: a named set of permissions on one kind of object, such as `reader` on a branch
+or `runner` on a Job.
 
 ```yaml
 - key: tutorial_api
@@ -984,13 +993,22 @@ saved application design, so the same permissions can be checked again on each p
     source_path: api/tutorial_api/main.py
 ```
 
-`access` sits beside `spec`, not inside it. `branch: reader` allows read-only inspection of the
-API's own branch. The `MetaTables` entry lets its workload reach that repository's service in the
-same Organization Environment. The Job's `runner` policy allows it to start and stop runs of the named market Job;
-it does not grant edit access to the whole branch. `mcp_enabled: true` says that the API also
-serves MCP tools, which checkpoint 10 explains. The pipeline and migration Job also declare
-MetaTables service access. The Tutorial Helper declares read-only access to its own branch and
-the tutorial API; the API grant lets it reach that application's MCP tools.
+`access` sits beside `spec`, not inside it. Each entry asks for the smallest policy the code
+needs:
+
+- `branch: reader` lets the API see its own CodeRepositoryBranch, which it resolves from Git to
+  describe where it runs and to find its own market Job.
+- The `MetaTables` entry, `reader` on that repository's branch in the same Organization
+  Environment, lets its workload find and reach the MetaTables service.
+- `runner` on `tutorial-market-pipeline-job` lets it find that one Job, read its runs and start a
+  run. It cannot change or delete the Job, and it gets nothing else on the branch. That is all
+  the API does with the Job (`src/mainsequence_sdk_tutorial/market_refresh.py`).
+
+`mcp_enabled: true` says that the API also serves MCP tools, which checkpoint 10 explains. The
+pipeline and migration Jobs declare the same branch and MetaTables entries. Each Agent
+declares `reader` on its own branch and `user` on the tutorial API, the policy that lets it call
+that application's MCP tools. The API declares nothing for the Helper, because no API code reads
+it: an entry the code never uses is access nobody needs.
 
 The Environment comes from the branch; `MetaTables` must be the actual, case-sensitive repository
 name available there. Separately, that service resolves the **DataSource**, the storage holding
@@ -1001,7 +1019,12 @@ The person publishing the change must be allowed to grant the declared access. I
 reports `declared_access_not_granted`, read the named entry and its reason: for example, a missing
 repository in this Environment is `not_found`. Correct the entry or obtain the access, then
 publish again. Repeating the push does not create permission. Removing an entry on a later push
-removes the grant managed by that declaration.
+removes the grant managed by that declaration, and lowering an entry to a smaller policy lowers
+its grant.
+
+Declare a workload's access here rather than granting it from code. A running Job, API or Agent
+never gives another workload access: the platform refuses that call. When a workload needs
+something the workflow cannot declare, a person who manages it grants it.
 
 ### Why the released API updates automatically
 
@@ -1153,6 +1176,7 @@ Each branch version contains one application release declaration:
     - key: tutorial-market-pipeline-job
       policy: runner
   spec:
+    mcp_enabled: true
     source_path: api/tutorial_api/main.py
     min_scale: 0
     timeout_seconds: 600
@@ -1204,8 +1228,7 @@ Pushing a valid workflow creates or updates what it declares, and each declarati
 created. When a push of the branch's newest commit no longer declares a release or Job, because
 its declaration or its whole file was removed, the platform deletes that release or Job. Renaming
 the file or a `key` deletes the old one and creates a new one with a new UID and URL, so keep both
-names stable. An Agent is the exception: its durable identity stays as long as some workflow
-file of the branch declares it. This tutorial renamed one key, once: the API's key changed from
+names stable. This tutorial renamed one key, once: the API's key changed from
 `tutorial-fastapi-release` to `tutorial_api`, because it also names the helper's MCP tools and
 such a name cannot contain hyphens. That change created a new API release with a new UID, URL,
 and workload User, which is why a site names the API by repository and key, never by UID. An invalid file deletes nothing. A successful push also does
@@ -1249,19 +1272,19 @@ One push starts a sequence, not one all-purpose success signal:
 | Repository processing | Main Sequence received the pushed commit, granted the declared access and applied its workflow |
 | Image preparation | The runnable package contains that exact saved version |
 | Migration JobRun | The hosted table schema is ready for that version |
-| Release DeploymentRun and active revision | The API or helper moved to that version |
+| Release DeploymentRun and active revision | The API or an Agent moved to that version |
 | Runtime access and application response | An authorized caller can use the activated service |
 | Market-pipeline JobRun and table query | The observations and measurements actually exist |
 
 Inspect the workflow's named steps and the JobRun or DeploymentRun each step references. A failed
-`migrate` step prevents the API and helper deployment steps from running; diagnose that JobRun
+`migrate` step prevents the API and both Agents deployment steps from running; diagnose that JobRun
 before publishing another change. Schema migration does not fetch Yahoo observations:
 `populate_market` supplies that separate proof before `deploy_api`. Its failure must block
-the new API and helper rollout.
+the new API and both Agents rollout.
 
 ### Let an idle service sleep
 
-The API and helper use `min_scale: 0`: the platform may stop their idle runtime and wake it when
+The API and both Agents use `min_scale: 0`: the platform may stop their idle runtime and wake it when
 someone asks to use it. This is the economical tutorial default. A successful deployment receipt
 does not mean a process stays running forever.
 
@@ -1336,6 +1359,12 @@ execution:
       deploy: tutorial-harness-agent
       image_from: agent_image
       needs: [deploy_api, agent_image]
+    briefing_image:
+      prepare_image: tutorial-market-briefing-agent
+    deploy_briefing:
+      deploy: tutorial-market-briefing-agent
+      image_from: briefing_image
+      needs: [deploy_api, briefing_image]
 ```
 
 In plain language:
@@ -1345,9 +1374,9 @@ In plain language:
   new code ships with.
 - `market_image` waits for `migrate`; `populate_market` then fetches prices and computes
   measurements using that verified image. A failed migration blocks both steps.
-- `deploy_api` waits for `populate_market`, and `deploy_agent` waits for the API. If migration
+- `deploy_api` waits for `populate_market`, and both `deploy_agent` and `deploy_briefing` wait for the API. If migration
   or population fails, neither release moves, and a previously deployed version keeps serving.
-- The Tutorial Helper has its own `agent_image` step because each deployment must use an image
+- The two Agents use `agent_image` and `briefing_image` because each deployment must use an image
   step prepared for its own release.
 - The market Job is part of this same sequence. Its daily schedule and API-triggered refresh
   reuse that Job; they do not create a second one.
@@ -1381,104 +1410,70 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. The tutorial now uses the `0.1.52` client. Package installation
-alone neither upgrades the hosted service nor creates this application's tables.
+system migrations before pushing. This branch now uses the `0.1.95` client; keep the
+Environment's MetaTables API at that release or later. Since `0.1.93` the branch whose migration
+Job registers the tables owns the namespace it creates. Package installation alone neither upgrades the
+hosted service nor creates this application's tables.
 
-<a id="give-the-tutorial-tables-an-owning-team"></a>
+### How each workload gets its table roles
 
-### Give the tutorial tables clear roles
+A **namespace** is a named collection of tables that share access; it is not a SQL schema or a
+Git branch. A role on a namespace applies to every table in it, including tables added later. This
+application keeps all its tables in one namespace, `mainsequence-sdk-tutorial`.
 
-A **namespace** is a named collection of tables with shared access. It is not a
-SQL schema or a Git branch. A **Team** groups people and workload Users so one
-namespace role can cover several identities.
+Each Environment has its own MetaTables API, DataSource, namespace and workload Users, so
+everything below happens once per Environment. Both catalogs use the readable name
+`mainsequence-sdk-tutorial`; they stay separate because they are separate services.
 
-The first workflow migration registers the tutorial's tables. If their namespace
-does not exist, registration creates it and gives the migration Job `editor`.
-You do not need to create that namespace by hand. Someone who manages its creating
-Job can then manage the namespace's access, even before they have a table role.
-Give that person durable `owner` access so ownership survives a recreated Job.
+**Nobody creates the namespace or grants a role for the tutorial to deploy.** The push does it:
 
-Each component needs the role matching its work:
+1. The push applies the workflow file, which creates the two Jobs, the API release, the Tutorial
+   Helper, the Briefing Assistant and their workload Users before any step runs.
+2. The `migrate` step registers the tutorial tables in `mainsequence-sdk-tutorial`. When that
+   namespace does not exist yet in the Environment, the registration creates it, and this
+   repository branch owns it.
+3. The branch's workloads hold `editor` on the namespace through the branch: the migration Job,
+   the market Job, the API and both Agents, including any of them that is later renamed or
+   recreated. The migration provider in `src/mainsequence_sdk_tutorial/migrations/__init__.py`
+   also declares that role with `branch_access`, and each migration renews it.
 
-| Identity | Namespace role | Why |
-| --- | --- | --- |
-| Migration Job | `editor`, through the tutorial Team | Creates and evolves managed tables |
-| Market pipeline Job | `editor`, through that Team | Registers and operates the TimeIndex updaters, not just row writes |
-| FastAPI workload User | `data_writer`, directly | Reads market data and saves personal preferences, without schema changes |
-| Maintainer | `owner`, directly | Keeps durable ownership and manages access |
-| Tutorial Helper | None | Uses the API's MCP tools, not a direct table connection |
+The first push in a new Environment therefore runs the whole sequence: migrate, fill the market
+tables, then deploy the API and both Agents.
 
-This tutorial keeps one Job editor Team per Environment, named
-`mainsequence-sdk-tutorial-<Environment name>`. Both catalogs use the readable namespace
-`mainsequence-sdk-tutorial`. Verify the actual API and DataSource before claiming
-that their data is separate; branch identity alone does not select storage.
-The maintainer joins the Team too, because a non-admin may grant a role only to
-a Team they belong to. Team control and namespace ownership are separate things.
+| Workload | What it does with the tables |
+|---|---|
+| Migration Job | creates and evolves the tables |
+| Market Job | runs both updaters, which needs `editor` on their output tables, and upserts the three instruments |
+| FastAPI release | reads the published rows and saves each caller's preferences |
+| Both Agents | No direct table role: they read market data through the API’s MCP tools |
 
-On a first deployment, let the workflow create the workload identities and let its migration
-register the namespace before applying roles. If the subsequent market Job is refused, give it
-the roles below and retry that failed workflow through the supported procedure. No hosted
-migration is run from your terminal. For an existing namespace and existing workload identities,
-prepare access before publishing the next update.
+A branch's role applies to every workload of the branch, so each of them holds `editor`.
 
-From the branch checkout, an authorized maintainer previews and applies the setup:
+People are separate. Managing the migration Job on the platform lets you manage the namespace's
+access, but not use its tables: to read them in that Environment's MetaTables Admin, give yourself,
+or a Team of people, a role on the namespace's **Access** panel. Never add a workload to a Team to
+give it a role.
 
-```bash
-uv run python scripts/prepare_metatables_access.py
-uv run python scripts/prepare_metatables_access.py --apply
-```
+Workloads never grant roles. No Job, API or Agent can give itself or another workload a
+MetaTables role, whatever it holds.
 
-The script resolves the exact branch-owned Jobs and API, checks the ready hosted
-runtime and operator identity, and prints the intended changes before writing.
-It uses public `Namespace.grant_role`, `Team.add_member`, and `Team.remove_member`
-operations, then reads back memberships, roles and effective workload access.
-It never creates the namespace, runs a migration, makes a workload an owner, or
-grants the Helper table access. Setup is separate from the deployment Jobs.
+The workflow still declares `access.branches` with `repository: MetaTables` and `policy: reader`
+for the Jobs and the API. That lets them discover and reach the data service; their roles let
+them use the tutorial tables. A working deployment needs both.
 
-If the preview shows the API is already in the editor Team, explicitly approve
-separating it after reviewing the exact identities:
+If a migration reports `namespace_access_required`, the namespace already exists and this branch
+does not own it. With `owning_branch_uid` in the error, another application owns the name. Without
+it, the namespace is older than branch ownership and has no owner MetaTables could record; an
+owner of it, or an Organization admin, decides who gets it. `table_not_editable` means the Job
+lacks `editor` on an existing table. A failed migration means the tables may not exist yet; it is
+not a successful deployment with hidden data.
 
-```bash
-uv run python scripts/prepare_metatables_access.py --separate-api-access
-uv run python scripts/prepare_metatables_access.py --apply --separate-api-access
-```
-
-That option gives the API its direct `data_writer` role and removes only its own
-editor membership or direct editor binding. Other Team members and unrelated grants
-remain unchanged. A Team with another namespace role or an API with additional,
-unverifiable access stops the setup for review; the script does not remove unrelated
-grants to force a passing result. If an operation is refused, rerun the read-only
-preview: earlier confirmed steps may already have succeeded.
-
-An Organization admin is not required for ordinary setup by an authorized owner
-or the creating Job's manager. A namespace created before the role migration may
-need a one-time admin grant of `owner`; its previous Writers became editors.
-No workload receives Organization-admin privileges.
-
-For a first deployment, wait for the workflow to create the workload identities
-and for the migration to register the namespace. For an existing namespace, an
-owner must grant its recreated migration Job `editor`, directly or through Team
-membership. Rerun the helper after recreating a Job or API because its workload
-User changes. The Team, namespace and human ownership remain foundations.
-A newly granted role applies on the next request; it does not require rebuilding
-the API. If a workflow already stopped at a failed prerequisite, inspect that exact
-run and retry through the supported workflow procedure after fixing access.
-
-The workflow's `access.branches` entry names `MetaTables` with `policy: reader`.
-It permits service discovery and access. Namespace roles separately permit table
-operations; neither layer substitutes for the other.
-
-If a migration reports `namespace_access_required`, `namespace_required`, or
-`table_not_editable`, inspect the named caller, namespace and current roles.
-Do not change physical names, run the Job as an admin or remove catalog bindings
-to get around a refusal. A failed migration is not a successful deployment with
-hidden data.
-
-A database error such as `permission denied for table` is a separate check:
-the physical database login needs the required privileges. Namespace roles do not
-transfer SQL ownership. Preserve existing tables and migration history and ask the
-database operator for the scoped repair. A `reserved` binding is not yet confirmed
-ready for use.
+A database error such as `permission denied for table` is a different check:
+the physical database login must have the permissions required by the migration.
+Roles do not transfer an existing SQL table from an old database owner. Preserve the table and
+its migration history, and have the database operator correct that ownership or privilege setup
+before retrying the deployment. A table marked `reserved` is registered but not yet confirmed
+ready to use.
 
 After the push, find the migration Job and read the log of its latest run:
 
@@ -1502,7 +1497,7 @@ ready/start/point/stop cycle and shows the same last point in a graph and table.
 single HTTP/WebSocket FastAPI
 release point to the intended saved commit. The workflow passes backend validation and its
 repository-event action succeeds. The migration Job's run for that commit succeeded and logged
-revision `0003` before the API and the Tutorial Helper deployed. The API says
+revision `0003` before the API and both Agents deployed. The API says
 `automatic_deployment=true`, and its successful DeploymentRun points to the expected commit.
 
 ## Checkpoint 9 — see the same CodeRepository in development and production
@@ -1623,7 +1618,7 @@ mainsequence code-repository resources list --path .
 ```
 
 Open `.mainsequence/workflows/tutorial-releases.yaml` in your editor. On this branch it declares
-the scheduled market Job, the migration Job, the FastAPI release, and the Tutorial Helper agent,
+the scheduled market Job, the migration Job, the FastAPI release, and both tutorial Agents,
 with the same `execution` order as `main`.
 
 The FastAPI part of the `development` workflow contains this release intent:
@@ -1813,6 +1808,37 @@ canonical tutorial as you do; it explains concepts, results and the next step ra
 running arbitrary terminal commands. In a terminal, `mainsequence-tutorial-helper` gives a person
 direct access to the same documentation service.
 
+### Try the documentation CLI yourself
+
+List the complete learning path:
+
+```bash
+uv run mainsequence-tutorial-helper checkpoints --json
+```
+
+The response contains checkpoint numbers, titles, and document anchors. It contains no data rows,
+credentials, release status, or environment identifiers because the command did not inspect any
+of those things.
+
+Retrieve one complete checkpoint:
+
+```bash
+uv run mainsequence-tutorial-helper show 4 --json
+```
+
+The `section.markdown` value is the exact checkpoint the helper should read before explaining the
+two updaters. Search when you do not yet know the checkpoint:
+
+```bash
+uv run mainsequence-tutorial-helper search "automatic deployment" --json
+```
+
+Search returns ranked headings and short excerpts. It does not generate an answer. A coding agent
+can use the best match and then call `show` to retrieve the complete lesson before responding.
+
+Checkpoint proof: all three commands return `schema_version: "1"`, name `docs/index.md` as their
+source, and make no platform changes.
+
 ### One application, different responsibilities
 
 The finished tutorial declares two Agents in the same workflow:
@@ -1905,7 +1931,7 @@ mainsequence code-repository sync --path .
 Commit `pyproject.toml`, `uv.lock`, `requirements.txt`, prompts, skills and the workflow together,
 validate the workflow against this branch's backend template, then `git push`. The repository
 workflow remains the durable deployment instruction. It uses API `3.0.0`, explicit provider,
-model and thinking defaults, and automatic deployment for each role. UIDs are returned results,
+model and thinking defaults (`openai-codex`, `gpt-5.6-luna`, `medium`), and automatic deployment for each role. UIDs are returned results,
 never workflow inputs. Keep both resource keys stable.
 
 The single workflow runs migrations and market population, deploys the API, then deploys both
@@ -2047,9 +2073,9 @@ to the page. For top-level local Vite development, the SDK's `platformRequestPro
 developer's saved Node-side login; see the frontend's local setup chapter.
 
 The Secret is named `TUTORIAL_NEWS_API_KEY__<your public UID>` in that Environment. Names are lookup
-conventions, not access controls. Platform permissions and sharing protect the value. The form
-lists metadata only, never reads the saved value, and requests no sharing changes. Do not share
-a personal credential unless you intend the recipient to have that access. The browser necessarily
+conventions, not access controls. The platform's policies on the Secret protect the value. The
+form lists metadata only, never reads the saved value, and changes no policies. Do not share a
+personal credential unless you intend the recipient to have that access. The browser necessarily
 handles the key you enter and the outgoing save request; it is not hidden from you or trusted
 browser tooling. The application does not put it in URLs, Vite variables, local storage, logs, or
 the agent conversation. Use HTTPS on hosted sites.
@@ -2080,7 +2106,9 @@ does read the value temporarily to authenticate its provider call. Finnhub recei
 key. Code authors and runtime operators are trusted; extensions are Python code, not a sandbox.
 Adding a generic “read any Secret” tool or returning raw HTTP errors would break this design.
 
-Read permission authorizes value access; sharing or administrative permissions can broaden it.
+Reading a Secret's value takes the `value_reader` policy, or `editor` or `owner`, which include
+it; `reader` only shows that the Secret exists. You own the Secret you save, so you can read its
+value. Giving someone else a policy on it, or being an Organization admin, widens who can read it.
 The personal naming convention makes this particular tool select your connection rather than
 another accessible one. Revocation and expiration are enforced by the platform. An access
 failure stops the tool; it never borrows another person's key or falls back to workload authority.

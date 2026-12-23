@@ -141,6 +141,8 @@ selection and requester-bound access require real platform evidence.
 - CodeRepository workflow, release and Command Center guidance are platform-owned skills that the
   authenticated platform refresh installs under `.agents/skills/mainsequence_platform/`; select
   them from the installed platform catalog rather than a hardcoded path.
+- Keep generated instructions and connection metadata local. Publish only the three package
+  pins, never the platform manifest. Check staged changes after any skill refresh.
 - Copied skill sentinels (`PINNED_FROM.txt`) record package-relative `skills_path` values; replace
   an absolute workstation path a refresh writes before committing.
 - Tau runtime implementation lives under the separately versioned `.agents/skills/ms_tau_sdk/`

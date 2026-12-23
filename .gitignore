@@ -8,5 +8,16 @@ __pycache__/
 site/
 .tutorial-runs/
 
+# Generated development guidance may contain local paths and signed-in service metadata.
+/.agents/skills/**
+!/.agents/skills/mainsequence/
+!/.agents/skills/metatables/
+!/.agents/skills/ms_tau_sdk/
+!/.agents/skills/mainsequence/PINNED_FROM.txt
+!/.agents/skills/metatables/PINNED_FROM.txt
+!/.agents/skills/ms_tau_sdk/PINNED_FROM.txt
+.env.*
+!.env.example
+
 # Private MetaTables launcher connection
 /.local/

@@ -31,6 +31,9 @@ uv run --group docs mkdocs build --strict
 
 ## Guidance
 
+Install development guidance locally as described in checkpoint 0. Keep generated content
+and its connection metadata out of Git; only the three package pins belong in version control.
+
 - Main Sequence SDK guidance: `.agents/skills/mainsequence/`. Platform skills:
   `.agents/skills/mainsequence_platform/`. Tau: `.agents/skills/ms_tau_sdk/`. MetaTables:
   `.agents/skills/metatables/`.

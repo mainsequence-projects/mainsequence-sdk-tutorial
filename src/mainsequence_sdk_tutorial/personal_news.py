@@ -34,7 +34,8 @@ async def _secret(client: Any, name: str, signal: Any) -> str | None:
     if response.status_code != 200:
         raise NewsUnavailable(
             "access_unavailable",
-            "Your saved-key status could not be checked. Check your access; do not create a replacement blindly.",
+            "The connection could not be checked. Check your access to Secrets in Command Center "
+            "and try again. This does not mean your key is missing.",
         )
     body = response.json()
     rows = body.get("results")
@@ -126,7 +127,12 @@ async def personal_news(*, fetch: bool, signal: Any = None) -> dict[str, Any]:
         if uid is None:
             return {
                 "status": "connection_required",
-                "message": "Open the matching tutorial Vite site, choose Connect my news account, and save your Finnhub API key there. Never paste the key in chat.",
+                "message": (
+                    "Copy the Secret name under ‘Connect personal news in Command Center’ "
+                    "in the companion tutorial. In the same Environment, open Command Center "
+                    "→ Main Sequence Foundry → Secrets. If that name is missing, create it "
+                    "with your Finnhub key as the value. Never paste the key in chat."
+                ),
             }
         if not fetch:
             return {
@@ -139,7 +145,8 @@ async def personal_news(*, fetch: bool, signal: Any = None) -> dict[str, Any]:
         if response.status_code != 200:
             raise NewsUnavailable(
                 "access_unavailable",
-                "Your key could not be read for this request. Check access or reconnect in the Vite site.",
+                "Your Secret could not be read. Check your access in Command Center "
+                "→ Main Sequence Foundry → Secrets. This does not mean the key is missing.",
             )
         body = response.json()
         if body.get("name") != name or str(UUID(body["uid"])) != uid:
@@ -150,7 +157,9 @@ async def personal_news(*, fetch: bool, signal: Any = None) -> dict[str, Any]:
         if not isinstance(key, str) or not key or len(key) > 4096 or "\n" in key or "\r" in key:
             raise NewsUnavailable(
                 "invalid_key",
-                "Replace the saved key using Connect my news account in the Vite site.",
+                "Replace the value of your existing Secret in Command Center "
+                "→ Main Sequence Foundry → Secrets with a valid Finnhub key. "
+                "Keep the same name and Environment. Never paste the key in chat.",
             )
         articles = await _headlines(key, signal)
         _check_cancelled(signal)

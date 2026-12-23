@@ -17,8 +17,9 @@ KEY = "test-only-provider-canary-never-publish"
 
 
 class Platform:
-    def __init__(self, *, list_status=200, detail_status=200, exists=True, refused=False):
+    def __init__(self, *, list_status=200, detail_status=200, exists=True, refused=False, value=KEY):
         self.calls = []
+        self.value = value
         self.list_status, self.detail_status = list_status, detail_status
         self.exists, self.refused = exists, refused
 
@@ -38,7 +39,9 @@ class Platform:
                 },
             )
         assert path == f"/api/v1/secrets/{SECRET}/"
-        return httpx.Response(self.detail_status, json={"uid": SECRET, "name": name, "value": KEY})
+        return httpx.Response(
+            self.detail_status, json={"uid": SECRET, "name": name, "value": self.value}
+        )
 
 
 def setup(monkeypatch, platform):
@@ -65,6 +68,8 @@ def test_missing_requester_sends_nothing(monkeypatch):
         ({"exists": False}, "connection_required", 1),
         ({"list_status": 403}, "access_unavailable", 1),
         ({"detail_status": 404}, "access_unavailable", 2),
+        ({"detail_status": 403}, "access_unavailable", 2),
+        ({"value": ""}, "invalid_key", 2),
         ({"refused": True}, "delegation_refused", 1),
     ],
 )
@@ -77,6 +82,14 @@ def test_refused_and_missing_credentials_never_call_provider(
     result = asyncio.run(news.personal_news(fetch=True))
     assert result["status"] == status
     assert len(platform.calls) == calls
+    assert all(method == "GET" for method, *_ in platform.calls)
+    if status in {"connection_required", "invalid_key"}:
+        assert "Main Sequence Foundry → Secrets" in result["message"]
+        assert "Never paste the key in chat" in result["message"]
+        assert ("create" in result["message"].lower()) == (status == "connection_required")
+        assert ("replace" in result["message"].lower()) == (status == "invalid_key")
+    else:
+        assert not {"create", "replace"} & set(result["message"].lower().split())
     assert KEY not in json.dumps(result) + caplog.text
 
 

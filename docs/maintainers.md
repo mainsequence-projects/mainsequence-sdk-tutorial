@@ -113,7 +113,9 @@ catalogue; that registration does not filter individual methods or grant permiss
 The Helper selects tutorial_tools (local-only documentation registration), with no delegation.
 Only the briefing role selects personal_briefing and acts_for_requester. Keep delegation required,
 no personal Secret grant on either workload, and no key in chat, arguments, results or logs.
-The Vite form stores the person's key. The trusted native tool reads and uses it in the same turn.
+The companion site displays the Secret name from the authenticated viewer. The person manages
+the value in Command Center → Main Sequence Foundry → Secrets in the matching Environment.
+The site never handles the key. Only the trusted news tool reads and uses it in the same turn.
 
 The single execution graph deploys each role after the API, migration and data prerequisites.
 Verify each role independently with GPT 5.6 Luna. Local Tau loads every .tau resource, so hosted

@@ -1070,7 +1070,7 @@ portion required for the product and links advanced detail outside the required 
 | 8 | Revision, image, deployment migration Job, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, migration JobRun, successful API-triggered run, resources, and the single FastAPI release; the migration JobRun succeeded before both deployments; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches, explicit separate MetaTables connections, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; verified distinct DataSources before profile/market isolation claims; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change |
 | 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and the tutorial API's MCP tools | CLI and the three strict MCP documentation tools return equivalent canonical evidence; the hosted runtime lists the `tutorial_api` tools, skill `read`, Task controls, and no personal-news tools; the separately selected briefing runtime exposes checkpoint 11's personal-news pair, with no loading errors; deployed helper answers through semantic tool calls without claiming documentation is live state |
-| 11 | Personal briefing | The site manages only the signed-in user’s news key. The Briefing Assistant combines market data with requester-bound news; the Helper cannot access it. |
+| 11 | Personal briefing | The site shows a requester-specific Secret name. The learner manages its value in Command Center Secrets. Only the Briefing Assistant combines market data with requester-bound news. |
 
 ## Verification gates
 
@@ -1211,9 +1211,11 @@ Vite consumer before publishing it. Subsequent changes keep that key stable.
 
 Authorization has three distinct boundaries:
 
-1. The platform authenticates the person using the Vite form. The host/Node proxy keeps platform
-   credentials out of page code. The application derives the Environment from the tutorial branch,
-   reads only exact Secret metadata, and submits a create or value-only rotation on user action.
+1. The companion site derives the Secret name from the authenticated tutorial API viewer
+   (`/me/`). It displays the name and setup instructions only. It never requests Secret metadata,
+   accepts a key or writes a Secret. The learner creates or updates the value in Command Center
+   → Main Sequence Foundry → Secrets in the same Environment. The displayed name proves
+   neither existence nor access.
 2. The API verifies its caller and optional requester. All admitted callers may read the same
    published tutorial measurements through these tools; there are no MCP mutations or Secret
    operations. The API does not forward a requester assertion to the platform.

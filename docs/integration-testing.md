@@ -533,8 +533,9 @@ For the real hosted run, independently in each branch's Environment:
    API, and both Agent deployment receipts; a `valid: true` response alone deploys nothing.
 2. Resolve the replacement `tutorial_api` release after the approved key migration. Require one
    branch-matched FastAPI release, active MCP metadata, and working direct authenticated MCP
-   discovery. Verify that the site resolves the workflow key `tutorial_api` in development. Verify the
-   host's platform-request bridge permits only the required form operations.
+   discovery. Verify that each site resolves `tutorial_api` in its own Environment. Confirm the
+   embedded site shows the Secret name for the authenticated viewer, has no credential input
+   and makes no Secret requests. The displayed name is not a connection check.
 3. In a fresh briefing Agent A2A session, inspect the effective catalogue: only the selected
    `personal_briefing` extension and its two native tools, the approved
    `tutorial_api__list_tools`/`tutorial_api__call_tool` wrappers, scoped skill read and protocol
@@ -545,16 +546,20 @@ For the real hosted run, independently in each branch's Environment:
    are distinct where delegated and the branch/Environment matches this session. Check missing
    authentication, disallowed Origin, unsupported symbol, and missing/stale market data separately.
 4. Use two authorized ordinary test users, not two admin sessions. Start with no personal news
-   connection. The Market Briefing Assistant must direct each person to the Vite form and must not ask for the key.
-   Each person enters their own valid Finnhub key into that form. Record only status/identities;
-   never retain submitted values or network captures containing them.
+   connection. Confirm the embedded Tutorial Helper and the Market Briefing Assistant both
+   explain how to copy the name from **Connect personal news in Command Center** and use
+   **Command Center → Main Sequence Foundry → Secrets** in the matching Environment.
+   Neither chat may ask for the key. Each tester saves their own valid Finnhub key there.
+   Record only status/identities; never retain values or credential-bearing network captures.
 5. Ask for a briefing. Require semantic native-news and application-MCP calls and a direct
    non-empty A2A answer with observations, timestamp, source attribution and no fabricated
    ETF/news causality. Inspect sanitized results/history for values. A metadata-only “connected”
    result is not provider success. Verify that one person's conversation/state cannot select the
    other's Secret and that another branch cannot reach this Environment's connection.
-6. With explicit authority over designated test Secrets, test rotation, deletion, invalid provider
-   keys and revoked access. To test read denial, the test Secret's owner revokes the
+6. With explicit authority over designated test Secrets, rotate the value under the same name in
+   Command Center Secrets. Test deletion, invalid provider keys and revoked access separately.
+   Require access failures to stop without recommending replacement. To test read denial,
+   the test Secret's owner revokes the
    `value_reader` binding they gave another test user (`mainsequence secrets access list
    <SECRET_UID>`, then `mainsequence secrets access revoke <SECRET_UID> <BINDING_UID>`), and that
    user's next read must be refused. The owner keeps access. Test an ended delegation and ensure

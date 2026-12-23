@@ -21,7 +21,7 @@ main and development CodeRepositoryBranches with automatic application delivery
 MainSequence Tutorial Helper using the API's read-only MCP tools
         ↕ the same documentation service backs the helper CLI
         ↕ authenticated FastAPI MCP market snapshot and caller/requester context
-MainSequence Market Briefing Assistant with a personal-news tool using the learner's saved Secret, entered through the Vite site
+MainSequence Market Briefing Assistant uses the learner's Finnhub key saved in Command Center → Main Sequence Foundry → Secrets
 ```
 
 Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.

@@ -21,6 +21,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import Tool, ToolAnnotations
 from pydantic import Field, ValidationError
 
+from .authorization import access
 from .command_center_api import latest_market_tabular_frame
 from .consumers import read_daily_market_bar_frame, read_daily_market_metric_frame
 from .deployment_context import deployment_context
@@ -107,6 +108,11 @@ async def _tutorial() -> tuple[str, list[TutorialSection]]:
 
 
 def _market_snapshot(symbol: str) -> dict[str, Any]:
+    permissions = access()
+    if not permissions.available:
+        raise ToolError("Team membership could not be verified.")
+    if "market.read" not in permissions.permissions:
+        raise ToolError("Market Viewer membership required.")
     start = datetime.datetime.now(datetime.UTC) - datetime.timedelta(days=120)
     try:
         bars = read_daily_market_bar_frame(start_date=start, symbols=[symbol])
@@ -203,7 +209,8 @@ def create_tutorial_mcp() -> TutorialMCP:
             "caller_uid": str(caller.uid),
             "requester_uid": str(requester.uid) if requester else None,
             "deployment": deployment,
-            "explanation": "The caller makes this request. A requester, when present, is the person the platform verified the caller serves. Every caller reads the same published tutorial data; this API does not forward that delegation to the platform.",
+            "authorization": (await anyio.to_thread.run_sync(access)).model_dump(),
+            "explanation": "Team permissions apply to the verified requester when present, otherwise the caller. Their permissions are never combined.",
         }
 
     @mcp.tool(annotations=READ_ONLY)

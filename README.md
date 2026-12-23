@@ -66,6 +66,9 @@ obtains a one-time platform ticket for the exact path, then either observes trus
 JobRun status or starts and stops a bounded simulated-price stream for a live graph and recent-price
 table. WebSocket support does not add another workflow resource or a second deployment.
 
+Before publishing, configure the [Team roles and watch Secret](docs/index.md#decide-who-can-read-and-who-can-run-a-job).
+Market data needs Viewer membership and refreshes need Operator membership.
+
 The API installs the Main Sequence SDK's request identity itself, once, where
 `api/tutorial_api/main.py` creates the app, and its routes read the caller with
 `User.get_logged_user()`. Every route then needs a verified caller: a released API checks the

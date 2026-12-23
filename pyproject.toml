@@ -16,6 +16,7 @@ dependencies = [
   "mcp>=2.3,<3",
   "ms-tau-sdk==3.0.10",
   "pandas>=2.2,<3",
+  "pyjwt>=2.14,<3",
   "uvicorn>=0.34,<1",
   "websockets>=16,<17",
   "yfinance>=1.5.1,<2",

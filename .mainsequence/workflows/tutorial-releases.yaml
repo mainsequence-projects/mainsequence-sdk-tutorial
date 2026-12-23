@@ -45,6 +45,9 @@ resources:
 - key: tutorial_api
   kind: fastapi
   access:
+    secrets:
+    - name: TUTORIAL_JOB_WATCH_KEY
+      policy: value_reader
     branch: reader
     branches:
     - repository: MetaTables
@@ -55,6 +58,11 @@ resources:
   spec:
     mcp_enabled: true
     source_path: api/tutorial_api/main.py
+    env_vars:
+    - name: TUTORIAL_MARKET_VIEWER_TEAM
+      value: 94ad9712-e8a8-4ffa-8d0f-3969cb7ab65c
+    - name: TUTORIAL_MARKET_OPERATOR_TEAM
+      value: 7ff25c3f-791a-436c-b128-4039a0363a98
     min_scale: 0
     timeout_seconds: 600
     public_ingress: []

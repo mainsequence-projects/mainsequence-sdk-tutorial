@@ -6,14 +6,16 @@ import asyncio
 import datetime
 import random
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from mainsequence.client import RequestUserIdentity, User
 from mainsequence.server.fastapi import install_mcp, install_request_identity
 from pydantic import ValidationError
 
+from mainsequence_sdk_tutorial.authorization import access, require, verify_watch, watch_proof
 from mainsequence_sdk_tutorial.command_center_api import (
     discovery_document,
     latest_market_tabular_frame,
@@ -130,6 +132,7 @@ def _personalized_application_response(
             "username": user.username,
             "source": "Main Sequence authenticated request context",
         },
+        "authorization": access().model_dump(),
         "application_profile": {
             "status": "saved" if stored_profile else "defaults",
             "preferences": preference_values,
@@ -243,6 +246,7 @@ def run_market_refresh() -> RefreshActionResponse:
     """Ask the platform to run the existing market pipeline Job now."""
 
     user = User.get_logged_user()
+    require("market.refresh")
     decision = market_refresh_coordinator.request_refresh(
         trigger=RefreshTrigger.MANUAL,
     )
@@ -271,6 +275,7 @@ def run_market_refresh() -> RefreshActionResponse:
 def market_refresh_status() -> RefreshStatusResponse:
     """Return the latest JobRun state without starting another run."""
 
+    require("market.status")
     inspection = market_refresh_coordinator.inspect()
     latest_run = (
         JobRunStatusResponse(**inspection.latest_run.as_dict())
@@ -290,11 +295,42 @@ def market_refresh_status() -> RefreshStatusResponse:
     )
 
 
+@app.post("/market/refresh/{job_run_uid}/watch/{nonce}", operation_id="authorizeMarketWatch")
+def authorize_watch(job_run_uid: UUID, nonce: UUID) -> JSONResponse:
+    """Answer one socket challenge over signed HTTP. No user or branch input."""
+    require("market.status")
+    subject = User.get_requester() or User.get_logged_user()
+    proof = watch_proof(subject.uid, job_run_uid, _repository_branch(), nonce)
+    return JSONResponse({"proof": proof}, headers={"Cache-Control": "no-store"})
+
+
+async def _admit_watch(websocket: WebSocket, run: UUID, uid: str, branch: str) -> bool:
+    # A connection-specific nonce makes the proof useless on a different socket.
+    nonce = uuid4()
+    await websocket.accept()
+    await websocket.send_json({"event": "watch.challenge", "nonce": str(nonce)})
+    try:
+        message = await asyncio.wait_for(websocket.receive_json(), timeout=45)
+        if isinstance(message, dict) and isinstance(message.get("proof"), str):
+            if await asyncio.to_thread(verify_watch, message["proof"], uid, run, branch, nonce):
+                return True
+    except WebSocketDisconnect:
+        return False
+    except (ValueError, KeyError, TimeoutError, HTTPException):
+        pass
+    await websocket.close(code=1008)
+    return False
+
+
 @app.websocket("/ws/market-refresh/{job_run_uid}")
 async def watch_market_refresh(websocket: WebSocket, job_run_uid: UUID) -> None:
     """Stream status changes for one JobRun owned by this runtime branch's market Job."""
 
     normalized_job_run_uid = str(job_run_uid)
+    user = User.get_logged_user()
+    repository_branch = await asyncio.to_thread(_repository_branch)
+    if not await _admit_watch(websocket, job_run_uid, user.uid, repository_branch):
+        return
     inspection = await asyncio.to_thread(
         _inspect_market_refresh_run,
         normalized_job_run_uid,
@@ -305,10 +341,7 @@ async def watch_market_refresh(websocket: WebSocket, job_run_uid: UUID) -> None:
         await websocket.close(code=1008)
         return
 
-    user = User.get_logged_user()
     viewer = RefreshRequester(uid=user.uid, username=user.username)
-    repository_branch = _repository_branch()
-    await websocket.accept()
     await websocket.send_json(
         _refresh_stream_event(
             event=RefreshStreamEventType.CONNECTED,
@@ -561,6 +594,7 @@ def market_bars(
     end: str | None = None,
     max_rows: int = Query(default=500, ge=1, le=5000),
 ) -> dict[str, Any]:
+    viewer = require("market.read")
     frame = read_daily_market_bar_frame(
         start_date=start,
         end_date=end,
@@ -574,6 +608,7 @@ def market_bars(
     decision = market_refresh_coordinator.request_refresh(
         [freshness_frame],
         trigger=RefreshTrigger.QUERY,
+        allow_start="market.refresh" in viewer.permissions,
     )
     return with_market_refresh(
         market_bar_tabular_frame(frame, max_rows=max_rows),
@@ -588,6 +623,7 @@ def market_metrics(
     end: str | None = None,
     max_rows: int = Query(default=500, ge=1, le=5000),
 ) -> dict[str, Any]:
+    viewer = require("market.read")
     frame = read_daily_market_metric_frame(
         start_date=start,
         end_date=end,
@@ -601,6 +637,7 @@ def market_metrics(
     decision = market_refresh_coordinator.request_refresh(
         [freshness_frame],
         trigger=RefreshTrigger.QUERY,
+        allow_start="market.refresh" in viewer.permissions,
     )
     return with_market_refresh(
         market_metric_tabular_frame(frame, max_rows=max_rows),
@@ -612,12 +649,14 @@ def market_metrics(
 def latest_market_snapshot(
     symbol: str | None = Query(default=None, pattern="^(SPY|QQQ|IWM)$"),
 ) -> dict[str, Any]:
+    viewer = require("market.read")
     symbols = _symbols(symbol)
     bars = read_daily_market_bar_frame(symbols=symbols)
     metrics = read_daily_market_metric_frame(symbols=symbols)
     decision = market_refresh_coordinator.request_refresh(
         [bars, metrics],
         trigger=RefreshTrigger.QUERY,
+        allow_start="market.refresh" in viewer.permissions,
     )
     return with_market_refresh(
         latest_market_tabular_frame(bars, metrics),

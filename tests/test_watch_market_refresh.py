@@ -57,6 +57,9 @@ class FakeClient:
 
 
 class FakeWebSocket:
+    def send(self, message):
+        assert json.loads(message) == {"proof": "test-proof"}
+
     def __init__(self, messages: list[str]) -> None:
         self.messages = iter(messages)
 
@@ -76,7 +79,17 @@ class FakeConnectionContext:
         return False
 
 
-def test_live_observer_uses_ticket_without_exposing_it() -> None:
+def test_live_observer_uses_ticket_without_exposing_it(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    def answer(method, path, timeout):
+        assert method == "POST" and path == f"/market/refresh/{JOB_RUN_UID}/watch/{USER_UID}"
+        return SimpleNamespace(status_code=200, json=lambda: {"proof": "test-proof"})
+
+    monkeypatch.setattr(
+        "mainsequence_sdk_tutorial.watch_market_refresh.ResourceRelease.get_by_uid",
+        lambda uid: SimpleNamespace(request=answer),
+    )
     client = FakeClient()
     connector_calls: list[tuple[str, dict]] = []
 
@@ -85,6 +98,7 @@ def test_live_observer_uses_ticket_without_exposing_it() -> None:
         return FakeConnectionContext(
             FakeWebSocket(
                 [
+                    json.dumps({"event": "watch.challenge", "nonce": USER_UID}),
                     _event("connection.ready", "PENDING"),
                     _event("market_refresh.status", "RUNNING"),
                     _event("market_refresh.finished", "SUCCEEDED"),

@@ -54,20 +54,24 @@ merge. Then run `mainsequence code-repository sync --path .`, which runs `uv loc
 and `uv export --locked --no-dev --no-hashes` into `requirements.txt`; since SDK 9.0.5 it never
 bumps the version, commits, tags, or pushes. Refresh the copied skills with
 `uv run mainsequence code-repository update-agent-skills --path .`,
-`uv run ms-tau skills sync --path .`, and `uv run metatables copy-metatables-skills --path .`. Run `uv run pytest tests/test_sdk_release_channel.py` before committing and
-pushing a dependency refresh on either branch. The check rejects a stable fallback on
+`uv run ms-tau skills sync --path .`, and `uv run metatables copy-metatables-skills --path .`,
+and the platform skills with a signed-in
+`uv run mainsequence code-repository update-platform-skills --path .`. The SDK and MetaTables
+copies record the installed package's absolute `skills_path`; restore the package-relative
+source (`agent_scaffold/skills`, `metatables/_client_skills`) before committing, because this
+repository records no workstation path. Run `uv run pytest tests/test_sdk_release_channel.py`
+before committing and pushing a dependency refresh on either branch. The check rejects a stable fallback on
 `development`, a prerelease on `main`, or a mismatch between the lockfile, deployment
 requirements, and Tau skill pin. This is a source/release guard, not evidence that live platform
 operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
-`python -m metatables.sdk_compat` and the published dependency range before refreshing either
-branch. Both branches pin MetaTables `0.1.52`, whose SDK requirement is
-`mainsequence>=9.0.29,<10`. Main pins stable SDK `9.0.40` and Tau `2.0.33`;
-development pins SDK `9.0.40.dev91` and Tau `2.0.33.dev96`. Both SDKs satisfy the
-MetaTables requirement. Never install stable SDKs on development or override a package
-requirement. Each branch needs its own local and hosted verification; these pins alone
-are not evidence that migrations, deployments, data reads or agents pass.
+its published dependency range before refreshing either branch. Main pins MetaTables `0.1.95`
+with stable SDK `9.0.53` and Tau `3.0.10`. Move the MetaTables client and the SDK together:
+`0.1.95` requires `mainsequence[mcp]>=9.0.49,<10`. Development records its own
+compatible pair of development builds. Keep the newest compatible pair; never install stable on
+development or override a package requirement. Each branch needs its own local and hosted
+verification.
 
 Use partial teardown while iterating. Before reporting the complete tutorial as passing, perform
 one cold rebuild of both canonical branches.
@@ -124,16 +128,14 @@ does not verify the older published wheel. Only after this local gate passes sho
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.52`. Preview `uv run python scripts/prepare_metatables_access.py` and, when authorized,
-apply it with `--apply`. Record the Environment-specific Team, workload membership, namespace and
-roles: a human owner, an editor Team for both Jobs, and a direct data_writer grant for the API.
-Rerun after workload recreation; preserve the owner, Team and namespace during teardown.
-The first workflow migration creates a missing namespace. For existing storage, an authorized
-owner or the creating Job's manager prepares access, not an admin-only setup step. Review the
-helper's --separate-api-access preview before explicitly removing the API from a Job editor Team.
-The Helper needs no table grant. See the [learner setup](index.md#give-the-tutorial-tables-clear-roles)
-and [design contract](design-contract.md#application-migration-execution). A permission receipt
-does not replace the exact-commit migration JobRun or active-table verification.
+uses `0.1.95`, so that API must run `0.1.95` or later. Nobody creates the tutorial namespace
+before a push and nobody grants the tutorial's workloads a role on it: the first migration
+creates it, this branch owns it, and every workload of the branch holds `editor` through the
+branch, rebuilt workloads included. Teardown preserves the namespace. See the
+[learner setup](index.md#how-each-workload-gets-its-table-roles), the
+[maintainer guide](maintainers.md#metatables-access) and the
+[design contract](design-contract.md#application-migration-execution). A role listing does not
+replace the exact-commit migration JobRun or active-table verification.
 
 Before retrying a failed hosted migration, read its exact error and use
 `metatables migrations current --provider mainsequence_sdk_tutorial.migrations:migration`
@@ -281,7 +283,7 @@ TUTORIAL_LIVE_TESTS=1 uv run pytest tests/live/test_teardown_inventory.py -m liv
 Run it separately in both checkouts. Without that opt-in it is skipped, never passed. It uses
 neither mocked clients nor synthetic inventories. The subsequent confirmed teardown command is
 the live destructive test of deletion and resume; the preflight alone does not prove those writes.
-Inventory schema 6 seals coverage. Regenerate older inventories and plans before using this runner.
+Inventory schema 7 seals coverage. Regenerate older inventories and plans before using this runner.
 
 ## Generate a dry-run plan
 
@@ -307,13 +309,7 @@ dependent provider table → parent table → Alembic registry
 Deletion of a ResourceRelease may remove its generated Job. The later Job action then records
 `already_absent`; it does not treat the documented cascade as a failure.
 
-The current `agent` selector inventories the Harness Agent's release, not the separate durable
-Agent identity. Direct release deletion can clear that identity's runtime binding without deleting
-the Agent itself. Verify Agent absence separately before calling a reset complete, using fresh
-authorized discovery and exact branch ownership; record denied or unavailable discovery as blocked.
-Never assume release absence proves Agent absence or hand-delete around the runner's safety gates.
-Complete Agent-identity teardown coverage remains a required runner extension before a full
-cold-reset result can be certified.
+Verify both Agent identities and their releases separately. See [role-only cleanup](#multiple-agent-inventory-and-role-only-cleanup).
 
 Provider-owned MetaTables require the MetaTables client's explicit confirmed cascade-delete operation because
 Alembic owns their schema lifecycle. The runner enables only the schema-management override for
@@ -535,7 +531,7 @@ For the real hosted run, independently in each branch's Environment:
    API, and both Agent deployment receipts; a `valid: true` response alone deploys nothing.
 2. Resolve the replacement `tutorial_api` release after the approved key migration. Require one
    branch-matched FastAPI release, active MCP metadata, and working direct authenticated MCP
-   discovery. Rebind the development Vite consumer's UID/URL before publishing it. Verify the
+   discovery. Verify that the site resolves the workflow key `tutorial_api` in development. Verify the
    host's platform-request bridge permits only the required form operations.
 3. In a fresh briefing Agent A2A session, inspect the effective catalogue: only the selected
    `personal_briefing` extension and its two native tools, the approved
@@ -556,11 +552,13 @@ For the real hosted run, independently in each branch's Environment:
    result is not provider success. Verify that one person's conversation/state cannot select the
    other's Secret and that another branch cannot reach this Environment's connection.
 6. With explicit authority over designated test Secrets, test rotation, deletion, invalid provider
-   keys and revoked access. Revoke a shared grant on a non-creator test object when testing read
-   denial: creators retain access. Test an ended delegation and ensure there is no workload retry.
-   Never mutate an unrelated user's Secret. Record absence of a suitable test principal/object as
-   a blocked check, not a pass. The teardown runner does not own personal news Secrets and must
-   not delete them with tutorial workloads.
+   keys and revoked access. To test read denial, the test Secret's owner revokes the
+   `value_reader` binding they gave another test user (`mainsequence secrets access list
+   <SECRET_UID>`, then `mainsequence secrets access revoke <SECRET_UID> <BINDING_UID>`), and that
+   user's next read must be refused. The owner keeps access. Test an ended delegation and ensure
+   there is no workload retry. Never mutate an unrelated user's Secret. Record absence of a
+   suitable test principal/object as a blocked check, not a pass. The teardown runner does not own
+   personal news Secrets and must not delete them with tutorial workloads.
 
 Record each result with branch, commit, versions, exact public target IDs, timestamp and sanitized
 evidence. Both branches now pin compatible Tau releases with per-Agent resource selection;

@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from metatables import configure_local_client, get_runtime_status
-from metatables.runtime_context import get_runtime_context
+from metatables import configure_local_client, get_runtime_context, get_runtime_status
 from sqlalchemy import MetaData
 
 

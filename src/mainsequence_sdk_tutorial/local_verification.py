@@ -35,6 +35,17 @@ def _provider_bindings(source_uid: str) -> dict[str, str]:
     return bindings
 
 
+def _check_append(previous: pd.DataFrame, current: pd.DataFrame) -> None:
+    """A provider can publish the next session between two real reads."""
+    if not current.index.is_unique:
+        raise RuntimeError("The update created duplicate observations.")
+    pd.testing.assert_frame_equal(previous, current.loc[previous.index])
+    for symbol in DEFAULT_MARKET_SYMBOLS:
+        before = previous.xs(symbol, level="asset_identifier").index.sort_values()
+        after = current.xs(symbol, level="asset_identifier").index.sort_values()
+        pd.testing.assert_index_equal(before, after[: len(before)])
+
+
 def verify_local_product() -> dict[str, Any]:
     """Exercise migration, real Yahoo updates, readers and caller preferences."""
 
@@ -52,11 +63,26 @@ def verify_local_product() -> dict[str, Any]:
     metrics = read_daily_market_metric_frame()
     if bars.empty or metrics.empty or not bars.index.is_unique or not metrics.index.is_unique:
         raise RuntimeError("Live market tables are empty or have duplicate observation grain.")
+    # Allow one strictly append-only catch-up, then require a stable repeat.
+    for attempt in range(2):
+        if run_market_pipeline()["error_on_last_update"]:
+            raise RuntimeError("The repeated pipeline reported an update error.")
+        next_bars = read_daily_market_bar_frame()
+        next_metrics = read_daily_market_metric_frame()
+        if attempt == 0 and len(next_bars) > len(bars):
+            _check_append(bars, next_bars)
+            _check_append(metrics, next_metrics)
+            bars, metrics = next_bars, next_metrics
+            continue
+        pd.testing.assert_frame_equal(bars, next_bars)
+        pd.testing.assert_frame_equal(metrics, next_metrics)
+        break
     for symbol in DEFAULT_MARKET_SYMBOLS:
         closes = bars.xs(symbol, level="asset_identifier").sort_index()["adjusted_close"]
         measured = metrics.xs(symbol, level="asset_identifier").sort_index()
         if len(closes) <= METRIC_WINDOW or measured.empty:
             raise RuntimeError(f"{symbol} has insufficient real observations for the measurement.")
+        pd.testing.assert_index_equal(measured.index, closes.index[METRIC_WINDOW:])
         timestamp = measured.index[-1]
         closes = closes.loc[:timestamp]
         changes = closes.pct_change(fill_method=None)
@@ -77,11 +103,6 @@ def verify_local_product() -> dict[str, Any]:
                 raise RuntimeError(
                     f"The stored {symbol} {field} disagrees with the real source bars."
                 )
-    repeated = run_market_pipeline()
-    if repeated["error_on_last_update"]:
-        raise RuntimeError("The repeated pipeline reported an update error.")
-    pd.testing.assert_frame_equal(bars, read_daily_market_bar_frame())
-    pd.testing.assert_frame_equal(metrics, read_daily_market_metric_frame())
     user_uid = str(status.get("user_uid") or "")
     if not user_uid:
         raise RuntimeError("The local runtime did not supply an authenticated user UID.")

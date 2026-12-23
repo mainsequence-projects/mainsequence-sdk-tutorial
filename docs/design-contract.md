@@ -31,10 +31,10 @@ These are dependency targets, not new live-verification receipts:
 
 | Branch | Main Sequence SDK | Tau SDK | MetaTables |
 | --- | --- | --- | --- |
-| main | 9.0.40 | 2.0.33 | 0.1.52 |
-| development | 9.0.40.dev91 | 2.0.33.dev96 | 0.1.52 |
+| main | 9.0.53 | 3.0.10 | 0.1.95 |
+| development | 9.0.53.dev120 | 3.0.10.dev112 | 0.1.95 |
 
-MetaTables 0.1.52 requires `mainsequence>=9.0.29,<10`; both selected SDK versions satisfy
+MetaTables 0.1.95 requires `mainsequence[mcp]>=9.0.49,<10`; both selected SDK versions satisfy
 that range. Keep development SDKs on published `.dev` releases and main SDKs on stable
 releases; never override package requirements. The `mcp` extra installs MCP Python SDK 2.x.
 Refresh copied SDK, Tau and MetaTables skills with each lock. Each combination still needs
@@ -267,9 +267,8 @@ Required local artifacts are:
   sharing, TimeIndexTableUpdaters, and upgrading older applications;
 - Tau SDK-owned skills for repository integration, local development, project customization, and
   the Tau side of A2A communication;
-- platform-owned skills under `.agents/skills/mainsequence_platform/` for CodeRepository design,
-  Organization Environments, Command Center connections, CodeRepository workflows, and resource
-  releases.
+- platform-owned skills under `.agents/skills/mainsequence_platform/` for Organization
+  Environments, Command Center connections, CodeRepository workflows, and resource releases.
 
 The tutorial must explain the boundary accurately:
 
@@ -480,34 +479,39 @@ runs `metatables migrations upgrade` or `downgrade` against a hosted runtime,
 entrypoint migrates at startup. Local development runs
 `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 
-Before publishing, verify the matching hosted MetaTables API, initialized runtime DataSource,
-and application access. The first migration creates a missing tutorial namespace and receives
-editor. Each Environment has its own tutorial editor Team for the migration and pipeline Jobs;
-the latter operates updaters and needs editor, not merely data_writer. The API instead receives
-data_writer directly. The maintainer receives owner directly so ownership survives Job recreation.
-New Job identities need Team membership; new API identities need their direct role. The Helper
-consumes the API, not the tables directly. No workload receives owner or Organization-admin privileges.
+Before publishing, verify the matching hosted MetaTables API (0.1.95 or later) and its
+initialized runtime DataSource. Access follows MetaTables roles (ADR 0024): `metadata_viewer`,
+`data_viewer`, `data_writer`, `editor` and `owner`, each including the one before it, granted on
+the `mainsequence-sdk-tutorial` namespace or on one table, to a person, a Team of people or a
+code repository branch. Nobody creates the namespace before a push and nobody grants the
+tutorial's workloads a role. In an Environment where it does not exist, the first migration's
+registration creates it and this repository branch owns it, which gives every workload of the
+branch `editor`. The provider also declares `branch_access={METATABLE_NAMESPACE: "editor"}`, which
+each migration renews. A renamed or recreated Job or release keeps the role, because its branch
+does not change:
+
+| Workload | Role | Code that uses it |
+|---|---|---|
+| Migration Job | namespace `editor` | revisions `0001` to `0003` and catalog finalization |
+| Market Job | namespace `editor` | the two updaters (`operations.py`, `market_metrics.py`) and the instrument upsert (`fixtures.py`) |
+| API | namespace `editor` | published reads (`consumers.py`) and preference writes (`user_profiles.py`) |
+| Tutorial Helper | namespace `editor`, unused | it uses only the API's MCP tools |
+
+A branch's role applies to every workload of the branch, so the API holds more than its code
+uses. Workloads never grant roles and are never `owner`; no Organization-admin privilege is
+granted to a workload, and no workload User is added to a Team.
 
 One namespace per application is this tutorial's recommended layout, not a
 repository-to-namespace authorization rule. MetaTables checks caller identity,
-Team membership and grants, not the claimed application or migration-provider
-name. Editor is required on every namespace a provider or updater operates in; row writers use
-data_writer and read-only consumers use data_viewer. Native SQL ownership is a separate prerequisite:
-namespace grants do not transfer old physical tables to the configured migration
+the caller's branch, Team membership and roles, not the claimed application or migration-provider
+name. A provider's migration Job needs `editor` on every namespace it creates tables in;
+consumers needing only reads receive `data_viewer`. Native SQL ownership is a separate
+prerequisite: roles do not transfer old physical tables to the configured migration
 login, and reserved catalog bindings are not active-table acceptance evidence.
 
-`scripts/prepare_metatables_access.py` previews this operator setup and applies it only with
-`--apply`, through public Team and namespace APIs. It derives and cross-checks the hosted
-Environment and human operator, uses Namespace.grant_role and Team.add_member/remove_member,
-and verifies both recorded and effective roles. It never creates a namespace or migrates storage.
-It refuses unexpected roles and unbound Teams with unrelated members. Moving the API out of a
-Job editor Team or replacing its direct editor role requires --separate-api-access; it changes
-only that API's reported access, never unrelated members or grants. Ordinary setup is available
-to an owner or the namespace's creating workload's manager. Pre-role namespaces may require a
-one-time administrator owner grant. A partial failure requires a fresh read-only preview.
-The [learner setup](index.md#give-the-tutorial-tables-clear-roles) explains why service
-discovery access and table ownership are separate. A passing setup receipt is not evidence of a
-successful workload migration: require the exact-commit JobRun and six active provider bindings.
+The [learner setup](index.md#how-each-workload-gets-its-table-roles) explains why service discovery
+access and table roles are separate. A role listing is not evidence of a successful workload
+migration: require the exact-commit JobRun and six active provider bindings.
 
 Because the previous release keeps serving during and after a rollout, every revision must stay
 usable by it: add tables and nullable or defaulted columns first; drop or rename in a later release.
@@ -809,11 +813,7 @@ and a `public_ingress` equal to the deployment's `FASTAPI_PUBLIC_INGRESS`; it re
 otherwise. Route code does not parse identity headers or implement login, and the tutorial never
 uses a numeric `user_id`.
 
-The local direct-debug flow uses no declared secrets and allows only the documented local Command
-Center development origins. The CORS middleware wraps request identity, so the browser can read the
-API's answer, and that answer is `401`: Debug Direct sends no credential, and the scope boundaries
-exclude authentication tokens in browsers. Command Center therefore executes the query operations
-through Backend Proxy against the released API. The API process uses its own CodeRepository SDK
+The companion site uses the Command Center SDK to call the released API and subscribe to its WebSockets. The API process uses its own CodeRepository SDK
 context for governed reads; that session never stands in for the caller. Browser code never
 receives `.env`, an SDK token, or Command Center-managed secret.
 
@@ -861,7 +861,7 @@ Before a Command Center contract pin is changed, the maintenance run must:
 3. compile the selected schemas with JSON Schema draft 2020-12;
 4. accept every selected valid fixture and reject every selected invalid fixture;
 5. validate the tutorial's discovery and all response bodies;
-6. execute the Backend Proxy flow against a released API in the actual Command Center frontend.
+6. execute the authenticated Vite site flow against a released API in the actual Command Center frontend.
 
 ## Consumer contract
 
@@ -924,15 +924,14 @@ orders one push: `image` prepares the FastAPI image and `migrate` runs the migra
 `deploy_agent` needs `deploy_api` and `agent_image`, because a deploy step must use its own
 resource's image. The backend admits the connected graph only when every member's policy admits
 the push, so the migration Job declares the same `automatic_redeployment` policy (`enabled: true`,
-`tag_regex: null`) as the market Job and two releases it gates. No resource is outside this graph.
+`tag_regex: null`) as the market Job and three releases it gates. No resource is outside this graph.
 The daily and API-triggered updates reuse the same market Job. Resource keys and the workflow path are durable identities:
 the backend binds Jobs and releases by file path plus key, so neither is renamed or moved. A
 rename or move deletes the old target and creates a new one with a new UID and URL; only the
 branch's Harness Agent keeps its Agent and release while any workflow file declares it. The one
 approved exception changed the API key from `tutorial-fastapi-release` to `tutorial_api`: the
 key is the Tutorial Helper's MCP tool prefix and must match `^[a-z][a-z0-9_]{0,39}$`. That push
-re-creates the API release with a new UID, URL and workload User; that User needs data_writer
-on the namespace, not membership in the Job editor Team. Consumers name the API by repository and key.
+re-creates the API release with a new UID, URL and workload User; the new workload inherits branch access. Consumers name the API by repository and key.
 
 The requested acceptance guarantee is stricter than graph completion: the market Job's build
 and promotion must wait for successful migration, including schedule/API access to the candidate.
@@ -951,18 +950,18 @@ DataSource/table-operation permission remain separate checks. The resolved pushe
 to grant every declared entry; `declared_access_not_granted` blocks application/deployment and
 its named reasons must be recorded, not worked around with broader grants.
 
-Both releases explicitly set `min_scale: 0`, preserving an economical scale-to-zero default. The
+All three releases explicitly set `min_scale: 0`, preserving an economical scale-to-zero default. The
 API also sets `timeout_seconds: 600`, so one WebSocket connection may last up to ten minutes.
 API `public_ingress: []` keeps every business route private. Admission after wake-up, release
 activation and data freshness are distinct live gates. Clients use the backend's matching opaque
 runtime URL/credential only after `can_request`, with bounded backend-directed waits. Choosing
 `min_scale: 1` is an explicit ongoing-cost decision, not a readiness or authorization fix.
 
-The helper's ordinary A2A model credential comes from the AgentSession creator; its branch-view
-grant is not a provider-credential share. A future workload-owned model-calling feature must name
-the actually configured provider credential, explain owner billing and the trust placed in later
-code publishers, and verify the share before deployment. Do not add speculative credential shares
-to the current documentation helper.
+The helper's ordinary A2A model credential comes from the AgentSession creator; its branch
+`reader` policy is not a provider-credential share. A future workload-owned model-calling feature
+must name the actually configured provider credential, explain owner billing and the trust placed
+in later code publishers, and verify the share before deployment. Do not add speculative
+credential shares to the current documentation helper.
 
 On 2026-10-06 these declaration and documentation changes were designed against the authenticated
 platform's current MCP deployment guidance. That guidance's older request-state identity example
@@ -1067,10 +1066,11 @@ portion required for the product and links advanced detail outside the required 
 | 4 | Source and transformation TimeIndexTableUpdater dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
 | 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented JobRun and simulated-price WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
-| 7 | Command Center connection | Local Debug Direct receives the API's `401`; after release, Backend Proxy in the actual frontend discovers and executes all three query operations |
+| 7 | Command Center connection | The embedded site reads the selected ETF, follows refresh status and shows simulated ticks independently |
 | 8 | Revision, image, deployment migration Job, scheduled/on-demand JobRun, release policy, and live WebSocket transport | One commit across image, migration JobRun, successful API-triggered run, resources, and the single FastAPI release; the migration JobRun succeeded before both deployments; authenticated JobRun watch plus simulated start/point/stop cycles; automatic delivery enabled |
 | 9 | Two CodeRepositoryBranches, explicit separate MetaTables connections, automatic API rotation, safe repeat | Same CodeRepository UID; different branch and Environment UIDs; verified distinct DataSources before profile/market isolation claims; branch-owned WebSocket observations; repository-event DeploymentRun; visible experience change |
 | 10 | CodeRepository-backed agent, source card, CodeRepository skill, shared lookup service, CLI, and the tutorial API's MCP tools | CLI and the three strict MCP documentation tools return equivalent canonical evidence; the hosted runtime lists the `tutorial_api` tools, skill `read`, Task controls, and no personal-news tools; the separately selected briefing runtime exposes checkpoint 11's personal-news pair, with no loading errors; deployed helper answers through semantic tool calls without claiming documentation is live state |
+| 11 | Personal briefing | The site manages only the signed-in user’s news key. The Briefing Assistant combines market data with requester-bound news; the Helper cannot access it. |
 
 ## Verification gates
 
@@ -1117,12 +1117,12 @@ without Gates B through F, all of which require the configured backend or deploy
   persists a valid preference update, rejects caller-supplied `user_uid`, and reloads the saved row;
 - `/deployment-context` resolves the current CodeRepositoryBranch from Git, derives the Environment from
   that branch, and exposes no selector;
-- Command Center Debug Direct against the local API receives the API's `401` instead of data.
+An unauthenticated local request receives `401`.
 
 ### Gate D — versioned operation
 
 - before the push, each branch Environment's MetaTables API is compatible with the locked
-  `0.1.52` client, its system migrations are current, and the tutorial's namespace and physical
+  `0.1.95` client, its system migrations are current, and the tutorial's namespace and physical
   migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision
@@ -1134,7 +1134,7 @@ without Gates B through F, all of which require the configured backend or deploy
   `stale/recently_succeeded`;
 - released API discovery and responses still validate;
 - the released API answers `401` to a request without a caller, `/me/` names the authenticated
-  human with a null username, and Command Center Backend Proxy discovers and executes each query
+  human with a null username, and the embedded Command Center site discovers and executes each query
   operation in the real frontend;
 - the stable FastAPI release completes one authenticated WebSocket ticket, upgrade, message, and
   close cycle for the API-triggered JobRun; local ASGI tests or a successful DeploymentRun alone do
@@ -1200,9 +1200,7 @@ project tools, because `tutorial_tools` registers nothing there, plus the regist
 
 The personal-news pair belongs only to the Market Briefing Assistant, alongside the shared API MCP
 tools. It cannot move into the API: a requester-bound call tells the API who the person is, but
-the SDK gives the API no way to read that person's Secret with their delegation
-(`reads_as_caller()` refuses requester-bound calls), and the API's own workload has no grant on
-personal Secrets. Only the Agent's turn holds the delegation that `platform_client` uses.
+the API reads market data using its own workload access. The API has no grant on personal Secrets. Only the Agent's turn holds the delegation that `platform_client` uses.
 
 The existing single workflow declares `tutorial_api` with `mcp_enabled`, and the briefing Agent with
 admin-approved `acts_for_requester` and a same-file `mcp_applications` reference. Agent deployment

@@ -423,12 +423,14 @@ on both branches.
 
 ## Verify the deployed market-refresh WebSocket
 
+Resolve the matching site's actual origin from the static release's public_url; never infer it from the branch. Verify the delegated exchange and request a ticket with that origin.
+
 First call the released branch API's `POST /market/refresh` operation and retain its public
 `job_run_uid`. Then run the repository-owned live client from a clean checkout of that same branch:
 
 ```bash
 uv run --env-file .env mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
-  --origin https://<STATIC_SITE_UID>.site-dev.main-sequence.app \
+  --origin <ORIGIN_FROM_STATIC_RELEASE_PUBLIC_URL> \
   --code-repository-root .
 ```
 

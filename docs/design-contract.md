@@ -977,7 +977,7 @@ atomically behind the same stable release URL.
 
 Each automatically managed FastAPI declaration also records the browser origins permitted to
 call it: `https://*.site-dev.main-sequence.app` and
-`https://*.site.main-sequence.app`. The backend validates those one-label wildcards, persists the
+`https://*.site.main-sequence.app`, plus `https://*.site-dev-t-73bcdc5a.main-sequence.app` for this installation. The backend validates those one-label wildcards, persists the
 policy on the durable release, and supplies the reserved `FASTAPI_CORS_ALLOW_ORIGINS` launcher
 setting on deployment. The same policy governs browser HTTP requests and WebSocket Origins. It
 admits every development and production static-site UID hostname, and it does not replace the

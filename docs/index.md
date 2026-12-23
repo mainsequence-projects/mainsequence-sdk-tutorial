@@ -546,6 +546,8 @@ Look at `meta.refresh` in any market response:
 }
 ```
 
+Price bars are dated at midnight UTC. At 09:00 UTC on Wednesday, Tuesday’s completed bar is already 33 hours old. That can mean `stale` even if Wednesday’s market has not closed. Check the last trading date as well as the JobRun status.
+
 The API returns existing stale rows while their update runs. If no rows exist yet, it returns
 `status: "loading"`. Repeating the query while the JobRun is pending or running returns
 `already_running` and the same active JobRun UID instead of deliberately creating another run.
@@ -609,7 +611,7 @@ signed-in application asks Main Sequence for a short-lived, one-time ticket:
 POST /api/v1/resource-releases/<FASTAPI_RELEASE_UID>/websocket-ticket/
 
 {
-  "origin": "https://<STATIC_SITE_UID>.site-dev.main-sequence.app",
+  "origin": "<ORIGIN_FROM_STATIC_RELEASE_PUBLIC_URL>",
   "path": "/ws/market-refresh/<JOB_RUN_UID>"
 }
 ```
@@ -629,7 +631,7 @@ POST and the exact deployed static-site Origin allowed by the workflow:
 
 ```bash
 uv run mainsequence-tutorial-watch-refresh <JOB_RUN_UID> \
-  --origin https://<STATIC_SITE_UID>.site-dev.main-sequence.app
+  --origin <ORIGIN_FROM_STATIC_RELEASE_PUBLIC_URL>
 ```
 
 The client discovers this branch's FastAPI release, asks the control plane for the one-time ticket,
@@ -1184,6 +1186,7 @@ Each branch version contains one application release declaration:
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    - https://*.site-dev-t-73bcdc5a.main-sequence.app
     automatic_deployment: true
     automatic_redeployment:
       enabled: true
@@ -1201,6 +1204,12 @@ In plain language:
 - `cors_allowed_origins` lets browser JavaScript from any deployed development or production
   Main Sequence static-site UID hostname call the FastAPI release or open one of its WebSockets. It
   does not replace the release Bearer token or the one-time WebSocket ticket.
+
+Open the matching static-site release and copy the origin (scheme and hostname) from its
+`public_url`. Some installations include a tenant label in the domain. The first two
+wildcards above do not match that label; the third covers this installation’s static sites.
+Check the actual origin against the API policy and use that exact origin for both WebSocket
+checks. A successful ticket for an example domain proves nothing about your site.
 
 There is no separate WebSocket release and no `websocket_enabled` workflow field. The standard
 FastAPI runtime serves HTTP and both WebSocket routes from this one resource, stable URL, image, and
@@ -1631,6 +1640,7 @@ The FastAPI part of the `development` workflow contains this release intent:
     cors_allowed_origins:
     - https://*.site-dev.main-sequence.app
     - https://*.site.main-sequence.app
+    - https://*.site-dev-t-73bcdc5a.main-sequence.app
     automatic_deployment: true
     automatic_redeployment:
       enabled: true

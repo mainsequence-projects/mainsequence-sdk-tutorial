@@ -57,6 +57,7 @@ def _inventory(
                 "cors_allowed_origins": [
                     "https://*.site-dev.main-sequence.app",
                     "https://*.site.main-sequence.app",
+                    "https://*.site-dev-t-73bcdc5a.main-sequence.app",
                 ],
             },
         ),

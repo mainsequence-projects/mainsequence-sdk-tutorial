@@ -19,6 +19,7 @@ from .models import Component, Inventory, InventoryScope, ResourceKind
 ALLOWED_FASTAPI_ORIGINS = {
     "https://*.site-dev.main-sequence.app",
     "https://*.site.main-sequence.app",
+    "https://*.site-dev-t-73bcdc5a.main-sequence.app",
 }
 
 
@@ -114,7 +115,7 @@ def evaluate_rebuilt_inventory(inventory: Inventory) -> tuple[AcceptanceCheck, .
             len(api_releases) == 1
             and set(api_releases[0].metadata.get("cors_allowed_origins", []))
             == ALLOWED_FASTAPI_ORIGINS,
-            "The FastAPI release must permit both Main Sequence static-site wildcard origins.",
+            "The FastAPI release must permit the standard and tenant-specific static-site origins.",
         )
     )
 

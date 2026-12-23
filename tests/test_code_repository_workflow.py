@@ -67,6 +67,7 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     assert api_releases[0]["spec"]["cors_allowed_origins"] == [
         "https://*.site-dev.main-sequence.app",
         "https://*.site.main-sequence.app",
+        "https://*.site-dev-t-73bcdc5a.main-sequence.app",
     ]
     for websocket_runtime_field in {
         "websocket_enabled",

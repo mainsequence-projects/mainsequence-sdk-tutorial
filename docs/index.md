@@ -17,8 +17,10 @@ this repository; `uv sync` installs their locked, compatible versions.
 
 ## Before you begin
 
-You need the supported `mainsequence` CLI, `uv`, access to the non-production tutorial CodeRepository,
-and permission to create its data and runtime resources. Run every command from the CodeRepository root.
+You need the supported `mainsequence` CLI, `uv`, and your own registered Python CodeRepository
+with the tutorial files, a branch you can push to, and permission to create its data and runtime
+resources. Use a unique name in your Organization, for example `etf-lab-ana`. Run every command
+from the repository root. Start locally; only publish to an Environment you may use.
 
 The live source is Yahoo Finance through `yfinance`. It requires no API key and is appropriate for
 this educational exercise, but it is not a promised production feed. Provider availability and
@@ -108,7 +110,7 @@ installed package.
 Checkpoint proof: you can explain that CodeRepository skills give an agent current implementation and
 platform guidance, while this repository owns the actual market product and its tutorial.
 
-## Checkpoint 1 — confirm the canonical CodeRepository
+## Checkpoint 1 — identify your repository
 
 Confirm the authenticated user and the CodeRepository detected from this checkout:
 
@@ -119,7 +121,11 @@ git status --short --branch
 git remote get-url origin
 ```
 
-The durable identity is:
+Note your **CodeRepository UID**, **Git Repository**, **Git Branch** and **CodeRepositoryBranch UID**.
+The first UID identifies your whole repository. The second identifies just this branch.
+Check that the Git address matches your own remote and the Branch Status says `resolved`.
+The folder on disk can have an extra suffix; use the name you registered in Main Sequence.
+Here is the reference repository as an example, not a set of values to copy:
 
 ```text
 CodeRepository name: mainsequence-sdk-tutorial
@@ -127,6 +133,33 @@ CodeRepository UID: 6ef49578-7630-45a9-b968-5f00fb8f1ff9
 Repository: mainsequence-projects/mainsequence-sdk-tutorial
 Branch: main
 ```
+
+### Give your copy its own tables and names
+
+Before your **first migration or push**, open `src/mainsequence_sdk_tutorial/contracts.py`.
+Set just `CODE_REPOSITORY_NAME` to your exact registered name. For example:
+
+```python
+CODE_REPOSITORY_NAME = "etf-lab-ana"
+```
+
+Save it, then run:
+
+```bash
+uv run python -m mainsequence_sdk_tutorial.repository_setup --write
+git diff
+```
+
+The command looks up the registered name using the UID from this checkout. If they differ, it
+stops and shows the registered name. Check the checkout before correcting the setting.
+When they match, it labels your Jobs and Agents in the local workflow and Helper card.
+It prints your repository, branch, namespace and market table. It does not publish anything.
+
+Think of the namespace as a folder for permissions and the table names as labels on the data.
+For `etf-lab-ana`, the namespace is `etf-lab-ana` and the asset table is `etf_lab_ana__asset`.
+Another learner in the same Environment gets different labels and a separate migration history.
+Use **the same name on both branches**. Keep it after the first migration: changing it points
+the application at a new set of tables rather than moving your existing data.
 
 The branch implies its backend-assigned Organization Environment. Application code must not ask a
 learner to provide an `organization_environment_uid`.
@@ -139,8 +172,8 @@ this checkout's `.env`:
 mainsequence refresh-token
 ```
 
-Checkpoint proof: the CLI reports the expected CodeRepository and branch, and you know whether the Git
-working tree already contains changes that belong to someone else.
+Checkpoint proof: the CLI reports your repository and branch, the setup command confirms
+`CODE_REPOSITORY_NAME` matches, and you can identify your changes in `git diff`.
 
 ## Checkpoint 2 — inspect one connected product
 
@@ -327,9 +360,13 @@ statements for the API's reported dialect, binds values rather than inserting th
 and checks that each table belongs to the active DataSource. The second call proves that the
 natural symbol identity prevents duplicates.
 
-Confirm the four current application table identities:
+Confirm the four current application table identities. These are the reference examples.
+For your own copy, print your exact identifiers first and use them in the filters below.
+Long names may be shortened, so copy the printed values rather than guessing.
 
 ```bash
+uv run python -m mainsequence_sdk_tutorial.repository_setup
+
 uv run metatables --local meta-table list \
   --filter identifier=mainsequence_sdk_tutorial__asset
 
@@ -437,9 +474,10 @@ In that Python session, use the public MetaTables role operations:
 
 ```python
 from metatables import configure_local_client, MetaTable
+from mainsequence_sdk_tutorial.contracts import DAILY_MARKET_METRIC_TABLE_IDENTIFIER
 
 configure_local_client()
-table = MetaTable.get(identifier="mainsequence_sdk_tutorial__daily_market_metric")
+table = MetaTable.get(identifier=DAILY_MARKET_METRIC_TABLE_IDENTIFIER)
 before = table.get_access()
 # Replace this with the verified test user's public UID, not an invented identity.
 test_user_uid = "<TEST_USER_UID>"
@@ -459,7 +497,7 @@ enforces the roles, in this local SQLite runtime as in a hosted one. You may gra
 the person running a local API administers its runtime.
 
 Sharing applies to the published table, not to the Python class that produced it. A role on the
-namespace `mainsequence-sdk-tutorial` would apply to every tutorial table, including tables added
+namespace of your repository would apply to every tutorial table, including tables added
 later; this exercise binds one table only. Never guess a user UID and never remove a binding you
 did not create.
 
@@ -524,7 +562,7 @@ not extract or repair arbitrary JSON.
 
 In a platform installation, the three market queries do more than read rows. They inspect the newest required observation. If
 it is missing or strictly more than one day old, the API asks Main Sequence to run the existing
-`MainSequence SDK Tutorial - Market Pipeline Update` Job for this branch.
+Market Pipeline Update Job for this branch. Look for your repository's name in the Job list.
 
 This does **not** move the Yahoo request or calculation into FastAPI. The API only starts a
 JobRun—the platform record for one attempt—and the Job executes the same reusable updater
@@ -938,8 +976,9 @@ complete Checkpoint 8 first, then return here.
 3. Start the simulated stream. Watch the chart and newest table row change together, then
    stop it. Switch back to SPY: these simulated ticks never change the published bars.
 
-The site workflow resolves the API by repository and key (`mainsequence-sdk-tutorial`,
-`tutorial_api`) in its own Environment. The browser uses the Command Center SDK for
+The site workflow resolves the API by repository and key in its own Environment. In your
+companion site's workflow, use your API repository's name from checkpoint 1 in place of
+the example `mainsequence-sdk-tutorial` and keep the key `tutorial_api`. The browser uses the Command Center SDK for
 authenticated HTTP and WebSocket access. The two tutorials agree on the shape of the
 market responses through their checked-in schemas. A successful sign-in proves who you
 are; matching dates, values and run identifiers show you are using the intended API.
@@ -966,6 +1005,25 @@ Before the commands, meet the objects involved:
 
 These objects stay separate so you can answer practical questions: Which code is online? Did the
 daily update run? Did it succeed? Did the API move to a newer version?
+
+### Find your Jobs and Agents
+
+Before publishing, check that the names in your workflow and Helper card match your checkout:
+
+```bash
+uv run python -m mainsequence_sdk_tutorial.repository_setup
+```
+
+In the Organization's lists, look for your repository's name next to **Migrations**,
+**Market Pipeline Update**, **Tutorial Helper** and **Market Briefing Assistant**. For example,
+`etf-lab-ana · Migrations` and `etf-lab-sam · Migrations` are different Jobs. The reference
+repository keeps the original labels shown in the examples below.
+
+The name helps you find the right row. The workflow path and resource keys connect the steps
+to the right resources. Keep those keys unchanged. The setup command with `--write` updates
+the workflow name, both Job labels, the Briefing Assistant's inline card and the Helper's
+`.agents/agent_card.json`. Commit both files along with `contracts.py`. The API uses that
+same market Job name and checks the exact branch before starting a run.
 
 ### Give each running component the access it needs
 
@@ -1427,18 +1485,19 @@ hosted service nor creates this application's tables.
 ### How each workload gets its table roles
 
 A **namespace** is a named collection of tables that share access; it is not a SQL schema or a
-Git branch. A role on a namespace applies to every table in it, including tables added later. This
-application keeps all its tables in one namespace, `mainsequence-sdk-tutorial`.
+Git branch. A role on a namespace applies to every table in it, including tables added later.
+Your repository gets its own namespace from `CODE_REPOSITORY_NAME` in
+`src/mainsequence_sdk_tutorial/contracts.py`. The reference example uses `mainsequence-sdk-tutorial`.
 
-Each Environment has its own MetaTables API, DataSource, namespace and workload Users, so
-everything below happens once per Environment. Both catalogs use the readable name
-`mainsequence-sdk-tutorial`; they stay separate because they are separate services.
+Two learners can share an Environment and its database because their repositories use
+different namespaces **and** different table names. By contrast, two branches of one
+repository use the same names. Their rows stay separate only with distinct DataSources.
 
 **Nobody creates the namespace or grants a role for the tutorial to deploy.** The push does it:
 
 1. The push applies the workflow file, which creates the two Jobs, the API release, the Tutorial
    Helper, the Briefing Assistant and their workload Users before any step runs.
-2. The `migrate` step registers the tutorial tables in `mainsequence-sdk-tutorial`. When that
+2. The `migrate` step registers the tutorial tables in your repository's namespace. When that
    namespace does not exist yet in the Environment, the registration creates it, and this
    repository branch owns it.
 3. The branch's workloads hold `editor` on the namespace through the branch: the migration Job,
@@ -1470,7 +1529,10 @@ The workflow still declares `access.branches` with `repository: MetaTables` and 
 for the Jobs and the API. That lets them discover and reach the data service; their roles let
 them use the tutorial tables. A working deployment needs both.
 
-If a migration reports `namespace_access_required`, the namespace already exists and this branch
+If a new copy reports `namespace_access_required`, first check the name from checkpoint 1.
+You may still be using the example name. Leave another learner's tables and access alone.
+If you already migrated successfully, keep the original setting and investigate ownership.
+The error means the namespace already exists and this branch
 does not own it. With `owning_branch_uid` in the error, another application owns the name. Without
 it, the namespace is older than branch ownership and has no owner MetaTables could record; an
 owner of it, or an Organization admin, decides who gets it. `table_not_editable` means the Job
@@ -1547,23 +1609,24 @@ creates the Environment. If it is missing, the push is ignored with
 `organization_environment_not_configured`; stop instead of pasting internal IDs or using
 production as a substitute.
 
-Switch to the prepared branch and verify that this same checkout resolves a different
-CodeRepositoryBranch:
+Compare the two prepared branches. If you started on `main`, switch to `development`
+as shown. If you started on `development`, use `git switch main` for the comparison instead.
+Bring the same `CODE_REPOSITORY_NAME` setting across before publishing either branch.
 
 ```bash
 git switch development
 mainsequence code-repository current --debug
+uv run python -m mainsequence_sdk_tutorial.repository_setup --write
 git status --short --branch
 ```
 
 Expected result:
 
-- the CodeRepository UID remains `6ef49578-7630-45a9-b968-5f00fb8f1ff9`, because this is still the same
-  product;
-- the Git branch is now `development`;
+- the CodeRepository UID and Git address match **your** notes from checkpoint 1;
+- the Git branch matches the one you switched to;
 - the CodeRepositoryBranch UID is different, because the platform keeps separate records for the two
   branches;
-- the platform shows the development Organization Environment as read-only information.
+- the platform shows the Environment assigned to that branch as read-only information.
 
 That last item is something you confirm, not something you enter.
 
@@ -1698,7 +1761,7 @@ Use the same signed-in user in both released APIs:
 3. Read `GET /me/` from both APIs again.
 
 The public user UID is the same because the human is the same. The saved preferences differ because
-the `mainsequence_sdk_tutorial__user_profile` MetaTable resolves independently in the two verified
+your repository's user-profile MetaTable resolves independently in the two verified
 DataSources. Neither profile row stores an Environment UID. If both APIs connect to the same
 DataSource, the same user's preferences will be shared; do not call that isolated.
 

@@ -7,19 +7,20 @@ import pandas as pd
 import pytest
 from mainsequence.client import JobRun
 
+from mainsequence_sdk_tutorial.contracts import CODE_REPOSITORY_NAME, JOB_NAME
 from mainsequence_sdk_tutorial.market_refresh import (
     MarketDataState,
     MarketRefreshCoordinator,
     RefreshConfigurationError,
     RefreshState,
     RefreshTrigger,
+    SDKMarketRefreshGateway,
     market_freshness,
 )
 
 BRANCH_UID = "1e7252f5-1d55-4a63-8be6-9cc5b42ffe7e"
 ENVIRONMENT_UID = "00000000-0000-4000-8000-000000000702"
 CODE_REPOSITORY_UID = "00000000-0000-4000-8000-000000000701"
-CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
 BRANCH_NAME = "development"
 JOB_UID = "a9a050cd-355a-4ca7-b386-d3d91f067c91"
 NOW = datetime.datetime(2026, 8, 18, 12, 0, tzinfo=datetime.UTC)
@@ -61,7 +62,7 @@ def _run(
         code_repository_branch_name=BRANCH_NAME,
         organization_environment_uid=ENVIRONMENT_UID,
         job_uid=JOB_UID,
-        job_name="MainSequence SDK Tutorial - Market Pipeline Update",
+        job_name=JOB_NAME,
         status=status,
         execution_start=started_at,
         execution_end=ended_at,
@@ -70,6 +71,18 @@ def _run(
         runtime_image_uid="00000000-0000-4000-8000-000000000801",
         runtime_image_digest=f"sha256:{'a' * 64}",
     )
+
+
+def test_refresh_uses_the_configured_display_name_and_exact_branch(monkeypatch):
+    own = SimpleNamespace(uid=JOB_UID, code_repository_branch_uid=BRANCH_UID)
+    other = SimpleNamespace(uid="other-job", code_repository_branch_uid="other-branch")
+
+    def find(*, name):
+        assert name == JOB_NAME
+        return [other, own]
+
+    monkeypatch.setattr("mainsequence_sdk_tutorial.market_refresh.Job.filter", find)
+    assert SDKMarketRefreshGateway().find_job(BRANCH_UID) is own
 
 
 class FakeGateway:

@@ -9,6 +9,18 @@ canonical resource identities, integration runner, and acceptance expectations. 
 maintenance task may invoke the runner and retain its evidence, but it must not implement another
 teardown algorithm.
 
+## Verify two independent tutorial copies
+
+Use two authorized **test** repositories on the same non-production Environment, each set
+up as in checkpoint 1. Run the setup command without `--write` in both. Confirm distinct
+namespaces, table identifiers, Job labels and Agent cards. Push only when authorized.
+For each workflow, record the migration JobRun, the applied revision and the namespace's
+owning branch. Check both sets of active tables on the same DataSource, including separate
+Alembic registries. Verify each API refresh selects its own branch's Job. Neither copy
+should need a grant from the other. The local SQLite regression proves physical isolation
+only; it does not prove platform ownership. The reset commands below remain restricted to
+the reference repository. Do not repoint them at a learner's copy.
+
 ## Verification levels
 
 | Level | Purpose | Destructive | When to run |

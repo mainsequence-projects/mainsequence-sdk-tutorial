@@ -24,6 +24,11 @@ MainSequence Tutorial Helper using the API's read-only MCP tools
 MainSequence Market Briefing Assistant uses the learner's Finnhub key saved in Command Center → Main Sequence Foundry → Secrets
 ```
 
+**Starting your own copy?** Before the first migration or push, follow
+[checkpoint 1](docs/index.md#checkpoint-1-identify-your-repository) to set
+`CODE_REPOSITORY_NAME` and label your Jobs and Agents. Your repository gets its own namespace,
+tables and migration ledger. Keep that name on both branches.
+
 Checkpoint 9 shows the same CodeRepository in two safe working areas: production and development.
 Main Sequence assigns each exact CodeRepositoryBranch to its compatible Organization-owned Environment;
 the learner never enters an Environment identifier. The API explains that ownership chain and

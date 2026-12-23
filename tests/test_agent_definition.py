@@ -8,6 +8,11 @@ import yaml
 from ms_tau_sdk.errors import ConfigurationError
 from ms_tau_sdk.resources.selection import parse_runtime_resources, resolve_runtime_resources
 
+from mainsequence_sdk_tutorial.contracts import (
+    CODE_REPOSITORY_AGENT_NAME,
+    MARKET_BRIEFING_AGENT_NAME,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".mainsequence/workflows/tutorial-releases.yaml"
 
@@ -21,7 +26,7 @@ def test_each_role_has_its_own_truthful_card_and_runtime_skill():
     roles = agents()
     assert set(roles) == {"tutorial-harness-agent", "tutorial-market-briefing-agent"}
     default = json.loads((ROOT / ".agents/agent_card.json").read_text())
-    assert default["name"] == "MainSequence Tutorial Helper"
+    assert default["name"] == CODE_REPOSITORY_AGENT_NAME
     for item in roles.values():
         card = item["spec"].get("agent_card", default)
         assert card["name"] and card["description"]
@@ -33,7 +38,7 @@ def test_each_role_has_its_own_truthful_card_and_runtime_skill():
         profile = card["capabilities"]["extensions"][0]["params"]
         assert profile["supportedResponseKinds"] == ["message"]
     assert roles["tutorial-market-briefing-agent"]["spec"]["agent_card"]["name"] == (
-        "MainSequence Market Briefing Assistant"
+        MARKET_BRIEFING_AGENT_NAME
     )
 
 

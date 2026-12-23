@@ -12,6 +12,12 @@ from ms_tau_sdk import current_requester, platform_client
 
 from .contracts import PERSONAL_NEWS_SECRET_PREFIX, PERSONAL_NEWS_URL
 
+INVALID_KEY_GUIDANCE = (
+    "Replace the value of your existing Secret in Command Center "
+    "→ Main Sequence Foundry → Secrets with a valid Finnhub key. "
+    "Keep the same name and Environment. Never paste the key in chat."
+)
+
 
 class NewsUnavailable(Exception):
     """An intentionally public status, never a provider or credential-bearing error."""
@@ -72,6 +78,9 @@ async def _headlines(key: str, signal: Any) -> list[dict[str, Any]]:
             params={"category": "general"},
             headers={"X-Finnhub-Token": key},
         ) as response:
+            if response.status_code == 401:
+                # Finnhub rejected the credential, not the platform's Secret read.
+                raise NewsUnavailable("invalid_key", INVALID_KEY_GUIDANCE)
             if response.status_code != 200:
                 raise NewsUnavailable(
                     "provider_unavailable",
@@ -155,12 +164,7 @@ async def personal_news(*, fetch: bool, signal: Any = None) -> dict[str, Any]:
             )
         key = body.get("value")
         if not isinstance(key, str) or not key or len(key) > 4096 or "\n" in key or "\r" in key:
-            raise NewsUnavailable(
-                "invalid_key",
-                "Replace the value of your existing Secret in Command Center "
-                "→ Main Sequence Foundry → Secrets with a valid Finnhub key. "
-                "Keep the same name and Environment. Never paste the key in chat.",
-            )
+            raise NewsUnavailable("invalid_key", INVALID_KEY_GUIDANCE)
         articles = await _headlines(key, signal)
         _check_cancelled(signal)
         return {

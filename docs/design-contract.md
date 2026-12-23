@@ -142,9 +142,9 @@ The tutorial has eleven independent obligations:
 
 Passing one obligation never implies the others pass.
 
-## Canonical CodeRepository boundary
+## Learner and reference repositories
 
-The tutorial is self-contained in the CodeRepository named `mainsequence-sdk-tutorial`. It owns its
+Each learner uses a self-contained Python CodeRepository. It owns its
 documentation, source, migrations, test fixture, API, scripts, tests, and pinned
 consumer contracts. Required learner files must not be copied from another repository during the
 tutorial.
@@ -169,7 +169,11 @@ its repository workflow. If that Environment does not exist, the push is ignored
 `organization_environment_not_configured`; it never falls back to production and never creates an
 Environment.
 
-The starting state is a verified local checkout of:
+Checkpoint 1 records the learner's Git address, logical UID, branch and branch UID. The
+learner sets only `CODE_REPOSITORY_NAME` in `src/mainsequence_sdk_tutorial/contracts.py`
+before the first migration. The setup command compares it to the registered name resolved
+through this checkout, not a local folder label. Checkpoint 9 compares the logical UID to
+that first observation. These are example values for the reference repository only:
 
 ```text
 CodeRepository name: mainsequence-sdk-tutorial
@@ -180,6 +184,9 @@ Branch: main
 
 Unknown ownership, ambiguous CodeRepository identity, unauthorized environment, or unexplained dirty Git
 state blocks shared-state execution.
+
+The maintainer-only inventory and teardown still require the exact reference UID and remote.
+Configuring a learner copy never authorizes it to manage the reference installation.
 
 ## Maintenance integration-test contract
 
@@ -395,6 +402,16 @@ trusted extension calls. Runtime skills live under .tau/skills; .agents guidance
 ## Canonical product and identity contract
 
 Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts.py`.
+Each repository's `CODE_REPOSITORY_NAME` determines its own namespace, physical table prefix,
+catalog identifiers and Alembic ledger. Keep that value fixed across branches and releases.
+Short lowercase slugs stay readable; other names are normalized and suffixed to avoid
+collisions. All copies use the same packaged revision files, not a new versions directory.
+The installed example below keeps its existing names and ledger.
+
+`uv run python -m mainsequence_sdk_tutorial.repository_setup --write` also applies the
+repository-specific display names to the workflow and Helper card. The API looks up the
+configured Job label on the exact branch. Display names do not replace workflow keys or
+grant access.
 
 | Identity | Canonical value |
 |---|---|
@@ -404,6 +421,7 @@ Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts
 | Daily market-bar TimeIndexMetaTable | `mainsequence_sdk_tutorial__daily_market_bar` |
 | Daily market-metric TimeIndexMetaTable | `mainsequence_sdk_tutorial__daily_market_metric` |
 | Tutorial user-profile MetaTable | `mainsequence_sdk_tutorial__user_profile` |
+| Migration ledger identifier | `mainsequence_sdk_tutorial.alembic_version` |
 | Migration provider | `mainsequence_sdk_tutorial.migrations:migration` |
 | Migration Job | `MainSequence SDK Tutorial - Migrations`, workflow key `tutorial-migration-job` |
 | Migration Job entrypoint | `scripts/migrate_tutorial.py` |
@@ -482,7 +500,7 @@ entrypoint migrates at startup. Local development runs
 Before publishing, verify the matching hosted MetaTables API (0.1.95 or later) and its
 initialized runtime DataSource. Access follows MetaTables roles (ADR 0024): `metadata_viewer`,
 `data_viewer`, `data_writer`, `editor` and `owner`, each including the one before it, granted on
-the `mainsequence-sdk-tutorial` namespace or on one table, to a person, a Team of people or a
+the repository's namespace or on one table, to a person, a Team of people or a
 code repository branch. Nobody creates the namespace before a push and nobody grants the
 tutorial's workloads a role. In an Environment where it does not exist, the first migration's
 registration creates it and this repository branch owns it, which gives every workload of the
@@ -817,7 +835,7 @@ The companion site uses the Command Center SDK to call the released API and subs
 context for governed reads; that session never stands in for the caller. Browser code never
 receives `.env`, an SDK token, or Command Center-managed secret.
 
-The `mainsequence_sdk_tutorial__user_profile` MetaTable stores only application-owned fields:
+Each repository's user-profile MetaTable stores only application-owned fields:
 `experience_level`, `preferred_symbol`, `preferred_metric`, and `updated_at`, keyed by the public
 `user_uid`. It does not copy email, organization, permissions, account profile, release owner, or
 runtime identity. The application behavior is exact:

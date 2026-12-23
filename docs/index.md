@@ -1982,13 +1982,14 @@ branches keep independent data, identities and Secrets: main uses stable librari
 uses development libraries. Test each deployed Agent; a local test or package version is not proof
 that the complete hosted exercise works.
 
-### Meet the three surfaces
+### Where each part happens
 
 | Surface | What it does in this exercise |
 |---|---|
 | FastAPI MCP | Publishes the market snapshot and caller/requester context of checkpoint 10's catalogue |
 | Native TAU tools | Check and use the requesting person's saved news connection inside the agent runtime |
-| Vite connection form | Lets the signed-in person save or replace their key directly through the platform |
+| Companion tutorial site | Shows the Secret name for your signed-in account and opens the Tutorial Helper |
+| Command Center → Main Sequence Foundry → Secrets | Where you save or replace the Finnhub key under that name |
 
 MCP is a standard way for an application to describe tools and their inputs so a client can
 discover and call them. It does not grant permission by itself. FastAPI MCP is this tutorial's
@@ -2063,32 +2064,33 @@ deployed Briefing Assistant: its tools are the tutorial API's MCP application an
 tools. Inspect the loaded catalog when evaluating the agent, rather than trusting prose as proof
 of what tools exist.
 
-### Save your key in the Vite site
+### Save your Finnhub key in Command Center
 
-1. Open the **matching branch's** Command Center SDK tutorial in Command Center, signed in as yourself.
-   Choose **Check my news connection** in the **Connect my news account** card.
-2. If no key is saved, create a Finnhub account and obtain an API key from
-   [Finnhub](https://finnhub.io/register). This optional news exercise needs a provider key;
-   the earlier Yahoo market-data pipeline still needs none.
-3. Paste the key only into the form's password field and choose **Save my news key**. The field
-   clears immediately on submission. To rotate it later, check the connection again and choose
-   **Replace my news key**. A failed write is not automatically retried.
-4. Wait for the saved confirmation, then return to your Briefing Assistant conversation. A saved confirmation
-   proves storage, not that Finnhub has accepted the credential.
+Think of a **Secret** as a labeled, locked box. The **name** is the label the Briefing
+Assistant looks for. The **value** is your private Finnhub API key. The tutorial site
+shows the label. Enter the key only on the Secrets page in Command Center.
 
-The form gets your identity from `/api/v1/users/me/` and the Environment from the configured
-tutorial CodeRepositoryBranch. You choose neither UID. It uses the SDK's `sendPlatformRequest`
-bridge: Command Center sends the authenticated platform request and does not give its login token
-to the page. For top-level local Vite development, the SDK's `platformRequestProxy()` uses the
-developer's saved Node-side login; see the frontend's local setup chapter.
+1. Sign in to Command Center and open the **Command Center SDK tutorial** for the branch
+   you are following. Under **Connect personal news in Command Center**, wait for your
+   profile to load. Copy the full **name** shown there. It starts with
+   `TUTORIAL_NEWS_API_KEY__` and ends with your public user ID. Copy yours exactly,
+   including both underscores.
+2. Keep the same Environment selected. In Command Center, open **Main Sequence Foundry**
+   → **Secrets**. Look for that exact name. The tutorial site builds the name from your
+   signed-in profile; it cannot tell you whether the Secret already exists.
+3. If you already saved a working key, use it. Otherwise get your own API key from
+   [Finnhub](https://finnhub.io/register). Create a Secret with the name you copied and
+   enter the key as its **value**. To change a key later, update the value of the existing
+   Secret under the same name. Save it here. Never paste the key into either chat.
+4. Open **MainSequence Market Briefing Assistant** in that Environment and ask the
+   question below. The embedded **Tutorial Helper** can explain these steps, but only
+   the Briefing Assistant has the news tools.
 
-The Secret is named `TUTORIAL_NEWS_API_KEY__<your public UID>` in that Environment. Names are lookup
-conventions, not access controls. The platform's policies on the Secret protect the value. The
-form lists metadata only, never reads the saved value, and changes no policies. Do not share a
-personal credential unless you intend the recipient to have that access. The browser necessarily
-handles the key you enter and the outgoing save request; it is not hidden from you or trusted
-browser tooling. The application does not put it in URLs, Vite variables, local storage, logs, or
-the agent conversation. Use HTTPS on hosted sites.
+Saving a key and using it are separate checks. If the Assistant finds no connection,
+compare the name and Environment with the site. If access is denied, check your permissions
+in Command Center before trying again. A refusal does not mean you need a new Secret.
+If Finnhub rejects the key, check your provider account and update the value if needed.
+Only the news exercise needs this key. The Yahoo market data and charts work without it.
 
 ### Ask the Briefing Assistant to use both sources
 
@@ -2097,7 +2099,8 @@ connected account. Tell me which source each part came from.”**
 
 The Briefing Assistant discovers the application's tools through `tutorial_api__list_tools`, then uses
 `tutorial_api__call_tool` with the advertised input schema. Its native `tutorial_news_connection`
-tool checks whether your connection is saved. If missing, it guides you to the form and waits.
+tool checks for a matching Secret without reading the key. If it is missing, the Assistant
+explains how to save it in Command Center and waits for you to ask again.
 `tutorial_personal_news` then reads your Secret using `platform_client(delegation="required")`,
 calls Finnhub's [market-news endpoint](https://finnhub.io/docs/api/market-news), and returns up to
 five headlines with source, time and article URL. The provider key travels in the
@@ -2124,7 +2127,7 @@ another accessible one. Revocation and expiration are enforced by the platform. 
 failure stops the tool; it never borrows another person's key or falls back to workload authority.
 
 Checkpoint proof: the hosted Briefing Assistant discovers the MCP catalogue, identifies the correct
-caller/requester/branch, guides a person with no key to the form, and produces a sourced briefing
+caller/requester/branch, guides a person with no key to Command Center Secrets, and produces a sourced briefing
 after that person saves a valid key. A second ordinary user has a separate connection. Missing,
 invalid, revoked and deleted credentials produce clear failures without values in chat or logs.
 Local TAU mode has no verified requester delegation, so the personal-news tools correctly refuse

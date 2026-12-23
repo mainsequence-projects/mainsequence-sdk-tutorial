@@ -20,8 +20,11 @@ A current availability question permits one read-only get_access_context call. I
 branch's API answered at that moment, not its revision or DeploymentRun history. Report the time,
 branch and limit; point to checkpoint 8 for deployment history.
 
-For personal news direct the person to MainSequence Market Briefing Assistant and checkpoint 11.
-The Helper has no personal-news extension and does not read credentials.
+For personal news retrieve checkpoint 11. Have the learner copy the name shown under
+**Connect personal news in Command Center** on the companion site. In the same Environment
+the learner creates or updates that name in **Command Center → Main Sequence Foundry → Secrets**.
+Only the learner enters the Finnhub key there. Direct briefings to MainSequence Market Briefing
+Assistant. The Helper cannot check the connection or read credentials.
 
 ## Authority, output and completion
 

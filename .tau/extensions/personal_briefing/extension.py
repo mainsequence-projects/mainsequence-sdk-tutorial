@@ -29,7 +29,7 @@ def setup(tau):
         (
             "tutorial_news_connection",
             "Check My News Connection",
-            "Check whether your news key is saved, or explain the Vite setup form. Never accepts or returns a key.",
+            "Check for the requester's news Secret in Command Center. Metadata only; never accepts or returns a key.",
             connection,
         ),
         (

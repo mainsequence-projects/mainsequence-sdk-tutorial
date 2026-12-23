@@ -2086,10 +2086,14 @@ shows the label. Enter the key only on the Secrets page in Command Center.
    question below. The embedded **Tutorial Helper** can explain these steps, but only
    the Briefing Assistant has the news tools.
 
-Saving a key and using it are separate checks. If the Assistant finds no connection,
-compare the name and Environment with the site. If access is denied, check your permissions
-in Command Center before trying again. A refusal does not mean you need a new Secret.
-If Finnhub rejects the key, check your provider account and update the value if needed.
+Saving a key and using it are separate checks. Here is what each result means:
+
+| What happened? | What should I do? |
+| --- | --- |
+| Access denied | Stop and check your Command Center permissions. You cannot tell whether the Secret exists yet. |
+| No connection found | Check the Environment and exact name against the site. Create the Secret only if you confirm that name is missing. |
+| Finnhub rejected the key | Check your Finnhub account. Update the **value** of the existing Secret. Keep the same name and Environment. |
+
 Only the news exercise needs this key. The Yahoo market data and charts work without it.
 
 ### Ask the Briefing Assistant to use both sources

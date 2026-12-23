@@ -549,6 +549,9 @@ For the real hosted run, independently in each branch's Environment:
    connection. Confirm the embedded Tutorial Helper and the Market Briefing Assistant both
    explain how to copy the name from **Connect personal news in Command Center** and use
    **Command Center → Main Sequence Foundry → Secrets** in the matching Environment.
+   Ask each Agent, “What should I do if access is denied, the name is missing, or Finnhub
+   rejects my key? Explain only; don't check my account.” Require three distinct answers:
+   check permissions, create only a confirmed missing Secret, or update the existing value.
    Neither chat may ask for the key. Each tester saves their own valid Finnhub key there.
    Record only status/identities; never retain values or credential-bearing network captures.
 5. Ask for a briefing. Require semantic native-news and application-MCP calls and a direct

@@ -62,9 +62,13 @@ share `.tau/AGENTS.md` and select their own prompts under `.tau/system_prompts/`
 
 - The locked MetaTables 0.1.95 client needs a compatible, initialized hosted API at that release
   or later. Check its runtime before a push.
+- New copies set `CODE_REPOSITORY_NAME` once before the first migration and run
+  `uv run python -m mainsequence_sdk_tutorial.repository_setup --write` on each branch.
+  Keep the original revision directory and maintenance allowlist. Check the setup command
+  without `--write` before publishing. The registered name determines both table and Job names.
 - Nobody creates the namespace by hand or before a push, and nobody grants the tutorial's
-  workloads a role on it. In a new Environment the first migration creates
-  `mainsequence-sdk-tutorial`, and this repository branch owns it. See the
+  workloads a role on it. The first migration creates the repository's namespace
+  (`mainsequence-sdk-tutorial` for the reference copy), and this repository branch owns it. See the
   [learner setup](index.md#how-each-workload-gets-its-table-roles).
 - Every workload of the branch (`tutorial-migration-job`, `tutorial-market-pipeline-job`,
   `tutorial_api`, `tutorial-harness-agent`) holds `editor` on the namespace through the branch,

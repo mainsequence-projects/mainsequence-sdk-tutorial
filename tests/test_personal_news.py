@@ -147,6 +147,33 @@ def test_provider_contract_and_no_credentials_in_results(monkeypatch, mode, capl
         assert set(result["articles"][0]) == {"headline", "source", "published_at", "url"}
 
 
+@pytest.mark.parametrize("http_status", [401, 403, 429, 503])
+def test_finnhub_rejection_is_not_a_missing_secret(monkeypatch, http_status, caplog):
+    setup(monkeypatch, Platform())
+    factory = httpx.AsyncClient
+    requests = []
+
+    def provider(request):
+        requests.append(request.url)
+        return httpx.Response(http_status, text=KEY)
+
+    monkeypatch.setattr(
+        news.httpx, "AsyncClient",
+        lambda **kwargs: factory(**kwargs, transport=httpx.MockTransport(provider)),
+    )
+    result = asyncio.run(news.personal_news(fetch=True))
+    assert len(requests) == 1
+    assert KEY not in json.dumps(result) + caplog.text
+    assert "create" not in result["message"].lower()
+    if http_status == 401:
+        assert result["status"] == "invalid_key"
+        assert "existing Secret" in result["message"]
+        assert "same name and Environment" in result["message"]
+    else:
+        assert result["status"] == "provider_unavailable"
+        assert "replace" not in result["message"].lower()
+
+
 def test_cancellation_stops_before_platform(monkeypatch):
     setup(monkeypatch, Platform())
     monkeypatch.setattr(news, "platform_client", lambda **_: pytest.fail("Cancelled request sent"))

@@ -7,15 +7,13 @@ from mainsequence.client.exceptions import raise_for_response
 from mainsequence.client.models_foundry import CodeRepositoryBranch
 from mainsequence.client.utils import make_request
 
-from mainsequence_sdk_tutorial.integration_testing.sdk_adapter import (
-    WORKFLOW_PATH,
-    SDKIntegrationAdapter,
-)
+from mainsequence_sdk_tutorial.repository_setup import WORKFLOW_PATH, check_repository, configure
 
 
 def main() -> int:
     root = Path.cwd()
-    context = SDKIntegrationAdapter(root)._context()
+    context = check_repository()
+    configure(root, context.repository_branch, write=False)
     base = f"{CodeRepositoryBranch.get_object_url()}/{context.code_repository_branch_uid}"
     session = CodeRepositoryBranch.build_session()
     template = make_request(

@@ -3,21 +3,54 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
+import re
 import uuid
 from dataclasses import dataclass
 
 from metatables import schema_table_name
 
+# Set this once in a new copy, before its first migration. Keep it on both branches.
 CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
+REFERENCE_NAME = "mainsequence-sdk-tutorial"
+# The maintainer teardown allowlist is deliberately independent of learner configuration.
 EXPECTED_CODE_REPOSITORY_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"
 EXPECTED_REPOSITORY = "github.com/mainsequence-projects/mainsequence-sdk-tutorial"
-CODE_REPOSITORY_AGENT_NAME = "MainSequence Tutorial Helper"
+
+
+def repository_namespace(name: str) -> str:
+    """Keep short repository slugs readable without merging e.g. 'my_app' and 'my-app'."""
+    if not name or name != name.strip() or not name.isprintable():
+        raise ValueError("Set CODE_REPOSITORY_NAME to the exact registered name.")
+    if (
+        len(name) <= 46
+        and re.fullmatch(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*", name)
+        and not re.fullmatch(r"repo-.+-[0-9a-f]{12}", name)
+    ):
+        return name
+    # Leave space for the table suffix and ledger identifier. Distinguish names that
+    # would otherwise normalize to the same SQL prefix, including long common prefixes.
+    slug = re.sub("[^a-z0-9]+", "-", name.lower()).strip("-") or "tutorial"
+    suffix = hashlib.sha256(name.encode()).hexdigest()[:12]
+    return f"repo-{slug[:28].rstrip('-')}-{suffix}"
+
+
+def display_name(role: str, original: str) -> str:
+    """Preserve existing deployed names; label every learner's copy by repository."""
+    if CODE_REPOSITORY_NAME == REFERENCE_NAME:
+        return original
+    return f"{CODE_REPOSITORY_NAME} · {role}"
+
+
+CODE_REPOSITORY_AGENT_NAME = display_name("Tutorial Helper", "MainSequence Tutorial Helper")
 TUTORIAL_HELPER_KEY = "tutorial-harness-agent"
 MARKET_BRIEFING_AGENT_KEY = "tutorial-market-briefing-agent"
-MARKET_BRIEFING_AGENT_NAME = "MainSequence Market Briefing Assistant"
+MARKET_BRIEFING_AGENT_NAME = display_name(
+    "Market Briefing Assistant", "MainSequence Market Briefing Assistant"
+)
 TUTORIAL_AGENT_KEYS = frozenset({TUTORIAL_HELPER_KEY, MARKET_BRIEFING_AGENT_KEY})
-TUTORIAL_TABLE_APP = "mainsequence_sdk_tutorial"
-METATABLE_NAMESPACE = "mainsequence-sdk-tutorial"
+METATABLE_NAMESPACE = repository_namespace(CODE_REPOSITORY_NAME)
+TUTORIAL_TABLE_APP = METATABLE_NAMESPACE.replace("-", "_")
 
 ASSET_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "asset")
 # Kept because revision 0001 is immutable, but no current checkpoint publishes to it.
@@ -32,7 +65,7 @@ LEGACY_DAILY_PRICE_TABLE_IDENTIFIER = LEGACY_DAILY_PRICE_TABLE_NAME
 DAILY_MARKET_BAR_TABLE_IDENTIFIER = DAILY_MARKET_BAR_TABLE_NAME
 DAILY_MARKET_METRIC_TABLE_IDENTIFIER = DAILY_MARKET_METRIC_TABLE_NAME
 USER_PROFILE_TABLE_IDENTIFIER = USER_PROFILE_TABLE_NAME
-ALEMBIC_VERSION_IDENTIFIER = "mainsequence_sdk_tutorial.alembic_version"
+ALEMBIC_VERSION_IDENTIFIER = f"{TUTORIAL_TABLE_APP}.alembic_version"
 
 # Backward-readable names for the frozen 0001 migration.
 DAILY_PRICE_TABLE_NAME = LEGACY_DAILY_PRICE_TABLE_NAME
@@ -41,9 +74,9 @@ DAILY_PRICE_TABLE_IDENTIFIER = LEGACY_DAILY_PRICE_TABLE_IDENTIFIER
 MIGRATION_PROVIDER = "mainsequence_sdk_tutorial.migrations:migration"
 # The deployment workflow runs this Job before the API and Tutorial Helper roll out.
 # It is the only process that migrates a hosted MetaTables runtime.
-MIGRATION_JOB_NAME = "MainSequence SDK Tutorial - Migrations"
+MIGRATION_JOB_NAME = display_name("Migrations", "MainSequence SDK Tutorial - Migrations")
 MIGRATION_JOB_ENTRYPOINT = "scripts/migrate_tutorial.py"
-JOB_NAME = "MainSequence SDK Tutorial - Market Pipeline Update"
+JOB_NAME = display_name("Market Pipeline Update", "MainSequence SDK Tutorial - Market Pipeline Update")
 JOB_ENTRYPOINT = "scripts/market_pipeline_launcher.py"
 FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"
 TUTORIAL_MCP_RESOURCE_KEY = "tutorial_api"

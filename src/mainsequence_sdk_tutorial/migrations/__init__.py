@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from metatables.migrations import (
+    AlembicMetaTableMigration,
     build_alembic_version_metatable,
-    build_metatable_migration_provider,
 )
 
 from mainsequence_sdk_tutorial.contracts import (
@@ -23,11 +23,12 @@ TutorialAlembicVersion = build_alembic_version_metatable(
     table_name=ALEMBIC_VERSION_TABLE_NAME,
 )
 
-migration = build_metatable_migration_provider(
+migration = AlembicMetaTableMigration(
     package="mainsequence_sdk_tutorial",
     migration_namespace=METATABLE_NAMESPACE,
     script_location="mainsequence_sdk_tutorial.migrations:",
-    version_location_prefix="mainsequence_sdk_tutorial.migrations:versions",
+    # All copies ship the same immutable Python revisions. Only their storage differs.
+    version_locations=["mainsequence_sdk_tutorial.migrations:versions/mainsequence_sdk_tutorial"],
     target_metadata=Base.metadata,
     alembic_registry=TutorialAlembicVersion,
     metatable_models=metatable_provider_models(),

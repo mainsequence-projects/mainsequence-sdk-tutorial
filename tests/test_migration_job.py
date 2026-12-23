@@ -68,7 +68,7 @@ def test_the_provider_keeps_its_history_and_declares_its_branch_role() -> None:
     from mainsequence_sdk_tutorial.migrations import migration
 
     # The applied Alembic history is bound to this provider key and version table.
-    assert migration.migration_provider_key == "mainsequence_sdk_tutorial:mainsequence-sdk-tutorial"
+    assert migration.migration_provider_key == f"mainsequence_sdk_tutorial:{METATABLE_NAMESPACE}"
     assert migration.alembic_registry.__alembic_version_table_name__ == ALEMBIC_VERSION_TABLE_NAME
     # Every workload of the branch holds `editor` on its own namespace; nobody grants it.
     assert migration.branch_access == {METATABLE_NAMESPACE: "editor"}

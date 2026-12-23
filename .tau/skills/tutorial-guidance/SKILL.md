@@ -21,8 +21,13 @@ branch's API answered at that moment, not its revision or DeploymentRun history.
 branch and limit; point to checkpoint 8 for deployment history.
 
 For personal news retrieve checkpoint 11. Have the learner copy the name shown under
-**Connect personal news in Command Center** on the companion site. In the same Environment
-the learner creates or updates that name in **Command Center → Main Sequence Foundry → Secrets**.
+**Connect personal news in Command Center** on the companion site. In the same Environment,
+open **Command Center → Main Sequence Foundry → Secrets**. Match the advice to the result:
+
+- Access denied: stop and check permissions. The learner cannot conclude the Secret is missing.
+- Name confirmed absent: create the Secret under that exact name.
+- Finnhub rejected the key: edit the existing Secret's value. Keep the name and Environment.
+
 Only the learner enters the Finnhub key there. Direct briefings to MainSequence Market Briefing
 Assistant. The Helper cannot check the connection or read credentials.
 

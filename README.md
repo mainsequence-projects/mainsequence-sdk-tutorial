@@ -73,7 +73,9 @@ caller assertion that Main Sequence signs for it, and a local API checks the req
 token, which `mainsequence auth token` supplies for `curl`. The platform launcher refuses to serve
 a FastAPI app that has not installed it.
 
-Follow checkpoint 0 to install the Main Sequence skills locally. Those skills tell a coding
+Follow [checkpoint 0](docs/index.md#checkpoint-0-understand-the-coderepository-and-its-skills) to install the
+Main Sequence skills locally. The package pins are included, but the generated files stay on your machine.
+These skills tell a coding
 agent which current platform and SDK contracts govern FastAPI releases,
 Command Center connections, Jobs, and releases. The tutorial explains why that context matters
 before asking an agent to change the product. The separately copied `.agents/skills/metatables/`

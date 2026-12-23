@@ -35,6 +35,15 @@ for _name in HOSTED_DEPLOYMENT_VARIABLES:
 
 
 @pytest.fixture
+def operator(monkeypatch):
+    from mainsequence.client import RequestUserIdentity
+
+    monkeypatch.setenv("TUTORIAL_MARKET_VIEWER_TEAM", "10000000-0000-4000-8000-000000000001")
+    monkeypatch.setenv("TUTORIAL_MARKET_OPERATOR_TEAM", "10000000-0000-4000-8000-000000000002")
+    monkeypatch.setattr(RequestUserIdentity, "in_teams", lambda self, teams, **kw: set(teams))
+
+
+@pytest.fixture
 def market_bars_frame() -> pd.DataFrame:
     table = pd.read_csv(FIXTURE_PATH, parse_dates=["date"])
     table = table.rename(columns={"date": "time_index", "symbol": "asset_identifier"})

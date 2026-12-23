@@ -115,6 +115,17 @@ def observe_market_refresh(
         open_timeout=min(timeout_seconds, 30.0),
         close_timeout=10.0,
     ) as websocket:
+        challenge = json.loads(websocket.recv(timeout=timeout_seconds))
+        if challenge.get("event") != "watch.challenge":
+            raise RefreshStreamVerificationError("Missing watch challenge.")
+        nonce = _canonical_uid(challenge.get("nonce"), "nonce")
+        release = ResourceRelease.get_by_uid(canonical_release_uid)
+        answer = release.request(
+            "POST", f"/market/refresh/{canonical_run_uid}/watch/{nonce}", timeout=30
+        )
+        if answer.status_code != 200:
+            raise RefreshStreamVerificationError("JobRun observation was not authorized.")
+        websocket.send(json.dumps({"proof": answer.json()["proof"]}))
         while True:
             event = RefreshStreamEvent.model_validate_json(
                 websocket.recv(timeout=timeout_seconds)

@@ -296,6 +296,7 @@ def test_released_routes_see_the_caller_the_platform_signed(
 
 
 def test_released_refresh_records_the_signed_caller(
+    operator,
     monkeypatch,
     hosted_api,
     platform_signer,

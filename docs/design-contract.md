@@ -142,6 +142,13 @@ The tutorial has eleven independent obligations:
 
 Passing one obligation never implies the others pass.
 
+Market access requires verified Team membership on signed HTTP requests.
+Readers cannot start Jobs, even indirectly through an empty or stale query.
+JobRun sockets require a separate connection-bound HTTP proof before any
+observation. Check the [role exercise](index.md#decide-who-can-read-and-who-can-run-a-job)
+on both releases with real membership changes; local authentication alone
+cannot establish hosted access.
+
 ## Learner and reference repositories
 
 Each learner uses a self-contained Python CodeRepository. It owns its

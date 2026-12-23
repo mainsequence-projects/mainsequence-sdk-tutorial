@@ -110,7 +110,7 @@ def test_mcp_rejects_get_and_wrong_origin(client):
     )
 
 
-def test_mcp_reports_empty_data_and_rejects_unlisted_symbol(client, monkeypatch):
+def test_mcp_reports_empty_data_and_rejects_unlisted_symbol(client, monkeypatch, operator):
     monkeypatch.setattr(tutorial_mcp, "read_daily_market_bar_frame", lambda **_: pd.DataFrame())
     monkeypatch.setattr(tutorial_mcp, "read_daily_market_metric_frame", lambda **_: pd.DataFrame())
     result = call_tool(client, "get_market_snapshot", {"symbol": "SPY"})
@@ -122,6 +122,7 @@ def test_mcp_reports_empty_data_and_rejects_unlisted_symbol(client, monkeypatch)
 
 
 def test_market_reads_run_off_the_event_loop_as_the_verified_caller(
+    operator,
     client, local_platform, monkeypatch
 ):
     seen = []

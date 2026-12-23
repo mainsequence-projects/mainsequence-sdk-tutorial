@@ -13,6 +13,7 @@ from metatables import schema_table_name
 # Set this once in a new copy, before its first migration. Keep it on both branches.
 CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
 REFERENCE_NAME = "mainsequence-sdk-tutorial"
+WATCH_SECRET = "TUTORIAL_JOB_WATCH_KEY"
 # The maintainer teardown allowlist is deliberately independent of learner configuration.
 EXPECTED_CODE_REPOSITORY_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"
 EXPECTED_REPOSITORY = "github.com/mainsequence-projects/mainsequence-sdk-tutorial"

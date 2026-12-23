@@ -560,9 +560,62 @@ routes prove that the process can read the connected MetaTables data. Their bodi
 `status`, `columns`, `rows`, `fields`, and metadata in the canonical contract. Command Center does
 not extract or repair arbitrary JSON.
 
+### Decide who can read and who can run a Job
+
+Signing in answers **who are you?** The application still has to decide **what
+may you do?** This is role-based access control (RBAC). In this example the
+role comes from membership in an actual Main Sequence Team. No role is stored
+in a browser or in the person's editable preferences.
+
+On your laptop the market commands above return **503 membership_unavailable**:
+local login proves identity, but the SDK needs a signed hosted HTTP request
+to check Teams. Test the data locally with the earlier table readers. For
+the market responses below, use the deployed application in Checkpoint 8.
+
+Before deploying your own copy, for each branch:
+
+1. In Command Center create two dedicated Teams, Tutorial Market Viewers and
+   Tutorial Market Operators, using distinct names for each environment.
+   The creator starts in both. Use the public Team UIDs, not their names,
+   for `TUTORIAL_MARKET_VIEWER_TEAM` and `TUTORIAL_MARKET_OPERATOR_TEAM`
+   under the API's workflow `spec.env_vars`. Replace the reference UIDs.
+   Do not give these Teams access to the underlying database or Job.
+2. In that branch's Environment create a Secret named `TUTORIAL_JOB_WATCH_KEY`
+   with an independent, randomly generated value of at least 32 bytes.
+   The API's workflow grants it `value_reader` on this Secret only. Never
+   put its value in Git, a Vite variable or chat.
+3. Give learners the necessary platform access to the site and API separately.
+   A link is not a permission. Open **My access** in the site. Its data comes
+   from the `authorization` section of `GET /me/`.
+
+The policy in `authorization.py` asks the SDK for exactly two memberships:
+
+```python
+person = User.get_requester() or User.get_logged_user()
+memberships = person.in_teams([viewer, operator], max_age_seconds=0)
+```
+
+The verified requester is used for delegated tools, never combined with
+the agent. The documentation Helper has no delegation and cannot read
+restricted observations on your behalf. The briefing tool needs the
+requester's read permission. Neither tool starts a Job.
+
+| Membership | What happens in the deployed site |
+|---|---|
+| Neither | Own profile and simulated prices still work. Market calls return 403. |
+| Viewer | Read charts and Job status. Even empty or stale reads cannot start a Job. |
+| Operator | All viewer actions plus manual and automatic market updates. |
+
+Even an organization administrator needs the appropriate membership.
+The API checks each request; an unavailable lookup is a 503, not a 403.
+To test revocation, remove only your test account's Operator membership,
+keep Viewer, and choose **Refresh permissions**. Charts should still work,
+but a direct refresh POST must now return 403. Restore the membership after
+the exercise. Never test by editing someone else's access.
+
 ### Let an API request ask for fresh data
 
-In a platform installation, the three market queries do more than read rows. They inspect the newest required observation. If
+For an Operator, the three market queries do more than read rows. They inspect the newest required observation. If
 it is missing or strictly more than one day old, the API asks Main Sequence to run the existing
 Market Pipeline Update Job for this branch. Look for your repository's name in the Job list.
 
@@ -679,7 +732,16 @@ opens the returned URL with the returned subprotocol and the platform bridge val
 the application events. It does not accept a release UID, branch UID, Environment UID, user UID,
 ticket, or credential from the learner.
 
-When the connection is accepted, the first message looks like this:
+The first frame is a `watch.challenge` with a random nonce, not job data.
+The client sends a signed HTTP `POST /market/refresh/{job_run_uid}/watch/{nonce}`.
+The API checks `market.status` and returns a short-lived proof. The client
+immediately sends it as the socket's first reply, without saving or logging it.
+This second step matters: the SDK cannot check Teams inside a WebSocket.
+The proof expires after 45 seconds and only admits this user, socket, branch
+and run. The server independently checks Job ownership. An admitted watch
+lasts at most four minutes; membership changes apply at the next admission.
+
+After authorization, the first JobRun message looks like this:
 
 ```json
 {

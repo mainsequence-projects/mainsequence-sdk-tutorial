@@ -114,7 +114,11 @@ def test_empty_tabular_response_reports_loading_while_refresh_runs(
     assert refreshed["meta"]["refresh"]["refresh_state"] == "started"
 
 
-def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_frame) -> None:
+def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_frame, operator) -> None:
+    from mainsequence.client import RequestUserIdentity
+
+    monkeypatch.setattr(main.User, "get_logged_user", lambda: RequestUserIdentity(uid=USER_UID))
+    monkeypatch.setattr(main.User, "get_requester", lambda: None)
     metrics = build_market_metric_frame(market_bars_frame)
     no_refresh = RefreshDecision(
         data_state=MarketDataState.FRESH,
@@ -152,6 +156,7 @@ def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_fram
 
 
 def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
+    operator,
     monkeypatch,
     unreadable_market,
     local_platform,
@@ -193,6 +198,7 @@ def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(
 
 
 def test_refresh_status_and_errors_need_no_market_read(
+    operator,
     monkeypatch, unreadable_market, local_platform, http_request,
 ) -> None:
     monkeypatch.setattr(main, "_repository_branch", lambda: "development")
@@ -236,7 +242,18 @@ def test_openapi_exposes_refresh_action_and_status() -> None:
     assert "/ws/random-walk" not in paths
 
 
+@pytest.fixture
+def admitted(monkeypatch):
+    async def accept(websocket, *_args):
+        await websocket.accept()
+        return True
+
+    monkeypatch.setattr(main, "_admit_watch", accept)
+    monkeypatch.setattr(main, "_repository_branch", lambda: "development")
+
+
 def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
+    admitted,
     monkeypatch,
     websocket_session,
     unreadable_market,
@@ -306,6 +323,7 @@ def test_market_refresh_websocket_uses_platform_user_and_branch_owned_run(
 
 
 def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
+    admitted,
     monkeypatch,
     websocket_session,
     unreadable_market,
@@ -333,10 +351,12 @@ def test_market_refresh_websocket_rejects_a_run_outside_this_branch(
         headers=WEBSOCKET_CALLER,
     )
 
-    assert messages == [{"type": "websocket.close", "code": 1008, "reason": ""}]
+    assert [m["type"] for m in messages] == ["websocket.accept", "websocket.close"]
+    assert messages[-1]["code"] == 1008
 
 
 def test_market_refresh_websocket_sends_only_status_changes_until_finished(
+    admitted,
     monkeypatch,
     websocket_session,
     unreadable_market,

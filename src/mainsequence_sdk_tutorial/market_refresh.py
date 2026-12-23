@@ -30,6 +30,7 @@ class MarketDataState(StrEnum):
 
 
 class RefreshState(StrEnum):
+    READ_ONLY = "read_only"
     NOT_NEEDED = "not_needed"
     STARTED = "started"
     ALREADY_RUNNING = "already_running"
@@ -365,6 +366,7 @@ class MarketRefreshCoordinator:
         frames: Sequence[pd.DataFrame] | None = None,
         *,
         trigger: RefreshTrigger,
+        allow_start: bool = True,
         now: datetime.datetime | None = None,
     ) -> RefreshDecision:
         if trigger is RefreshTrigger.QUERY and frames is None:
@@ -380,6 +382,14 @@ class MarketRefreshCoordinator:
                 latest_observation_at=freshness.latest_observation_at,
             )
 
+        if not allow_start:
+            return RefreshDecision(
+                data_state=freshness.data_state,
+                refresh_state=RefreshState.READ_ONLY,
+                trigger=trigger,
+                message="Read-only access. A market operator can update these observations.",
+                latest_observation_at=freshness.latest_observation_at,
+            )
         branch_uid = runtime_code_repository_branch_uid()
         if branch_uid is None:
             return RefreshDecision(

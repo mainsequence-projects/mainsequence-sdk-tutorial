@@ -32,7 +32,7 @@ These are dependency targets, not new live-verification receipts:
 | Branch | Main Sequence SDK | Tau SDK | MetaTables |
 | --- | --- | --- | --- |
 | main | 9.0.53 | 3.0.10 | 0.1.95 |
-| development | 9.0.53.dev120 | 3.0.10.dev112 | 0.1.95 |
+| development | 9.0.54.dev123 | 3.0.11.dev114 | 0.1.95 |
 
 MetaTables 0.1.95 requires `mainsequence[mcp]>=9.0.49,<10`; both selected SDK versions satisfy
 that range. Keep development SDKs on published `.dev` releases and main SDKs on stable

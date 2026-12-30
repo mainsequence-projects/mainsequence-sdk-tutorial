@@ -3,6 +3,8 @@ from pathlib import Path
 import yaml
 
 from mainsequence_sdk_tutorial.contracts import (
+    ARTIFACT_CHECK_JOB_ENTRYPOINT,
+    ARTIFACT_CHECK_JOB_NAME,
     JOB_ENTRYPOINT,
     JOB_NAME,
     MIGRATION_JOB_ENTRYPOINT,
@@ -29,13 +31,14 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
     assert set(_resources_by_key(document)) == {
         "tutorial-market-pipeline-job",
         "tutorial-migration-job",
+        "tutorial-artifact-check-job",
         "tutorial_api",
         "tutorial-harness-agent",
         "tutorial-market-briefing-agent",
     }
 
     jobs = [resource for resource in resources if resource["kind"] == "job"]
-    assert len(jobs) == 2
+    assert len(jobs) == 3
     pipeline_spec = _resources_by_key(document)["tutorial-market-pipeline-job"]["spec"]
     assert pipeline_spec["name"] == JOB_NAME
     assert pipeline_spec["execution_path"] == JOB_ENTRYPOINT == "scripts/market_pipeline_launcher.py"
@@ -93,11 +96,15 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "cluster_uid",
         "release_kind",
     }
+    by_key = _resources_by_key(document)
+    # The Artifact check reads nothing of the branch and owns what it creates: it declares no
+    # access at all.
+    assert "access" not in by_key["tutorial-artifact-check-job"]
     for resource in resources:
         assert forbidden_fields.isdisjoint(resource["spec"])
         assert "access" not in resource["spec"]
-        assert resource["access"]["branch"] == "reader"
-    by_key = _resources_by_key(document)
+        if resource["key"] != "tutorial-artifact-check-job":
+            assert resource["access"]["branch"] == "reader"
     for key in (
         "tutorial-market-pipeline-job",
         "tutorial-migration-job",
@@ -116,7 +123,7 @@ def test_release_workflow_keeps_all_releases_automatic() -> None:
         "resources": [{"key": "tutorial_api", "policy": "user"}],
     }
     for resource in resources:
-        access = resource["access"]
+        access = resource.get("access", {})
         for entry in (*access.get("branches", []), *access.get("resources", [])):
             assert "policy" in entry and "level" not in entry
     assert by_key["tutorial_api"]["spec"]["public_ingress"] == []
@@ -211,7 +218,16 @@ def test_migration_gates_market_steps_then_api_and_tutorial_helper() -> None:
         for operation in ("prepare_image", "run_job", "deploy")
         if operation in step
     }
-    assert gated == set(resources)
+    # The Artifact check is in no step: a push creates it, and no deployment waits for it or
+    # fails with it.
+    assert gated == set(resources) - {"tutorial-artifact-check-job"}
+    check = resources["tutorial-artifact-check-job"]
+    assert check["kind"] == "job"
+    assert check["spec"]["name"] == ARTIFACT_CHECK_JOB_NAME
+    assert check["spec"]["execution_path"] == ARTIFACT_CHECK_JOB_ENTRYPOINT
+    assert Path(ARTIFACT_CHECK_JOB_ENTRYPOINT).is_file()
+    assert "task_schedule" not in check["spec"]
+    assert check["spec"]["automatic_redeployment"] == EVERY_PUSH
     # One connected group deploys only when every member's promotion policy admits the push.
     for key in gated:
         assert resources[key]["spec"]["automatic_redeployment"] == EVERY_PUSH

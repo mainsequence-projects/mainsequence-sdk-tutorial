@@ -32,6 +32,7 @@ PROFILE_COMPONENTS: dict[TeardownProfile, frozenset[Component]] = {
             Component.UNDECLARED_RELEASE,
             Component.PIPELINE,
             Component.MIGRATION,
+            Component.ARTIFACT_CHECK,
             Component.AGENT,
             Component.IMAGE,
         }

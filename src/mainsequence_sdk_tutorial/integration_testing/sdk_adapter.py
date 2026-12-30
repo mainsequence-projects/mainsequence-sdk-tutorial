@@ -28,6 +28,8 @@ from mainsequence.code_repository_context import get_code_repository_context
 from metatables import MetaTable, get_runtime_context, resolve_api_endpoint
 
 from mainsequence_sdk_tutorial.contracts import (
+    ARTIFACT_CHECK_JOB_ENTRYPOINT,
+    ARTIFACT_CHECK_JOB_NAME,
     CODE_REPOSITORY_NAME,
     EXPECTED_CODE_REPOSITORY_UID,
     EXPECTED_REPOSITORY,
@@ -319,6 +321,11 @@ class SDKIntegrationAdapter:
                 and job.execution_path == MIGRATION_JOB_ENTRYPOINT
             ):
                 component = Component.MIGRATION
+            elif (
+                job.name == ARTIFACT_CHECK_JOB_NAME
+                and job.execution_path == ARTIFACT_CHECK_JOB_ENTRYPOINT
+            ):
+                component = Component.ARTIFACT_CHECK
             else:
                 continue
             tutorial_jobs.append(job)

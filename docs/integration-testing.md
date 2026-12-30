@@ -191,7 +191,7 @@ checks smaller; it does not falsely replace them.
 | `pipeline` | Scheduled market-pipeline Job | Releases, agent, images, data |
 | `helper` / `briefing` | Only the selected role's release, generated Job and remaining durable identity | Other Agent, API, pipeline, shared images, data |
 | `agent` | Both declared Harness Agent roles | API, pipeline, images, data |
-| `deployments` | Releases, generated Jobs, pipeline Job, migration Job, helper, CodeRepository images | Migration provider tables and published data |
+| `deployments` | Releases, generated Jobs, pipeline Job, migration Job, Artifact check Job, helper, CodeRepository images | Migration provider tables and published data |
 | `data` | Every provider-owned tutorial table in the confirmed MetaTables API/DataSource | Deployments and CodeRepository foundations |
 | `branch` | Current branch platform state plus tables in the separately confirmed DataSource | CodeRepository, CodeRepositoryBranches, Environments, Git repository, immutable history |
 | `full` | Alias of the complete current-branch operational reset | Same foundations as `branch` |
@@ -313,7 +313,7 @@ The planner deletes consumers before dependencies:
 
 ```text
 ResourceRelease → generated Job → project image
-pipeline Job or migration Job → project image
+pipeline Job, migration Job or Artifact check Job → project image
 Harness Agent ResourceRelease → project image
 dependent provider table → parent table → Alembic registry
 ```

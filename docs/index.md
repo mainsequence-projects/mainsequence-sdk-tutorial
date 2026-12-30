@@ -1559,7 +1559,7 @@ repository use the same names. Their rows stay separate only with distinct DataS
 
 **Nobody creates the namespace or grants a role for the tutorial to deploy.** The push does it:
 
-1. The push applies the workflow file, which creates the two Jobs, the API release, the Tutorial
+1. The push applies the workflow file, which creates the Jobs, the API release, the Tutorial
    Helper, the Briefing Assistant and their workload Users before any step runs.
 2. The `migrate` step registers the tutorial tables in your repository's namespace. When that
    namespace does not exist yet in the Environment, the registration creates it, and this

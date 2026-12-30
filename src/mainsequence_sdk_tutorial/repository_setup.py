@@ -45,6 +45,10 @@ def render_workflow(source: str, branch: str) -> str:
         (_field(root, "name"), f"{contracts.METATABLE_NAMESPACE}-{branch}"),
         (_field(by_key["tutorial-market-pipeline-job"], "name"), contracts.JOB_NAME),
         (_field(by_key["tutorial-migration-job"], "name"), contracts.MIGRATION_JOB_NAME),
+        (
+            _field(by_key["tutorial-artifact-check-job"], "name"),
+            contracts.ARTIFACT_CHECK_JOB_NAME,
+        ),
         (_field(briefing, "name"), contracts.MARKET_BRIEFING_AGENT_NAME),
     ]
     for node, name in sorted(labels, key=lambda pair: pair[0].start_mark.index, reverse=True):

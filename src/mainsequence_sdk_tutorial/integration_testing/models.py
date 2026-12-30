@@ -31,6 +31,7 @@ class Component(StrEnum):
     UNDECLARED_RELEASE = "undeclared_release"
     PIPELINE = "pipeline"
     MIGRATION = "migration"
+    ARTIFACT_CHECK = "artifact_check"
     AGENT = "agent"
     IMAGE = "image"
     DATA = "data"

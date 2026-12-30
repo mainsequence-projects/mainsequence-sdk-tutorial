@@ -51,6 +51,9 @@ def _inventory() -> Inventory:
             _platform_resource(
                 "pipeline-job", ResourceKind.JOB, Component.PIPELINE, ("project-image",)
             ),
+            _platform_resource(
+                "artifact-check-job", ResourceKind.JOB, Component.ARTIFACT_CHECK, ("project-image",)
+            ),
             _platform_resource("api-release", ResourceKind.RESOURCE_RELEASE, Component.API),
         ),
     )
@@ -64,12 +67,20 @@ def _planned_uids(profile: TeardownProfile) -> list[str]:
 def test_deployment_teardown_removes_the_migration_job_before_its_image() -> None:
     planned = _planned_uids(TeardownProfile.DEPLOYMENTS)
 
-    assert set(planned) == {"api-release", "migration-job", "pipeline-job", "project-image"}
+    assert set(planned) == {
+        "api-release",
+        "migration-job",
+        "pipeline-job",
+        "artifact-check-job",
+        "project-image",
+    }
     assert planned.index("migration-job") < planned.index("project-image")
+    assert planned.index("artifact-check-job") < planned.index("project-image")
     assert "migration-job" in _planned_uids(TeardownProfile.FULL)
 
 
 def test_component_profiles_keep_the_migration_job() -> None:
     assert "migration-job" not in _planned_uids(TeardownProfile.PIPELINE)
+    assert "artifact-check-job" not in _planned_uids(TeardownProfile.PIPELINE)
     assert "migration-job" not in _planned_uids(TeardownProfile.API)
     assert "migration-job" not in _planned_uids(TeardownProfile.DATA)

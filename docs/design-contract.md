@@ -438,6 +438,9 @@ grant access.
 | Job | `MainSequence SDK Tutorial - Market Pipeline Update` |
 | Job entrypoint | `scripts/market_pipeline_launcher.py` |
 | Job schedule | Daily at `06:00 UTC` from the branch workflow |
+| Artifact check Job | `MainSequence SDK Tutorial - Artifact Check`, workflow key `tutorial-artifact-check-job` |
+| Artifact check Job entrypoint | `scripts/artifact_check.py` |
+| Artifact check Bucket | `mainsequence-sdk-tutorial-artifact-check`, created and deleted by each run |
 | API freshness threshold | Strictly more than one day since the newest required observation |
 | FastAPI entrypoint | `api/tutorial_api/main.py` |
 | FastAPI workflow key and MCP tool prefix | `tutorial_api` |

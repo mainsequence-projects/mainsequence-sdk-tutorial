@@ -93,10 +93,11 @@ def test_two_copies_share_database_not_tables_or_resource_names(tmp_path):
         current = {
             resources["tutorial-migration-job"]["name"],
             resources["tutorial-market-pipeline-job"]["name"],
+            resources["tutorial-artifact-check-job"]["name"],
             resources["tutorial-market-briefing-agent"]["agent_card"]["name"],
             json.loads((copy / CARD_PATH).read_text())["name"],
         }
-        assert len(current) == 4 and labels.isdisjoint(current)
+        assert len(current) == 5 and labels.isdisjoint(current)
         if name != contracts.REFERENCE_NAME:
             assert all(name in label for label in current)
         labels.update(current)

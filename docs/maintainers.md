@@ -49,10 +49,20 @@ share `.tau/AGENTS.md` and select their own prompts under `.tau/system_prompts/`
   through the branch (below); let consumers name the API by repository and key,
   never by UID. Keep `tutorial_api` stable.
 - The workflow uses API `3.0.0`, and each `access` entry declares the smallest policy the code
-  needs: every workload holds `reader` on its own branch and on `MetaTables`, the API `runner` on
+  needs: the API and the two deployment Jobs hold `reader` on their own branch and on
+  `MetaTables`, both Agents `reader` on their own branch, the API `runner` on
   the market Job (it lists the Job and its runs and starts a run), and the Helper `user` on the
   API. `tests/test_code_repository_workflow.py` pins them. Never declare access the code does not
   use, and never grant one workload access to another from code: the platform refuses it.
+- `tutorial-artifact-check-job` (`scripts/artifact_check.py`) is not part of the learner's path
+  and is in no execution step: a push creates it and prepares its image, and nothing runs it. A
+  run stores a file as an Artifact, reads it back from storage at its signed address and fails
+  when the two differ, so a run that succeeds shows that a workload reaches the storage of the
+  Organization's cloud in both directions. The platform's own tests of a cloud run it; run it
+  by hand to check an Environment. It declares no access: its upload creates the Bucket
+  `<namespace>-artifact-check`, its own identity owns what it creates, and it deletes the Bucket
+  before the run ends. A failed run is evidence about the platform, not a reason to change the
+  Job.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
   `mainsequence code-repository sync` only refreshes `uv.lock`, the environment, and
   `requirements.txt` after a dependency change. Raise the version in `pyproject.toml` yourself.

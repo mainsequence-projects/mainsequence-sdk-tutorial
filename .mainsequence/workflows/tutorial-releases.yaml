@@ -42,6 +42,20 @@ resources:
     automatic_redeployment:
       enabled: true
       tag_regex: null
+# In no execution step: a push creates it and prepares its image, and nothing runs it.
+- key: tutorial-artifact-check-job
+  kind: job
+  spec:
+    name: MainSequence SDK Tutorial - Artifact Check
+    description: Stores a file as an Artifact and reads it back, to show that a workload reaches the Organization's storage.
+    execution_path: scripts/artifact_check.py
+    cpu_request: '0.25'
+    memory_request: '0.5'
+    max_runtime_seconds: 600
+    spot: false
+    automatic_redeployment:
+      enabled: true
+      tag_regex: null
 - key: tutorial_api
   kind: fastapi
   access:

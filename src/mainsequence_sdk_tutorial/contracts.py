@@ -79,6 +79,15 @@ MIGRATION_JOB_NAME = display_name("Migrations", "MainSequence SDK Tutorial - Mig
 MIGRATION_JOB_ENTRYPOINT = "scripts/migrate_tutorial.py"
 JOB_NAME = display_name("Market Pipeline Update", "MainSequence SDK Tutorial - Market Pipeline Update")
 JOB_ENTRYPOINT = "scripts/market_pipeline_launcher.py"
+# No deployment step runs this Job: a run stores a file as an Artifact and reads it back, which
+# shows that a workload reaches the storage of the Organization's cloud.
+ARTIFACT_CHECK_JOB_NAME = display_name(
+    "Artifact Check", "MainSequence SDK Tutorial - Artifact Check"
+)
+ARTIFACT_CHECK_JOB_ENTRYPOINT = "scripts/artifact_check.py"
+# The Job creates this Bucket with its upload and deletes it before the run ends.
+ARTIFACT_CHECK_BUCKET = f"{METATABLE_NAMESPACE}-artifact-check"
+ARTIFACT_CHECK_ARTIFACT = "artifact-check.bin"
 FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"
 TUTORIAL_MCP_RESOURCE_KEY = "tutorial_api"
 PERSONAL_NEWS_SECRET_PREFIX = "TUTORIAL_NEWS_API_KEY__"

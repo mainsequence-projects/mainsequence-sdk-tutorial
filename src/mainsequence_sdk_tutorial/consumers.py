@@ -6,24 +6,27 @@ import datetime
 from typing import Any
 
 import pandas as pd
-from metatables import TimeIndexTableRef
+from metatables import TimeIndexTableRef, get_runtime_context
 
-from .contracts import (
-    DAILY_MARKET_BAR_TABLE_IDENTIFIER,
-    DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
-)
 from .market_data import BAR_COLUMNS
 from .market_metrics import METRIC_COLUMNS
+from .models import DailyMarketBarStorage, DailyMarketMetricStorage
 
 
 def _read_published_frame(
-    identifier: str,
+    model: type[DailyMarketBarStorage] | type[DailyMarketMetricStorage],
     *,
     start_date: datetime.datetime | str | None = None,
     end_date: datetime.datetime | str | None = None,
     symbols: tuple[str, ...] | list[str] | None = None,
 ) -> pd.DataFrame:
-    data = TimeIndexTableRef.from_identifier(identifier)
+    table = model.__table__
+    source_uid = (get_runtime_context().data_source or {}).get("uid")
+    if not source_uid:
+        raise RuntimeError("The MetaTables API has no active DataSource.")
+    data = TimeIndexTableRef.from_physical_identity(
+        schema=table.schema, table_name=table.name, data_source_uid=str(source_uid)
+    )
     kwargs: dict[str, Any] = {}
     if start_date is not None:
         kwargs["start_date"] = start_date
@@ -40,10 +43,10 @@ def read_daily_market_bar_frame(
     end_date: datetime.datetime | str | None = None,
     symbols: tuple[str, ...] | list[str] | None = None,
 ) -> pd.DataFrame:
-    """Read the published OHLCV table through its logical identifier."""
+    """Read the published OHLCV table by namespace and table name."""
 
     return _read_published_frame(
-        DAILY_MARKET_BAR_TABLE_IDENTIFIER,
+        DailyMarketBarStorage,
         start_date=start_date,
         end_date=end_date,
         symbols=symbols,
@@ -56,10 +59,10 @@ def read_daily_market_metric_frame(
     end_date: datetime.datetime | str | None = None,
     symbols: tuple[str, ...] | list[str] | None = None,
 ) -> pd.DataFrame:
-    """Read the published measured-return table through its logical identifier."""
+    """Read the published measured-return table by namespace and table name."""
 
     return _read_published_frame(
-        DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
+        DailyMarketMetricStorage,
         start_date=start_date,
         end_date=end_date,
         symbols=symbols,

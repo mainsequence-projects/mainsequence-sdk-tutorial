@@ -26,15 +26,15 @@ The data-package migration baseline was checked on 2026-10-01 against:
 These values are provenance, not permanent claims of compatibility. A maintenance run records the
 versions and commits it actually verifies.
 
-The dependency refresh on 2026-11-11 selects these exact published packages.
+The dependency refresh on 2027-01-02 selects these exact published packages.
 These are dependency targets, not new live-verification receipts:
 
 | Branch | Main Sequence SDK | Tau SDK | MetaTables |
 | --- | --- | --- | --- |
-| main | 9.0.53 | 3.0.10 | 0.1.95 |
-| development | 9.0.54.dev125 | 3.0.11.dev116 | 0.1.95 |
+| main | 9.0.60 | 3.0.10 | 0.1.103 |
+| development | 9.0.60.dev139 | 3.0.11.dev116 | 0.1.103 |
 
-MetaTables 0.1.95 requires `mainsequence[mcp]>=9.0.49,<10`; both selected SDK versions satisfy
+MetaTables 0.1.103 requires `mainsequence[mcp]>=9.0.58,<10`; both selected SDK versions satisfy
 that range. Keep development SDKs on published `.dev` releases and main SDKs on stable
 releases; never override package requirements. The `mcp` extra installs MCP Python SDK 2.x.
 Refresh copied SDK, Tau and MetaTables skills with each lock. Each combination still needs
@@ -409,11 +409,14 @@ trusted extension calls. Runtime skills live under .tau/skills; .agents guidance
 ## Canonical product and identity contract
 
 Durable identities are declared once in `src/mainsequence_sdk_tutorial/contracts.py`.
-Each repository's `CODE_REPOSITORY_NAME` determines its own namespace, physical table prefix,
+Each repository's `CODE_REPOSITORY_NAME` determines its own database namespace, concept names,
 catalog identifiers and Alembic ledger. Keep that value fixed across branches and releases.
 Short lowercase slugs stay readable; other names are normalized and suffixed to avoid
 collisions. All copies use the same packaged revision files, not a new versions directory.
-The installed example below keeps its existing names and ledger.
+Use one SQL schema per tutorial repository. On SQLite the same models compile to
+`namespace__table`. Retain the original catalog identifiers, API source IDs and provider
+key. They are compatibility contracts, not the lookup mechanism. Existing hosted data
+needs a separate, verified move before rollout; the system migration does not move it.
 
 `uv run python -m mainsequence_sdk_tutorial.repository_setup --write` also applies the
 repository-specific display names to the workflow and Helper card. The API looks up the
@@ -423,11 +426,13 @@ grant access.
 | Identity | Canonical value |
 |---|---|
 | Python package | `mainsequence_sdk_tutorial` |
-| MetaTable namespace | `mainsequence-sdk-tutorial` |
-| Instrument MetaTable | `mainsequence_sdk_tutorial__asset` |
-| Daily market-bar TimeIndexMetaTable | `mainsequence_sdk_tutorial__daily_market_bar` |
-| Daily market-metric TimeIndexMetaTable | `mainsequence_sdk_tutorial__daily_market_metric` |
-| Tutorial user-profile MetaTable | `mainsequence_sdk_tutorial__user_profile` |
+| MetaTable namespace | `mainsequence_sdk_tutorial` |
+| Migration provider key | `mainsequence_sdk_tutorial:mainsequence-sdk-tutorial` |
+| Tutorial ETF | `mainsequence_sdk_tutorial.asset` |
+| Tutorial Daily Price (legacy) | `mainsequence_sdk_tutorial.daily_price` |
+| Tutorial Daily Market Bar | `mainsequence_sdk_tutorial.daily_market_bar` |
+| Tutorial Daily Market Measurement | `mainsequence_sdk_tutorial.daily_market_metric` |
+| Tutorial User Profile | `mainsequence_sdk_tutorial.user_profile` |
 | Migration ledger identifier | `mainsequence_sdk_tutorial.alembic_version` |
 | Migration provider | `mainsequence_sdk_tutorial.migrations:migration` |
 | Migration Job | `MainSequence SDK Tutorial - Migrations`, workflow key `tutorial-migration-job` |
@@ -450,12 +455,11 @@ real market tables, and revision `0003` adds the application-owned user-profile 
 TimeIndexTableUpdater, API operation, or checkpoint publishes to or teaches the legacy close-only
 table as the product.
 
-SDK 7 is a hard cut in the Python update-process vocabulary. The tutorial uses
-`TimeIndexTableUpdater`, `TimeIndexTableUpdateConfig`, `output_table`, and
-`TimeIndexTableRef.from_identifier(...)` directly and must not add aliases for the retired
-pre-v7 names. This refactor does not change the current SQLAlchemy table shapes, so it does not
-invent an empty Alembic revision; migration head remains `0003` until an actual schema change is
-required.
+Consumers use `TimeIndexTableRef.from_physical_identity(...)` with model schema and name.
+The provider supplies the concept and description of every application model. Verify all five
+in the live catalog and compare `relation` rather than raw SQLite storage names. Confirm the
+ledger separately. Do not claim optional Auto Ontology indexing from catalog metadata alone.
+New databases reach `0003` with the existing model-based revisions.
 
 ### Instrument foreign keys
 
@@ -507,7 +511,7 @@ runs `metatables migrations upgrade` or `downgrade` against a hosted runtime,
 entrypoint migrates at startup. Local development runs
 `metatables --local migrations upgrade --provider mainsequence_sdk_tutorial.migrations:migration`.
 
-Before publishing, verify the matching hosted MetaTables API (0.1.95 or later) and its
+Before publishing, verify the matching hosted MetaTables API (0.1.103 or later) and its
 initialized runtime DataSource. Access follows MetaTables roles (ADR 0024): `metadata_viewer`,
 `data_viewer`, `data_writer`, `editor` and `owner`, each including the one before it, granted on
 the repository's namespace or on one table, to a person, a Team of people or a
@@ -596,14 +600,11 @@ An incremental run reads enough preceding history to rebuild the current window,
 measurements after the stored progress. Rerunning the same completed source range must not create
 duplicate rows.
 
-That read goes through the MetaTables transfer contract, which caps every request at 60 seconds
-on both the client and the server; clients cannot raise the cap. The first run reads every bar
-since the start date, so `DailyMarketMetric` reads in pages of 100 rows within a 300-second
-collection budget and retries a read once after `TransferDeadlineError` or
-`TransferRetryExhausted`. A read has no side effects and returns the complete selection or raises.
-A request that stalls past the cap on every attempt still fails the Job and blocks the rollout.
-MetaTables 0.1.35 reports a read timeout as "Retry-After exceeds the remaining transfer
-deadline" even when the server sent no `Retry-After`.
+`DailyMarketMetric` requests pages of 100 rows within one 300-second collection budget.
+The SDK handles readiness and retries within its deadline. Never start another whole read
+to reset that budget. An incomplete read fails the Job rather than emitting partial metrics.
+API consumers distinguish `dependency_starting` from `dependency_checking` and `read_timeout`;
+these are not empty observations. Never replay a write whose outcome is unknown.
 
 Each CodeRepositoryBranch declares the recurring market-pipeline Job in
 `.mainsequence/workflows/tutorial-releases.yaml`. Repository processing owns its verified image,
@@ -1090,7 +1091,7 @@ portion required for the product and links advanced detail outside the required 
 | 0 | CodeRepository-local agent skills and ownership boundaries | SDK version equals sentinel pin; learner can explain what skills do and do not do |
 | 1 | Canonical CodeRepository, CodeRepositoryBranch, environment derivation, authentication, Git state | Exact CodeRepository UID/branch and known working-tree state |
 | 2 | One connected architecture and deterministic repository checks | Local code checks pass; all referenced files and fixture provenance exist, but this is not live evaluation evidence |
-| 3 | MetaTables and migration lifecycle | Revision `0003`, four current identifiers, repeatable instrument seed |
+| 3 | MetaTables and migration lifecycle | Revision `0003`, five named concepts, four active product tables and the ledger, repeatable instrument seed |
 | 4 | Source and transformation TimeIndexTableUpdater dependency graph | Live bars, complete-window metrics, safe second run |
 | 5 | Governed read and sharing | TimeIndexTableRef rows plus temporary grant/add/remove evidence |
 | 6 | FastAPI HTTP and WebSocket surfaces, exact Command Center contracts, request identity, runtime Environment context, per-user preferences, and API-driven refresh | Health, discovery, bars, metrics, latest; automatic refresh metadata; explicit refresh/status; documented JobRun and simulated-price WebSocket events; identity-derived profile read/update; resolved context with no selector; schema validation |
@@ -1150,7 +1151,7 @@ An unauthenticated local request receives `401`.
 ### Gate D — versioned operation
 
 - before the push, each branch Environment's MetaTables API is compatible with the locked
-  `0.1.95` client, its system migrations are current, and the tutorial's namespace and physical
+  `0.1.103` client, its system migrations are current, and the tutorial's namespace and physical
   migration access have been verified;
 - pushed commit, image source, Job, JobRun, CodeRepository resources, and releases all match;
 - the workflow run for that commit shows the `migrate` step's JobRun succeeded, logged revision

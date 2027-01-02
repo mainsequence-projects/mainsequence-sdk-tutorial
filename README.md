@@ -56,10 +56,11 @@ then deploys the API and both Agents. A failed prerequisite stops that rollout.
 Publishing is a plain `git push`; the workflow file decides what deploys. Since SDK 9.0.5,
 `mainsequence code-repository sync` only refreshes `uv.lock`, the local environment, and
 `requirements.txt` after a dependency change. It does not change the version, commit, tag, or
-push. The lock installs `mainsequence-metatable` 0.1.95, which needs a compatible, initialized
+push. The lock installs `mainsequence-metatable` 0.1.103, which needs a compatible, initialized
 MetaTables API in the branch's Environment: against an incompatible API the migration Job fails
 before it migrates anything, so the API and Agents stay on their previous revisions. Confirm the
-hosted API's version before pushing. The migration provider declares the branch’s namespace role; recreated workloads inherit it.
+hosted API's version and [namespace layout](docs/maintainers.md#metatables-access) before pushing.
+Existing hosted rows are not moved automatically. The migration provider declares the branch’s namespace role; recreated workloads inherit it.
 
 The one FastAPI release carries the ordinary HTTP routes and two WebSocket lessons. A browser
 obtains a one-time platform ticket for the exact path, then either observes trusted branch-owned

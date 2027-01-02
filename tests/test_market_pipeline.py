@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
-from metatables import TransferDeadlineError, TransferLimitError
+from metatables import TransferDeadlineError, TransferLimitError, TransferRetryExhausted
 
 from mainsequence_sdk_tutorial.market_data import (
     BAR_COLUMNS,
@@ -14,7 +14,6 @@ from mainsequence_sdk_tutorial.market_data import (
     normalize_yahoo_download,
 )
 from mainsequence_sdk_tutorial.market_metrics import (
-    BAR_READ_ATTEMPTS,
     BAR_READ_DEADLINE_SECONDS,
     BAR_READ_PAGE_SIZE,
     DailyMarketMetric,
@@ -145,27 +144,12 @@ def test_metric_bar_read_uses_small_pages_and_a_wider_collection_budget(
     assert reader.warnings == []
 
 
-def test_metric_bar_read_retries_one_stalled_transfer(market_bars_frame: pd.DataFrame) -> None:
-    stalled = TransferDeadlineError("Retry-After exceeds the remaining transfer deadline.")
-    bars = _PublishedBars(stalled, market_bars_frame)
-    reader = _metric_reader(bars)
-
-    result = DailyMarketMetric._read_bars(reader, pd.Timestamp("2026-06-01", tz="UTC"))
-
-    assert result is market_bars_frame
-    assert len(bars.calls) == 2
-    assert len(reader.warnings) == 1
-    assert "TransferDeadlineError" in reader.warnings[0]
-
-
-def test_metric_bar_read_gives_up_after_its_bounded_attempts() -> None:
-    bars = _PublishedBars(*(TransferDeadlineError("stalled") for _ in range(BAR_READ_ATTEMPTS)))
-    reader = _metric_reader(bars)
-
-    with pytest.raises(TransferDeadlineError):
-        DailyMarketMetric._read_bars(reader, pd.Timestamp("2026-06-01", tz="UTC"))
-
-    assert len(bars.calls) == BAR_READ_ATTEMPTS == 2
+@pytest.mark.parametrize("error", [TransferDeadlineError, TransferRetryExhausted])
+def test_metric_bar_read_preserves_the_original_budget(error) -> None:
+    bars = _PublishedBars(error("stalled"))
+    with pytest.raises(error):
+        DailyMarketMetric._read_bars(_metric_reader(bars), pd.Timestamp("2026-06-01", tz="UTC"))
+    assert len(bars.calls) == 1
 
 
 def test_metric_bar_read_does_not_retry_a_deterministic_limit_error() -> None:

@@ -128,11 +128,11 @@ keyring==25.7.0
     #   mainsequence-metatable
 linkify-it-py==2.2.0
     # via markdown-it-py
-mainsequence==9.0.54.dev125
+mainsequence==9.0.60.dev139
     # via
     #   mainsequence-metatable
     #   mainsequence-sdk-tutorial
-mainsequence-metatable==0.1.95
+mainsequence-metatable==0.1.103
     # via mainsequence-sdk-tutorial
 mainsequence-runtime==0.1.0
     # via

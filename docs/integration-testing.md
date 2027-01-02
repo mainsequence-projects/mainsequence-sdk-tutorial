@@ -74,13 +74,13 @@ source (`agent_scaffold/skills`, `metatables/_client_skills`) before committing,
 repository records no workstation path. Run `uv run pytest tests/test_sdk_release_channel.py`
 before committing and pushing a dependency refresh on either branch. The check rejects a stable fallback on
 `development`, a prerelease on `main`, or a mismatch between the lockfile, deployment
-requirements, and Tau skill pin. This is a source/release guard, not evidence that live platform
+requirements, and all three skill pins. This is a source/release guard, not evidence that live platform
 operations pass.
 
 The third distribution, `mainsequence-metatable`, has its own version and copied skills. Check
-its published dependency range before refreshing either branch. Main pins MetaTables `0.1.95`
-with stable SDK `9.0.53` and Tau `3.0.10`. Move the MetaTables client and the SDK together:
-`0.1.95` requires `mainsequence[mcp]>=9.0.49,<10`. Development records its own
+its published dependency range before refreshing either branch. Main pins MetaTables `0.1.103`
+with stable SDK `9.0.60` and Tau `3.0.10`. Move the MetaTables client and the SDK together:
+`0.1.103` requires `mainsequence[mcp]>=9.0.58,<10`. Development records its own
 compatible pair of development builds. Keep the newest compatible pair; never install stable on
 development or override a package requirement. Each branch needs its own local and hosted
 verification.
@@ -134,13 +134,18 @@ disposable SQLite file in Settings also gives a fresh database, but it changes t
 every checkout shares. Confirm the DataSource UID in `metatables --local runtime status` before
 treating a run as fresh, and never remove the developer's existing database.
 
+Confirm `verify` reports five concept names plus one version ledger on the same DataSource.
+Check the scoped column search in checkpoint 3, then compare `table.relation` and `concept_name`
+against the provider. On installed databases verify that old tables have been moved before
+a hosted rollout; [the maintainer guide](maintainers.md#metatables-access) explains the stop condition.
+
 Restart the owned API and read existing rows before seeding to verify persistence separately.
 Record the exact tested client/API artifact or source snapshot: a passing unreleased checkout
 does not verify the older published wheel. Only after this local gate passes should an authorized
 task push the branch, whose deployment workflow migrates the hosted runtime with its migration
 Job, and advance to deployed acceptance. Nobody migrates a hosted runtime by hand. Before that
 push, confirm the matching hosted MetaTables API and its initialized runtime. The current lock
-uses `0.1.95`, so that API must run `0.1.95` or later. Nobody creates the tutorial namespace
+uses `0.1.103`, so that API must run `0.1.103` or later. Nobody creates the tutorial namespace
 before a push and nobody grants the tutorial's workloads a role on it: the first migration
 creates it, this branch owns it, and every workload of the branch holds `editor` through the
 branch, rebuilt workloads included. Teardown preserves the namespace. See the

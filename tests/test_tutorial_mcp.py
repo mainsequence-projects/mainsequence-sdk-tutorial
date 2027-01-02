@@ -9,6 +9,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 from mainsequence.client import User
+from metatables import ApiStartingError
 from starlette.testclient import TestClient
 
 from api.tutorial_api import main
@@ -119,6 +120,17 @@ def test_mcp_reports_empty_data_and_rejects_unlisted_symbol(client, monkeypatch,
     text = error_text(invalid)
     assert "symbol" in text
     assert "BAD-SYMBOL-VALUE" not in text
+
+
+def test_mcp_keeps_service_wake_distinct_from_empty_data(client, monkeypatch, operator):
+    def waking(**kwargs):
+        raise ApiStartingError("private diagnostic")
+
+    monkeypatch.setattr(tutorial_mcp, "read_daily_market_bar_frame", waking)
+    result = payload(call_tool(client, "get_market_snapshot", {"symbol": "SPY"}))
+    assert result["status"] == "unavailable"
+    assert result["code"] == "dependency_starting"
+    assert "private diagnostic" not in str(result)
 
 
 def test_market_reads_run_off_the_event_loop_as_the_verified_caller(

@@ -42,7 +42,7 @@ def render_workflow(source: str, branch: str) -> str:
         raise ValueError("Duplicate tutorial workflow resource key.")
     briefing = _field(by_key[contracts.MARKET_BRIEFING_AGENT_KEY], "agent_card")
     labels = [
-        (_field(root, "name"), f"{contracts.METATABLE_NAMESPACE}-{branch}"),
+        (_field(root, "name"), f"{contracts.MIGRATION_NAMESPACE}-{branch}"),
         (_field(by_key["tutorial-market-pipeline-job"], "name"), contracts.JOB_NAME),
         (_field(by_key["tutorial-migration-job"], "name"), contracts.MIGRATION_JOB_NAME),
         (
@@ -90,13 +90,10 @@ def main() -> None:
     print(f"Repository: {contracts.CODE_REPOSITORY_NAME} ({context.code_repository_uid})")
     print(f"Git: {context.canonical_repository_identity} · {context.repository_branch}")
     print(f"Namespace: {contracts.METATABLE_NAMESPACE}")
-    for identifier in (
-        contracts.ASSET_TABLE_IDENTIFIER,
-        contracts.DAILY_MARKET_BAR_TABLE_IDENTIFIER,
-        contracts.DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
-        contracts.USER_PROFILE_TABLE_IDENTIFIER,
-    ):
-        print(f"Table: {identifier}")
+    from .migrations import migration
+
+    for model in migration.metatable_models:
+        print(f"Table: {model.__table__.fullname} — {model.__metatable_concept_name__}")
 
 
 if __name__ == "__main__":

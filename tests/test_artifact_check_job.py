@@ -15,7 +15,7 @@ from mainsequence_sdk_tutorial.contracts import (
     ARTIFACT_CHECK_ARTIFACT,
     ARTIFACT_CHECK_BUCKET,
     ARTIFACT_CHECK_JOB_ENTRYPOINT,
-    METATABLE_NAMESPACE,
+    MIGRATION_NAMESPACE,
 )
 
 CODE_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
@@ -74,7 +74,8 @@ def artifact_check(storage: Storage, monkeypatch: pytest.MonkeyPatch) -> Iterato
 
 
 def test_the_check_names_its_own_bucket() -> None:
-    assert ARTIFACT_CHECK_BUCKET == f"{METATABLE_NAMESPACE}-artifact-check"
+    assert ARTIFACT_CHECK_BUCKET == f"{MIGRATION_NAMESPACE}-artifact-check"
+    assert "_" not in ARTIFACT_CHECK_BUCKET
 
 
 def test_a_run_stores_reads_back_and_leaves_no_bucket(

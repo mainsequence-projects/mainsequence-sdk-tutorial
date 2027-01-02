@@ -31,7 +31,7 @@ def _offline_sqlite_runtime(monkeypatch) -> None:
 def _profile_table() -> SimpleNamespace:
     return SimpleNamespace(
         uid="profile-table-uid",
-        physical_table_name="profile_table",
+        relation=(user_profiles.TutorialUserProfile.__table__.schema, "user_profile"),
         physical_schema=None,
         data_source_uid=DATA_SOURCE_UID,
     )

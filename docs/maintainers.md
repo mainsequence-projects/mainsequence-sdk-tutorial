@@ -60,7 +60,7 @@ share `.tau/AGENTS.md` and select their own prompts under `.tau/system_prompts/`
   when the two differ, so a run that succeeds shows that a workload reaches the storage of the
   Organization's cloud in both directions. The platform's own tests of a cloud run it; run it
   by hand to check an Environment. It declares no access: its upload creates the Bucket
-  `<namespace>-artifact-check`, its own identity owns what it creates, and it deletes the Bucket
+  `<repository-slug>-artifact-check`, its own identity owns what it creates, and it deletes the Bucket
   before the run ends. A failed run is evidence about the platform, not a reason to change the
   Job.
 - Publish with a plain `git push`; the workflow files decide what deploys. Since SDK 9.0.5,
@@ -70,15 +70,23 @@ share `.tau/AGENTS.md` and select their own prompts under `.tau/system_prompts/`
 
 ## MetaTables access
 
-- The locked MetaTables 0.1.95 client needs a compatible, initialized hosted API at that release
-  or later. Check its runtime before a push.
+- The locked MetaTables 0.1.103 client needs a compatible, initialized hosted API at that release
+  or later. Check its runtime before a push. System revision `0024_namespace_schemas`
+  does not relocate existing hosted rows. If old prefixed tables remain in `public`,
+  stop before publication and coordinate a separate migration with the owner. Verify
+  the ledger, data, grants, foreign keys and dependent SQL before resuming.
+- Keep the hyphenated migration provider key and workflow slug separate from the
+  normalized SQL schema. Keep legacy catalog identifiers for external consumers.
+  Resolve tables by namespace and short name, scoped to the intended DataSource.
+  Model metadata, including concepts, is synchronized at migration finalization;
+  it does not require an empty Alembic revision.
 - New copies set `CODE_REPOSITORY_NAME` once before the first migration and run
   `uv run python -m mainsequence_sdk_tutorial.repository_setup --write` on each branch.
   Keep the original revision directory and maintenance allowlist. Check the setup command
   without `--write` before publishing. The registered name determines both table and Job names.
 - Nobody creates the namespace by hand or before a push, and nobody grants the tutorial's
   workloads a role on it. The first migration creates the repository's namespace
-  (`mainsequence-sdk-tutorial` for the reference copy), and this repository branch owns it. See the
+  (`mainsequence_sdk_tutorial` for the reference copy), and this repository branch owns it. See the
   [learner setup](index.md#how-each-workload-gets-its-table-roles).
 - Every workload of the branch (`tutorial-migration-job`, `tutorial-market-pipeline-job`,
   `tutorial_api`, `tutorial-harness-agent`) holds `editor` on the namespace through the branch,
@@ -89,9 +97,6 @@ share `.tau/AGENTS.md` and select their own prompts under `.tau/system_prompts/`
   directly: a recreated workload gets a new User, while its branch stays the same.
 - Workloads never grant roles. People get roles on the namespace themselves or through a Team;
   another repository's workloads get one when an owner grants their branch.
-- The canonical tutorial's two namespaces predate roles. Their former owning Team
-  (`mainsequence-sdk-tutorial-<Environment>`) still holds `editor` from the old Writer grant; no
-  workload needs it any more.
 - A migration refused with `namespace_access_required` means this branch does not own the
   namespace: with `owning_branch_uid` another application owns the name; without it the namespace
   is older than branch ownership. Read the error before changing anything.

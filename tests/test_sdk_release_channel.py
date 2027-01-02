@@ -53,10 +53,16 @@ def test_sdk_release_channel_matches_branch_and_deployment_requirements() -> Non
         )
         assert exported == [str(version)], f"{package} requirements differ from uv.lock"
 
-    tau_version = next(
-        item["version"] for item in lock["package"] if item["name"] == "ms-tau-sdk"
-    )
-    tau_pin = (ROOT / ".agents/skills/ms_tau_sdk/PINNED_FROM.txt").read_text(
-        encoding="utf-8"
-    )
-    assert f"pinned_version={tau_version}" in tau_pin
+    for package, folder in {
+        "mainsequence": "mainsequence",
+        "mainsequence-metatable": "metatables",
+        "ms-tau-sdk": "ms_tau_sdk",
+    }.items():
+        version = next(item["version"] for item in lock["package"] if item["name"] == package)
+        pin = (ROOT / ".agents/skills" / folder / "PINNED_FROM.txt").read_text(encoding="utf-8")
+        assert f"pinned_version={version}" in pin.splitlines()
+        assert f"{package}=={version}" in requirements.splitlines()
+        assert any(
+            canonicalize_name(dep.name) == package and str(dep.specifier) == f"=={version}"
+            for dep in map(Requirement, project["project"]["dependencies"])
+        )

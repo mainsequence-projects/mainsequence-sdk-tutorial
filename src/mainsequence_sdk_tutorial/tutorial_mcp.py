@@ -19,6 +19,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import Tool, ToolAnnotations
+from metatables import ApiReadinessTimeout, TransferDeadlineError
 from pydantic import Field, ValidationError
 
 from .authorization import access
@@ -118,6 +119,13 @@ def _market_snapshot(symbol: str) -> dict[str, Any]:
         bars = read_daily_market_bar_frame(start_date=start, symbols=[symbol])
         metrics = read_daily_market_metric_frame(start_date=start, symbols=[symbol])
         rows = latest_market_tabular_frame(bars, metrics)["rows"]
+    except (ApiReadinessTimeout, TransferDeadlineError) as error:
+        return {
+            "status": "unavailable",
+            "symbol": symbol,
+            "code": error.code if isinstance(error, ApiReadinessTimeout) else "read_timeout",
+            "message": "The data service did not finish this read. No Job was started.",
+        }
     except Exception:
         return {
             "status": "unavailable",

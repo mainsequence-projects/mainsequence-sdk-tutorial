@@ -10,8 +10,6 @@ from metatables import (
     PlatformTimeIndexMetaTable,
     TimeIndexTableUpdateConfig,
     TimeIndexTableUpdater,
-    TransferDeadlineError,
-    TransferRetryExhausted,
 )
 from pydantic import Field
 
@@ -26,14 +24,9 @@ from .models import DailyMarketBarStorage, DailyMarketMetricStorage
 
 METRIC_COLUMNS = ("daily_return", "return_20d", "realized_volatility_20d")
 
-# The metric update reads back the bars the pipeline just published. MetaTables caps every
-# request of that read at 60 seconds on both client and server, and clients cannot raise the cap.
-# Small pages keep each request well inside it, the collection budget lets the initial load span
-# several pages, and one retry covers a stalled request. A read has no side effects, and the
-# client returns the complete selection or raises; it never returns a partial frame.
+# One collection budget across pages. MetaTables handles readiness and transfer retries.
 BAR_READ_PAGE_SIZE = 100
 BAR_READ_DEADLINE_SECONDS = 300
-BAR_READ_ATTEMPTS = 2
 
 
 def build_market_metric_frame(
@@ -147,22 +140,10 @@ class DailyMarketMetric(TimeIndexTableUpdater):
         )
 
     def _read_bars(self, read_start: pd.Timestamp) -> pd.DataFrame:
-        """Read the published bars in small pages, retrying a stalled read once."""
-
-        attempt = 1
-        while True:
-            try:
-                return self.market_bars.get_df_between_dates(
-                    start_date=read_start.to_pydatetime(),
-                    dimension_filters={"asset_identifier": list(self.config.symbols)},
-                    page_size=BAR_READ_PAGE_SIZE,
-                    deadline_seconds=BAR_READ_DEADLINE_SECONDS,
-                )
-            except (TransferDeadlineError, TransferRetryExhausted) as error:
-                if attempt >= BAR_READ_ATTEMPTS:
-                    raise
-                attempt += 1
-                self.logger.warning(
-                    f"Reading the published bars stopped ({type(error).__name__}); "
-                    f"retrying the read, attempt {attempt} of {BAR_READ_ATTEMPTS}."
-                )
+        """Request the selection once; a failure is not an empty frame."""
+        return self.market_bars.get_df_between_dates(
+            start_date=read_start.to_pydatetime(),
+            dimension_filters={"asset_identifier": list(self.config.symbols)},
+            page_size=BAR_READ_PAGE_SIZE,
+            deadline_seconds=BAR_READ_DEADLINE_SECONDS,
+        )

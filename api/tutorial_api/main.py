@@ -4,15 +4,17 @@ from __future__ import annotations
 
 import asyncio
 import datetime
+import math
 import random
 from typing import Any
 from uuid import UUID, uuid4
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from mainsequence.client import RequestUserIdentity, User
 from mainsequence.server.fastapi import install_mcp, install_request_identity
+from metatables import ApiReadinessTimeout, TransferDeadlineError, TransferOutcomeUnknown
 from pydantic import ValidationError
 
 from mainsequence_sdk_tutorial.authorization import access, require, verify_watch, watch_proof
@@ -110,6 +112,26 @@ REFRESH_STREAM_MAX_SECONDS = 240.0
 RANDOM_WALK_INTERVAL_SECONDS = 0.5
 RANDOM_WALK_MAX_POINTS = 600
 RANDOM_WALK_INITIAL_PRICE = 100.0
+
+
+@app.exception_handler(ApiReadinessTimeout)
+async def metatables_readiness(request: Request, error: ApiReadinessTimeout) -> JSONResponse:
+    """A wake is confirmed only for dependency_starting. Never replay a Job or write."""
+    headers = {}
+    if request.method == "GET" and error.retry_after_ms is not None:
+        headers["Retry-After"] = str(max(1, math.ceil(error.retry_after_ms / 1000)))
+    return JSONResponse({"detail": {"code": error.code}}, status_code=503, headers=headers)
+
+
+@app.exception_handler(TransferDeadlineError)
+async def metatables_timeout(request: Request, error: TransferDeadlineError) -> JSONResponse:
+    code = "read_timeout" if request.method == "GET" else "transfer_timeout"
+    return JSONResponse({"detail": {"code": code}}, status_code=504)
+
+
+@app.exception_handler(TransferOutcomeUnknown)
+async def metatables_uncertain(request: Request, error: TransferOutcomeUnknown) -> JSONResponse:
+    return JSONResponse({"detail": {"code": "write_outcome_unknown"}}, status_code=503)
 
 
 def _symbols(symbol: str | None) -> list[str] | None:

@@ -8,15 +8,15 @@ from metatables import MetaTable
 from metatables.compiled_sql.v1 import compile_sqlalchemy_statement, dialect_upsert
 from sqlalchemy import select
 
-from .contracts import ASSET_TABLE_IDENTIFIER, TUTORIAL_INSTRUMENTS
+from .contracts import TUTORIAL_INSTRUMENTS
 from .models import Asset
-from .table_connection import resolved_sql_table
+from .table_connection import catalog_table, resolved_sql_table
 
 
 def seed_instruments() -> list[dict[str, Any]]:
     """Create or refresh the three real ETF instruments used by every checkpoint."""
 
-    resource = MetaTable.get(identifier=ASSET_TABLE_IDENTIFIER)
+    resource = catalog_table(Asset)
     table, source_uid, dialect = resolved_sql_table(resource, Asset)
     for instrument in TUTORIAL_INSTRUMENTS:
         statement = dialect_upsert(

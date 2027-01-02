@@ -8,8 +8,6 @@ import re
 import uuid
 from dataclasses import dataclass
 
-from metatables import schema_table_name
-
 # Set this once in a new copy, before its first migration. Keep it on both branches.
 CODE_REPOSITORY_NAME = "mainsequence-sdk-tutorial"
 REFERENCE_NAME = "mainsequence-sdk-tutorial"
@@ -19,7 +17,7 @@ EXPECTED_CODE_REPOSITORY_UID = "6ef49578-7630-45a9-b968-5f00fb8f1ff9"
 EXPECTED_REPOSITORY = "github.com/mainsequence-projects/mainsequence-sdk-tutorial"
 
 
-def repository_namespace(name: str) -> str:
+def repository_slug(name: str) -> str:
     """Keep short repository slugs readable without merging e.g. 'my_app' and 'my-app'."""
     if not name or name != name.strip() or not name.isprintable():
         raise ValueError("Set CODE_REPOSITORY_NAME to the exact registered name.")
@@ -34,6 +32,18 @@ def repository_namespace(name: str) -> str:
     slug = re.sub("[^a-z0-9]+", "-", name.lower()).strip("-") or "tutorial"
     suffix = hashlib.sha256(name.encode()).hexdigest()[:12]
     return f"repo-{slug[:28].rstrip('-')}-{suffix}"
+
+
+def repository_namespace(name: str) -> str:
+    """A portable SQL schema; keep the workflow slug and migration key separate."""
+    namespace = repository_slug(name).replace("-", "_")
+    reserved = {
+        "public", "dbo", "metatables", "information_schema", "sys", "guest",
+        "mysql", "performance_schema", "main", "temp",
+    }
+    if namespace in reserved or namespace.startswith(("pg_", "db_", "sqlite_", "timescaledb_")):
+        return f"repo_{namespace[:28].rstrip('_')}_{hashlib.sha256(name.encode()).hexdigest()[:12]}"
+    return namespace
 
 
 def display_name(role: str, original: str) -> str:
@@ -51,22 +61,22 @@ MARKET_BRIEFING_AGENT_NAME = display_name(
 )
 TUTORIAL_AGENT_KEYS = frozenset({TUTORIAL_HELPER_KEY, MARKET_BRIEFING_AGENT_KEY})
 METATABLE_NAMESPACE = repository_namespace(CODE_REPOSITORY_NAME)
-TUTORIAL_TABLE_APP = METATABLE_NAMESPACE.replace("-", "_")
+MIGRATION_NAMESPACE = repository_slug(CODE_REPOSITORY_NAME)
 
-ASSET_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "asset")
-# Kept because revision 0001 is immutable, but no current checkpoint publishes to it.
-LEGACY_DAILY_PRICE_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "daily_price")
-DAILY_MARKET_BAR_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "daily_market_bar")
-DAILY_MARKET_METRIC_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "daily_market_metric")
-USER_PROFILE_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "user_profile")
-ALEMBIC_VERSION_TABLE_NAME = schema_table_name(TUTORIAL_TABLE_APP, "alembic_version")
+# Model names are independent of the catalog identifiers carried by existing API clients.
+ASSET_TABLE_NAME = "asset"
+LEGACY_DAILY_PRICE_TABLE_NAME = "daily_price"
+DAILY_MARKET_BAR_TABLE_NAME = "daily_market_bar"
+DAILY_MARKET_METRIC_TABLE_NAME = "daily_market_metric"
+USER_PROFILE_TABLE_NAME = "user_profile"
+ALEMBIC_VERSION_TABLE_NAME = "alembic_version"
 
-ASSET_TABLE_IDENTIFIER = ASSET_TABLE_NAME
-LEGACY_DAILY_PRICE_TABLE_IDENTIFIER = LEGACY_DAILY_PRICE_TABLE_NAME
-DAILY_MARKET_BAR_TABLE_IDENTIFIER = DAILY_MARKET_BAR_TABLE_NAME
-DAILY_MARKET_METRIC_TABLE_IDENTIFIER = DAILY_MARKET_METRIC_TABLE_NAME
-USER_PROFILE_TABLE_IDENTIFIER = USER_PROFILE_TABLE_NAME
-ALEMBIC_VERSION_IDENTIFIER = f"{TUTORIAL_TABLE_APP}.alembic_version"
+ASSET_TABLE_IDENTIFIER = f"{METATABLE_NAMESPACE}__asset"
+LEGACY_DAILY_PRICE_TABLE_IDENTIFIER = f"{METATABLE_NAMESPACE}__daily_price"
+DAILY_MARKET_BAR_TABLE_IDENTIFIER = f"{METATABLE_NAMESPACE}__daily_market_bar"
+DAILY_MARKET_METRIC_TABLE_IDENTIFIER = f"{METATABLE_NAMESPACE}__daily_market_metric"
+USER_PROFILE_TABLE_IDENTIFIER = f"{METATABLE_NAMESPACE}__user_profile"
+ALEMBIC_VERSION_IDENTIFIER = f"{METATABLE_NAMESPACE}.alembic_version"
 
 # Backward-readable names for the frozen 0001 migration.
 DAILY_PRICE_TABLE_NAME = LEGACY_DAILY_PRICE_TABLE_NAME
@@ -86,7 +96,7 @@ ARTIFACT_CHECK_JOB_NAME = display_name(
 )
 ARTIFACT_CHECK_JOB_ENTRYPOINT = "scripts/artifact_check.py"
 # The Job creates this Bucket with its upload and deletes it before the run ends.
-ARTIFACT_CHECK_BUCKET = f"{METATABLE_NAMESPACE}-artifact-check"
+ARTIFACT_CHECK_BUCKET = f"{MIGRATION_NAMESPACE}-artifact-check"
 ARTIFACT_CHECK_ARTIFACT = "artifact-check.bin"
 FASTAPI_ENTRYPOINT = "api/tutorial_api/main.py"
 TUTORIAL_MCP_RESOURCE_KEY = "tutorial_api"

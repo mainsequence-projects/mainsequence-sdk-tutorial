@@ -15,10 +15,9 @@ from .contracts import (
     DEFAULT_EXPERIENCE_LEVEL,
     DEFAULT_PREFERRED_METRIC,
     DEFAULT_PREFERRED_SYMBOL,
-    USER_PROFILE_TABLE_IDENTIFIER,
 )
 from .models import TutorialUserProfile
-from .table_connection import resolved_sql_table
+from .table_connection import catalog_table, resolved_sql_table
 
 ExperienceLevel = Literal["beginner", "comfortable", "advanced"]
 PreferredSymbol = Literal["SPY", "QQQ", "IWM"]
@@ -48,14 +47,10 @@ def default_user_preferences() -> UserPreferences:
     return UserPreferences()
 
 
-def _profile_table() -> MetaTable:
-    return MetaTable.get(identifier=USER_PROFILE_TABLE_IDENTIFIER)
-
-
 def read_user_profile(user_uid: str) -> StoredUserProfile | None:
     """Read only the application profile belonging to the authenticated user UID."""
 
-    profile_table = _profile_table()
+    profile_table = catalog_table(TutorialUserProfile)
     table, source_uid, dialect = resolved_sql_table(profile_table, TutorialUserProfile)
     operation = compile_sqlalchemy_statement(
         select(table).where(table.c.user_uid == UUID(user_uid)).limit(1),
@@ -76,7 +71,7 @@ def read_user_profile(user_uid: str) -> StoredUserProfile | None:
 def save_user_preferences(user_uid: str, preferences: UserPreferences) -> StoredUserProfile:
     """Upsert preferences for the authenticated user; callers cannot choose another UID."""
 
-    profile_table = _profile_table()
+    profile_table = catalog_table(TutorialUserProfile)
     table, source_uid, dialect = resolved_sql_table(profile_table, TutorialUserProfile)
     statement = dialect_upsert(
         table,

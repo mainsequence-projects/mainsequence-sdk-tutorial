@@ -6,6 +6,12 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from metatables import (
+    ApiReadinessTimeout,
+    ApiStartingError,
+    TransferDeadlineError,
+    TransferOutcomeUnknown,
+)
 
 from api.tutorial_api import main
 from mainsequence_sdk_tutorial.command_center_api import (
@@ -153,6 +159,50 @@ def test_fastapi_routes_return_the_shared_contract(monkeypatch, market_bars_fram
     assert metrics_response["meta"]["refresh"]["refresh_state"] == "not_needed"
     latest_response = main.latest_market_snapshot(symbol=None)
     assert {row["symbol"] for row in latest_response["rows"]} == {"SPY", "QQQ", "IWM"}
+
+
+@pytest.mark.parametrize(
+    ("error", "status", "code", "retry"),
+    [
+        (ApiStartingError("waking", retry_after_ms=1200), 503, "dependency_starting", "2"),
+        (ApiReadinessTimeout("unknown"), 503, "dependency_checking", None),
+        (TransferDeadlineError("stalled"), 504, "read_timeout", None),
+    ],
+)
+def test_market_service_failure_is_not_missing_data(
+    monkeypatch, operator, local_platform, http_request, error, status, code, retry
+):
+    calls = []
+
+    def interrupted(**kwargs):
+        calls.append(kwargs)
+        raise error
+
+    monkeypatch.setattr(main, "read_daily_market_bar_frame", interrupted)
+    monkeypatch.setattr(main, "market_refresh_coordinator", None)
+    response = http_request(main.app, method="GET", path="/market/bars",
+                            headers={"Authorization": local_platform.authorization})
+    assert len(calls) == 1
+    assert response.status == status
+    assert response.json() == {"detail": {"code": code}}
+    assert response.headers.get("retry-after") == retry
+
+
+def test_uncertain_profile_write_is_not_replayed(monkeypatch, local_platform, http_request):
+    calls = []
+
+    def unknown(*args, **kwargs):
+        calls.append(1)
+        raise TransferOutcomeUnknown("internal details")
+
+    monkeypatch.setattr(main, "save_user_preferences", unknown)
+    response = http_request(main.app, method="PUT", path="/me/profile",
+                            headers={"Authorization": local_platform.authorization},
+                            json_body={"preferred_symbol": "QQQ"})
+    assert calls == [1]
+    assert response.status == 503
+    assert response.json() == {"detail": {"code": "write_outcome_unknown"}}
+    assert "retry-after" not in response.headers
 
 
 def test_explicit_refresh_api_uses_platform_user_and_accepts_no_ids(

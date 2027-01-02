@@ -28,6 +28,7 @@ from mainsequence.code_repository_context import get_code_repository_context
 from metatables import MetaTable, get_runtime_context, resolve_api_endpoint
 
 from mainsequence_sdk_tutorial.contracts import (
+    ALEMBIC_VERSION_TABLE_NAME,
     ARTIFACT_CHECK_JOB_ENTRYPOINT,
     ARTIFACT_CHECK_JOB_NAME,
     CODE_REPOSITORY_NAME,
@@ -35,6 +36,7 @@ from mainsequence_sdk_tutorial.contracts import (
     EXPECTED_REPOSITORY,
     JOB_ENTRYPOINT,
     JOB_NAME,
+    METATABLE_NAMESPACE,
     MIGRATION_JOB_ENTRYPOINT,
     MIGRATION_JOB_NAME,
     TUTORIAL_AGENT_KEYS,
@@ -141,21 +143,19 @@ def _workflow_release_keys(branch_uid: str) -> dict[str, str]:
     return bindings
 
 
-def _provider_table_contract() -> tuple[set[str], dict[str, set[str]], dict[str, int]]:
-    identifiers: set[str] = set()
+def _provider_table_contract() -> tuple[dict[str, str], dict[str, set[str]], dict[str, int]]:
     dependencies: dict[str, set[str]] = {}
     ranks: dict[str, int] = {}
     identifier_by_table_name: dict[str, str] = {}
     models = list(migration.metatable_models)
     for index, model in enumerate(models):
         identifier = str(model.__metatable_identifier__)
-        identifiers.add(identifier)
         identifier_by_table_name[str(model.__table__.name)] = identifier
         # Later provider entries are removed first. The registry remains last.
         ranks[identifier] = len(models) - index
 
     registry_identifier = str(migration.alembic_registry.__metatable_identifier__)
-    identifiers.add(registry_identifier)
+    identifier_by_table_name[ALEMBIC_VERSION_TABLE_NAME] = registry_identifier
     ranks[registry_identifier] = 10_000
     dependencies[registry_identifier] = set()
 
@@ -167,7 +167,7 @@ def _provider_table_contract() -> tuple[set[str], dict[str, set[str]], dict[str,
             if target_identifier:
                 model_dependencies.add(target_identifier)
         dependencies[identifier] = model_dependencies
-    return identifiers, dependencies, ranks
+    return identifier_by_table_name, dependencies, ranks
 
 
 class SDKIntegrationAdapter:
@@ -421,16 +421,36 @@ class SDKIntegrationAdapter:
     def _table_resources(self) -> list[InventoryResource]:
         # No fallback to an empty table set: a failed full inventory stays failed.
         resources: list[InventoryResource] = []
-        identifiers, table_dependencies, table_ranks = _provider_table_contract()
+        expected, table_dependencies, table_ranks = _provider_table_contract()
         table_context = get_runtime_context()
         data_source_uid = str((table_context.data_source or {}).get("uid") or "")
         table_api_endpoint = resolve_api_endpoint().url
         if not data_source_uid:
             raise RuntimeError("The MetaTables API has no active DataSource.")
-        meta_tables = list(MetaTable.filter(identifier__in=sorted(identifiers)))
+        # The provider key survives a namespace upgrade. Filtering on the new names alone
+        # would silently hide the old hosted tables and incorrectly suggest a clean slate.
+        meta_tables = list(
+            MetaTable.filter(
+                migration_provider_key=migration.migration_provider_key,
+                data_source__uid=data_source_uid,
+            )
+        )
+        for table in meta_tables:
+            schema, name = table.relation
+            if (
+                schema != METATABLE_NAMESPACE
+                or name not in expected
+                or expected[name] != table.identifier
+            ):
+                raise RuntimeError(
+                    f"Unexpected tutorial table binding: {schema}.{name}. "
+                    "Verify the namespace, name and identifier before proceeding."
+                )
         metatable_uid_by_identifier = {
             str(table.identifier): _required_uid(table, "MetaTable") for table in meta_tables
         }
+        if len(meta_tables) != len(metatable_uid_by_identifier):
+            raise RuntimeError("The tutorial provider returned duplicate table identities.")
         for table in meta_tables:
             identifier = str(table.identifier)
             provider_key = str(table.migration_provider_key or "")
@@ -462,6 +482,9 @@ class SDKIntegrationAdapter:
                         "api_endpoint": table_api_endpoint,
                         "migration_provider_key": provider_key,
                         "physical_table_name": table.physical_table_name,
+                        "namespace": table.relation[0],
+                        "table_name": table.relation[1],
+                        "concept_name": table.concept_name,
                         "provisioning_status": table.provisioning_status,
                         "delete_rank": table_ranks[identifier],
                     },
@@ -510,6 +533,12 @@ class SDKIntegrationAdapter:
                 "data_source_uid"
             ) or instance.migration_provider_key != resource.metadata.get("migration_provider_key"):
                 raise RuntimeError("MetaTable binding or provider ownership changed.")
+            expected_relation = (resource.metadata.get("namespace"), resource.metadata.get("table_name"))
+            if (
+                instance.relation != expected_relation
+                or instance.identifier != resource.metadata.get("identifier")
+            ):
+                raise RuntimeError("MetaTable identity changed; collect a new inventory.")
             return True
         code_repository_branch_uid = _optional_uid(
             getattr(instance, "code_repository_branch_uid", None)

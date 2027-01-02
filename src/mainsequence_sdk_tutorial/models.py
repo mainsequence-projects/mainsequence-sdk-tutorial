@@ -36,10 +36,17 @@ from .contracts import (
     METATABLE_NAMESPACE,
     USER_PROFILE_TABLE_IDENTIFIER,
     USER_PROFILE_TABLE_NAME,
+    display_name,
 )
 
 
+def concept_name(name: str) -> str:
+    """Distinguish another learner's concepts when both copies share a catalog."""
+    return display_name(name, name)
+
+
 class Base(DeclarativeBase):
+    __metatable_namespace__ = METATABLE_NAMESPACE
     metadata = MetaData(naming_convention=sqlalchemy_naming_convention())
 
 
@@ -47,11 +54,11 @@ class Asset(PlatformManagedMetaTable, Base):
     """Small instrument master shared by both time-indexed datasets."""
 
     __tablename__ = ASSET_TABLE_NAME
-    __metatable_namespace__ = METATABLE_NAMESPACE
     __metatable_identifier__ = ASSET_TABLE_IDENTIFIER
     __metatable_description__ = (
-        "Instrument master for the real, public ETF symbols used by the tutorial market pipeline."
+        "One row per exchange-traded fund (ETF) in the tutorial's list of public US symbols."
     )
+    __metatable_concept_name__ = concept_name("Tutorial ETF")
     __metatable_labels__ = ["tutorial", "market-data", "instrument", "beginner"]
 
     uid: Mapped[uuid.UUID] = mapped_column(
@@ -90,11 +97,11 @@ class DailyPriceStorage(PlatformTimeIndexMetaTable, Base):
 
     __tablename__ = LEGACY_DAILY_PRICE_TABLE_NAME
     __table_args__ = (Index(None, "asset_identifier"),)
-    __metatable_namespace__ = METATABLE_NAMESPACE
     __metatable_identifier__ = LEGACY_DAILY_PRICE_TABLE_IDENTIFIER
     __metatable_description__ = (
-        "Legacy close-only tutorial table retained for migration history; use daily_market_bar."
+        "One closing price per ETF per trading day from the original lesson. No new prices arrive."
     )
+    __metatable_concept_name__ = concept_name("Tutorial Daily Price")
     __metatable_labels__ = ["tutorial", "legacy"]
     __time_index_name__ = "time_index"
     __index_names__ = ["time_index", "asset_identifier"]
@@ -109,11 +116,11 @@ class DailyPriceStorage(PlatformTimeIndexMetaTable, Base):
     )
     asset_identifier: Mapped[str] = mapped_column(
         String(64),
-        ForeignKey(f"{ASSET_TABLE_NAME}.asset_identifier", ondelete="RESTRICT"),
+        ForeignKey(f"{METATABLE_NAMESPACE}.{ASSET_TABLE_NAME}.asset_identifier", ondelete="RESTRICT"),
         nullable=False,
         info={
             "label": "Symbol",
-            "description": "Ticker from the tutorial instrument master.",
+            "description": "ETF whose closing price was recorded.",
         },
     )
     close: Mapped[float] = mapped_column(
@@ -131,11 +138,11 @@ class DailyMarketBarStorage(PlatformTimeIndexMetaTable, Base):
 
     __tablename__ = DAILY_MARKET_BAR_TABLE_NAME
     __table_args__ = (Index(None, "asset_identifier"),)
-    __metatable_namespace__ = METATABLE_NAMESPACE
     __metatable_identifier__ = DAILY_MARKET_BAR_TABLE_IDENTIFIER
     __metatable_description__ = (
-        "Completed daily OHLCV market bars from Yahoo Finance, keyed by UTC day and ETF symbol."
+        "One row per ETF per completed trading day. Prices and volume come from Yahoo Finance after the market closes."
     )
+    __metatable_concept_name__ = concept_name("Tutorial Daily Market Bar")
     __metatable_labels__ = ["tutorial", "market-data", "ohlcv", "beginner"]
     __time_index_name__ = "time_index"
     __index_names__ = ["time_index", "asset_identifier"]
@@ -148,9 +155,9 @@ class DailyMarketBarStorage(PlatformTimeIndexMetaTable, Base):
     )
     asset_identifier: Mapped[str] = mapped_column(
         String(64),
-        ForeignKey(f"{ASSET_TABLE_NAME}.asset_identifier", ondelete="RESTRICT"),
+        ForeignKey(f"{METATABLE_NAMESPACE}.{ASSET_TABLE_NAME}.asset_identifier", ondelete="RESTRICT"),
         nullable=False,
-        info={"label": "Symbol", "description": "Ticker from the instrument master."},
+        info={"label": "Symbol", "description": "ETF whose trading prices and volume were observed."},
     )
     open: Mapped[float] = mapped_column(
         Float,
@@ -177,7 +184,7 @@ class DailyMarketBarStorage(PlatformTimeIndexMetaTable, Base):
         nullable=False,
         info={
             "label": "Adjusted Close",
-            "description": "Closing price adjusted for distributions and splits.",
+            "description": "Closing price in USD adjusted for distributions and splits.",
         },
     )
     volume: Mapped[int] = mapped_column(
@@ -192,12 +199,11 @@ class DailyMarketMetricStorage(PlatformTimeIndexMetaTable, Base):
 
     __tablename__ = DAILY_MARKET_METRIC_TABLE_NAME
     __table_args__ = (Index(None, "asset_identifier"),)
-    __metatable_namespace__ = METATABLE_NAMESPACE
     __metatable_identifier__ = DAILY_MARKET_METRIC_TABLE_IDENTIFIER
     __metatable_description__ = (
-        "Daily return, 20-session total return, and annualized 20-session realized volatility "
-        "derived from the tutorial market-bar table."
+        "One row per ETF per trading day after 21 prices. Returns and annualized volatility are calculated from adjusted closing prices after each daily update."
     )
+    __metatable_concept_name__ = concept_name("Tutorial Daily Market Measurement")
     __metatable_labels__ = ["tutorial", "market-data", "derived-metric", "beginner"]
     __time_index_name__ = "time_index"
     __index_names__ = ["time_index", "asset_identifier"]
@@ -210,9 +216,9 @@ class DailyMarketMetricStorage(PlatformTimeIndexMetaTable, Base):
     )
     asset_identifier: Mapped[str] = mapped_column(
         String(64),
-        ForeignKey(f"{ASSET_TABLE_NAME}.asset_identifier", ondelete="RESTRICT"),
+        ForeignKey(f"{METATABLE_NAMESPACE}.{ASSET_TABLE_NAME}.asset_identifier", ondelete="RESTRICT"),
         nullable=False,
-        info={"label": "Symbol", "description": "Ticker from the instrument master."},
+        info={"label": "Symbol", "description": "ETF whose returns and volatility were measured."},
     )
     daily_return: Mapped[float] = mapped_column(
         Float,
@@ -227,7 +233,7 @@ class DailyMarketMetricStorage(PlatformTimeIndexMetaTable, Base):
         nullable=False,
         info={
             "label": "20-Day Return",
-            "description": "Adjusted-close return over the previous 20 trading sessions.",
+            "description": "Return over the previous 20 trading sessions as a decimal; 0.01 means 1%.",
         },
     )
     realized_volatility_20d: Mapped[float] = mapped_column(
@@ -236,7 +242,7 @@ class DailyMarketMetricStorage(PlatformTimeIndexMetaTable, Base):
         info={
             "label": "20-Day Realized Volatility",
             "description": (
-                "Sample standard deviation of 20 daily returns, annualized with sqrt(252)."
+                "Annualized variation of the last 20 daily returns as a decimal; 0.20 means 20%."
             )
         },
     )
@@ -261,11 +267,11 @@ class TutorialUserProfile(PlatformManagedMetaTable, Base):
             name="preferred_metric_allowed",
         ),
     )
-    __metatable_namespace__ = METATABLE_NAMESPACE
     __metatable_identifier__ = USER_PROFILE_TABLE_IDENTIFIER
     __metatable_description__ = (
-        "Per-user tutorial preferences keyed by the public user UID authenticated by Main Sequence."
+        "One row per signed-in user who saved a symbol, measurement and experience level in the tutorial app."
     )
+    __metatable_concept_name__ = concept_name("Tutorial User Profile")
     __metatable_labels__ = ["tutorial", "application-profile", "personalization", "beginner"]
 
     user_uid: Mapped[uuid.UUID] = mapped_column(

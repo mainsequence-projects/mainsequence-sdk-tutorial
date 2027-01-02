@@ -78,6 +78,11 @@ FastAPI release is discovered, which identity belongs to a CodeRepositoryBranch,
 expects on the wire. The CodeRepository-local skills route the agent to the current supported contract
 before it changes code or platform state. In this CodeRepository, for example:
 
+- `metatables/metatables-concept-names` helps you name what **one row means**, independently
+  of where it is stored. We use it when naming an ETF and its daily measurements.
+- `metatables/metatables-table-discovery` helps you find existing data before creating a table.
+- `metatables/metatables-hosted-requests` explains how the client waits for a sleeping service
+  and how the API distinguishes a timeout from a successful read with no rows.
 - `metatables/metatables-time-index-table-updates` governs the producer and transformation;
 - `metatables/metatables-meta-tables` and `metatables-migrations` govern table contracts;
 - `metatables/metatables-local-development` explains how to verify the actual data connection;
@@ -155,11 +160,16 @@ git diff
 The command looks up the registered name using the UID from this checkout. If they differ, it
 stops and shows the registered name. Check the checkout before correcting the setting.
 When they match, it labels your Jobs and Agents in the local workflow and Helper card.
-It prints your repository, branch, namespace and market table. It does not publish anything.
+It prints the repository, branch, namespace and five tables with their concept names.
+It does not publish anything.
 
-Think of the namespace as a folder for permissions and the table names as labels on the data.
-For `etf-lab-ana`, the namespace is `etf-lab-ana` and the asset table is `etf_lab_ana__asset`.
-Another learner in the same Environment gets different labels and a separate migration history.
+Imagine two learners each storing a table called `asset`. How do you know which one to read?
+The **namespace** is the part of the address that identifies the collection. For a repository
+named `etf-lab-ana`, the namespace is `etf_lab_ana`. On PostgreSQL it is a database schema:
+`etf_lab_ana.asset`. Local SQLite uses one file and stores the same table as
+`etf_lab_ana__asset`. You write the short table name once; the client handles the difference.
+Use the exact namespace printed by setup, especially for long or unusual repository names.
+
 Use **the same name on both branches**. Keep it after the first migration: changing it points
 the application at a new set of tables rather than moving your existing data.
 
@@ -208,7 +218,7 @@ DailyMarketBar updater ──writes──> daily_market_bar TimeIndexMetaTable
     │ explicit dependency
     ▼
 DailyMarketMetric updater ──writes──> daily_market_metric TimeIndexMetaTable
-    │ governed reads through stable table identifiers
+    │ governed reads by namespace and table name
     ▼
 FastAPI ──tabular contract──> Command Center and other authorized API clients
     │
@@ -245,7 +255,7 @@ governed MetaTable registration.
 
 ### Start the data service locally
 
-This branch pins `mainsequence-metatable` `0.1.95`; its Environment needs a compatible MetaTables
+This branch pins `mainsequence-metatable` `0.1.103`; its Environment needs a compatible MetaTables
 service. The `metatables` client and the local API it starts come from that one installed
 package. The [design contract](design-contract.md) records the published versions tested together.
 
@@ -362,35 +372,72 @@ statements for the API's reported dialect, binds values rather than inserting th
 and checks that each table belongs to the active DataSource. The second call proves that the
 natural symbol identity prevents duplicates.
 
-Confirm the four current application table identities. These are the reference examples.
-For your own copy, print your exact identifiers first and use them in the filters below.
-Long names may be shortened, so copy the printed values rather than guessing.
+### Find a table by what it means
+
+Suppose you want to graph the price of SPY. Start with a question: **what does one row
+represent?** This is called the table's *grain*. A fund, a daily price observation and a
+calculated return are three different things, even if all three mention SPY.
+
+The table's address tells Python where to look. Its **concept name** tells people and
+tools what they found. In `src/mainsequence_sdk_tutorial/models.py` the two declarations are
+`__tablename__` and `__metatable_concept_name__`. The reference copy uses these names:
+
+| Short name | Concept | One row means |
+|---|---|---|
+| `asset` | Tutorial ETF | One fund, such as SPY |
+| `daily_market_bar` | Tutorial Daily Market Bar | One fund's prices and volume on one trading day |
+| `daily_market_metric` | Tutorial Daily Market Measurement | One fund's returns and volatility on one trading day |
+| `user_profile` | Tutorial User Profile | One person's saved choices |
+| `daily_price` | Tutorial Daily Price | One historical close from the original lesson; no longer updated |
+
+A learner's copy prefixes its concepts with its own repository name. The three
+price and measurement models link to `asset` by `asset_identifier`. A **foreign key**
+means that a price must belong to a real fund in our list. Those links also tell Auto
+Ontology how the concepts relate when that optional service is available. You can search
+by column with MetaTables alone.
+
+Use your own namespace from checkpoint 1 in place of `mainsequence_sdk_tutorial`:
 
 ```bash
-uv run python -m mainsequence_sdk_tutorial.repository_setup
-
-uv run metatables --local meta-table list \
-  --filter identifier=mainsequence_sdk_tutorial__asset
-
-uv run metatables --local meta-table list \
-  --filter identifier=mainsequence_sdk_tutorial__daily_market_bar
-
-uv run metatables --local meta-table list \
-  --filter identifier=mainsequence_sdk_tutorial__daily_market_metric
-
-uv run metatables --local meta-table list \
-  --filter identifier=mainsequence_sdk_tutorial__user_profile
+uv run metatables --local meta-table list --filter namespace=mainsequence_sdk_tutorial
 ```
 
-The fourth table is not a second copy of the platform user account. Main Sequence owns account
+Which table contains a price adjusted for dividends and splits? Open `uv run python`,
+then ask the catalog for a column name and print just its meaning and units:
+
+```python
+from metatables import MetaTable, configure_local_client, get_runtime_context
+from mainsequence_sdk_tutorial.contracts import METATABLE_NAMESPACE
+
+configure_local_client()
+source = get_runtime_context().data_source
+matches = MetaTable.column_search(
+    "adjusted_close", namespace=METATABLE_NAMESPACE, data_source__uid=source["uid"]
+)
+for table in matches["results"]:
+    for column in table.columns:
+        if column.name == "adjusted_close":
+            print(table.concept_name, column.description, sep=": ")
+```
+
+In the reference copy you should see:
+
+> Tutorial Daily Market Bar: Closing price in USD adjusted for distributions and splits.
+
+If nothing prints, check the selected data source, namespace and read access before
+creating another table. Type `exit()` to return to your terminal. For the full metadata
+you can also run `uv run metatables --local time-index-table column-search adjusted_close --filter namespace=mainsequence_sdk_tutorial`.
+
+At this point the tables exist, but only the fund list has
+been seeded. The next checkpoint supplies prices. The separate `alembic_version` ledger
+records the revision; it is not a sixth business concept.
+
+The profile table is not a second copy of the platform user account. Main Sequence owns account
 identity. This CodeRepository owns only the preferences its application needs: explanation level,
 preferred symbol, and preferred metric. The public user UID connects those responsibilities.
 
-The old `mainsequence_sdk_tutorial__daily_price` table may still be visible because revision `0001`
-created it. It is migration history, not the current product, and no current producer writes to it.
-
-Checkpoint proof: the migration reports revision `0003`, each current identifier resolves to one
-active MetaTable, and repeated seeding returns the same three symbols.
+Checkpoint proof: the migration reports revision `0003`, the column search locates the
+market bar, and repeated seeding returns the same three symbols.
 
 ## Checkpoint 4 — run the source and transformation together
 
@@ -439,19 +486,37 @@ progress, and the transformation emits only measurements after its own progress.
 market holiday can also produce no new completed session. Empty incremental output is safe; a
 duplicate `(time_index, asset_identifier)` is not.
 
-Checkpoint proof: both current table identifiers resolve, measurements exist after their warm-up,
+Checkpoint proof: both market tables resolve, measurements exist after their warm-up,
 and a second run does not duplicate the row grain.
 
 ## Checkpoint 5 — inspect and share the published product
 
-Read both datasets through their logical identifiers:
+Read both datasets using their namespace and table names:
 
 ```bash
 uv run mainsequence-tutorial-data --local read
 ```
 
-This script is a consumer. It uses `TimeIndexTableRef.from_identifier(...)`; it does not know a
-physical database name and does not import the producer's calculation.
+This script is a consumer. It reads the stored measurements instead of recalculating
+them. Here is how `consumers.py` finds a published table; try it in `uv run python`:
+
+```python
+from metatables import TimeIndexTableRef, configure_local_client, get_runtime_context
+from mainsequence_sdk_tutorial.models import DailyMarketMetricStorage
+
+configure_local_client()
+model = DailyMarketMetricStorage.__table__
+measurements = TimeIndexTableRef.from_physical_identity(
+    schema=model.schema, table_name=model.name,
+    data_source_uid=str(get_runtime_context().data_source["uid"]),
+)
+print(measurements.get_df_between_dates(dimension_filters={"asset_identifier": ["SPY"]}).tail(3))
+```
+
+Look for three recent trading days for SPY. Read `daily_return` as a fraction:
+`0.01` means 1%. The same code works with the namespace on PostgreSQL and the joined
+name on SQLite. The table address is separate from the stable `source.id` the API sends
+to the dashboard.
 
 MetaTables shares data through **roles**, granted to a person, a Team of people or a code
 repository branch on a namespace or on one table. Each role includes the one before it:
@@ -476,10 +541,11 @@ In that Python session, use the public MetaTables role operations:
 
 ```python
 from metatables import configure_local_client, MetaTable
-from mainsequence_sdk_tutorial.contracts import DAILY_MARKET_METRIC_TABLE_IDENTIFIER
+from mainsequence_sdk_tutorial.models import DailyMarketMetricStorage
 
 configure_local_client()
-table = MetaTable.get(identifier=DAILY_MARKET_METRIC_TABLE_IDENTIFIER)
+model = DailyMarketMetricStorage.__table__
+table = MetaTable.get(namespace=model.schema, physical_table_name=model.name)
 before = table.get_access()
 # Replace this with the verified test user's public UID, not an invented identity.
 test_user_uid = "<TEST_USER_UID>"
@@ -1025,6 +1091,22 @@ identity or Environment selection. A request without a token answers `401` befor
 After release, separate authenticated ticket cycles prove the JobRun status stream and the
 simulated ready/start/point/stop flow; local route tests do not satisfy that live proof.
 
+### Is the chart empty or did the read fail?
+
+Imagine opening the dashboard after a quiet weekend. The hosted MetaTables service
+may be asleep. The API asks for the data **once**. The SDK handles waking the service
+and waiting within the request's time limit. There is no separate wake button.
+
+| What the API returned | What it means | What to do |
+|---|---|---|
+| A successful read with zero rows | The query finished but found no observations | Check the symbol, dates and last JobRun. |
+| 503 · `dependency_starting` | The platform confirmed that MetaTables is starting | Wait for the suggested delay, then try the read again. |
+| 503 · `dependency_checking` | Readiness could not be confirmed | Check service status. A 503 alone does not prove a wake. |
+| 504 · `read_timeout` | The read ran out of time | Try the read again later. This does not mean you need a new market Job. |
+
+When saving preferences, a lost response can mean the change already happened. If you see
+`write_outcome_unknown`, reload `GET /me/` to check your saved choices before saving again.
+
 ## Checkpoint 7 — use the API in Command Center
 
 A graph is another way to read the same measurements you inspected in Checkpoint 6.
@@ -1541,20 +1623,21 @@ using one to bypass discovery. Never deploy a localhost URL or copy the private 
 file into an image.
 
 Use the matching MetaTables API release and confirm its runtime reports ready with no pending
-system migrations before pushing. This branch now uses the `0.1.95` client; keep the
+system migrations before pushing. This branch now uses the `0.1.103` client; keep the
 Environment's MetaTables API at that release or later. Since `0.1.93` the branch whose migration
 Job registers the tables owns the namespace it creates. Package installation alone neither upgrades the
 hosted service nor creates this application's tables.
 
+**Upgrading an existing copy?** Stop before pushing if the hosted tables still live in
+`public` with long prefixed names. The system upgrade prepares the catalog but does not
+move those rows. Ask the database owner to verify the existing tables and migration ledger
+before rollout. The fresh setup above is not a data transfer.
+
 ### How each workload gets its table roles
 
-A **namespace** is a named collection of tables that share access; it is not a SQL schema or a
-Git branch. A role on a namespace applies to every table in it, including tables added later.
-Your repository gets its own namespace from `CODE_REPOSITORY_NAME` in
-`src/mainsequence_sdk_tutorial/contracts.py`. The reference example uses `mainsequence-sdk-tutorial`.
-
-Two learners can share an Environment and its database because their repositories use
-different namespaces **and** different table names. By contrast, two branches of one
+A role on a **namespace** applies to every table in that schema, including tables added
+later. The reference repository uses `mainsequence_sdk_tutorial`. Two learners' repositories
+can use the same short table names in different schemas. Two branches of one
 repository use the same names. Their rows stay separate only with distinct DataSources.
 
 **Nobody creates the namespace or grants a role for the tutorial to deploy.** The push does it:

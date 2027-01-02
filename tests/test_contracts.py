@@ -24,9 +24,11 @@ from mainsequence_sdk_tutorial.contracts import (
     DAILY_MARKET_METRIC_TABLE_IDENTIFIER,
     FASTAPI_ENTRYPOINT,
     JOB_ENTRYPOINT,
+    METATABLE_NAMESPACE,
     MIGRATION_PROVIDER,
     USER_PROFILE_TABLE_IDENTIFIER,
     USER_PROFILE_TABLE_NAME,
+    display_name,
 )
 from mainsequence_sdk_tutorial.migrations.registry import metatable_provider_models
 from mainsequence_sdk_tutorial.models import (
@@ -41,11 +43,13 @@ CODE_REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_canonical_model_identities_and_registry() -> None:
-    assert ASSET_TABLE_IDENTIFIER == ASSET_TABLE_NAME
+    assert ASSET_TABLE_NAME == "asset"
+    assert ASSET_TABLE_IDENTIFIER == f"{METATABLE_NAMESPACE}__asset"
     assert Asset.__metatable_identifier__ == ASSET_TABLE_IDENTIFIER
     assert DailyMarketBarStorage.__metatable_identifier__ == DAILY_MARKET_BAR_TABLE_IDENTIFIER
     assert DailyMarketMetricStorage.__metatable_identifier__ == DAILY_MARKET_METRIC_TABLE_IDENTIFIER
-    assert USER_PROFILE_TABLE_IDENTIFIER == USER_PROFILE_TABLE_NAME
+    assert USER_PROFILE_TABLE_NAME == "user_profile"
+    assert USER_PROFILE_TABLE_IDENTIFIER == f"{METATABLE_NAMESPACE}__user_profile"
     assert TutorialUserProfile.__metatable_identifier__ == USER_PROFILE_TABLE_IDENTIFIER
     assert metatable_provider_models() == [
         Asset,
@@ -62,6 +66,22 @@ def test_canonical_model_identities_and_registry() -> None:
             if isinstance(constraint, CheckConstraint)
         ]
     ) == 3
+
+
+def test_schema_and_concepts_match_the_lesson() -> None:
+    models = metatable_provider_models()
+    assert {m.__table__.schema for m in models} == {METATABLE_NAMESPACE}
+    assert {m.__table__.name: m.__metatable_concept_name__ for m in models} == {
+        "asset": display_name("Tutorial ETF", "Tutorial ETF"),
+        "daily_price": display_name("Tutorial Daily Price", "Tutorial Daily Price"),
+        "daily_market_bar": display_name("Tutorial Daily Market Bar", "Tutorial Daily Market Bar"),
+        "daily_market_metric": display_name("Tutorial Daily Market Measurement", "Tutorial Daily Market Measurement"),
+        "user_profile": display_name("Tutorial User Profile", "Tutorial User Profile"),
+    }
+    for model in models:
+        name = model.__table__.name
+        assert model.sql_name(dialect="postgresql") == f"{METATABLE_NAMESPACE}.{name}"
+        assert model.sql_name(dialect="sqlite") == f"{METATABLE_NAMESPACE}__{name}"
 
 
 def test_time_series_index_and_foreign_key_contracts() -> None:

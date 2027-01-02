@@ -34,11 +34,32 @@ def test_setup_uses_registered_name_but_teardown_stays_canonical(monkeypatch, tm
         sdk_adapter.SDKIntegrationAdapter(tmp_path)._context()
 
 
+def test_inventory_refuses_old_public_layout(monkeypatch, tmp_path):
+    source = SimpleNamespace(data_source={"uid": "tutorial-source"})
+    monkeypatch.setattr(sdk_adapter, "get_runtime_context", lambda: source)
+    monkeypatch.setattr(sdk_adapter, "resolve_api_endpoint", lambda: SimpleNamespace(url="local"))
+
+    def find_tables(**filters):
+        assert filters == {
+            "migration_provider_key": sdk_adapter.migration.migration_provider_key,
+            "data_source__uid": "tutorial-source",
+        }
+        identifier = contracts.ASSET_TABLE_IDENTIFIER
+        return [SimpleNamespace(relation=("public", identifier), identifier=identifier)]
+
+    monkeypatch.setattr(sdk_adapter.MetaTable, "filter", find_tables)
+    with pytest.raises(RuntimeError, match=r"Unexpected tutorial table binding: public\."):
+        sdk_adapter.SDKIntegrationAdapter(tmp_path)._table_resources()
+
+
 def test_names_that_normalize_or_shorten_do_not_collide():
     names = ["my-app", "my_app", "My App", "my.app", "a" * 75 + "x", "a" * 75 + "y"]
     namespaces = {contracts.repository_namespace(name) for name in names}
     assert len({name.replace("-", "_") for name in namespaces}) == len(names)
     assert all(len(name) <= 46 for name in namespaces)
+    assert contracts.repository_namespace("mainsequence-sdk-tutorial") == "mainsequence_sdk_tutorial"
+    for reserved in ("main", "public", "db-events", "pg-market", "sqlite-data"):
+        assert contracts.repository_namespace(reserved).startswith("repo_")
 
 
 # Import each copy in its own interpreter: SQLAlchemy binds names at import time.
@@ -52,11 +73,16 @@ from mainsequence_sdk_tutorial import contracts as c
 from mainsequence_sdk_tutorial.migrations import migration
 from mainsequence_sdk_tutorial.repository_setup import configure
 assert c.CODE_REPOSITORY_NAME == sys.argv[1]
-assert migration.branch_access == {sys.argv[1]: "editor"}
-assert migration.alembic_registry.__metatable_namespace__ == sys.argv[1]
+schema = sys.argv[1].replace("-", "_")
+assert migration.branch_access == {schema: "editor"}
+assert migration.alembic_registry.__metatable_namespace__ == schema
 assert migration.alembic_registry.__metatable_identifier__ == sys.argv[1].replace("-", "_") + ".alembic_version"
-assert all(m.__metatable_namespace__ == sys.argv[1] for m in migration.metatable_models)
-config = alembic_config_for_provider(migration, sqlalchemy_url="sqlite:///" + sys.argv[2])
+assert all(m.__metatable_namespace__ == schema for m in migration.metatable_models)
+concepts = {m.__metatable_concept_name__ for m in migration.metatable_models}
+assert len(concepts) == 5
+if sys.argv[1] != c.REFERENCE_NAME:
+    assert all(concept.startswith(sys.argv[1] + " · ") for concept in concepts)
+config = alembic_config_for_provider(migration, sqlalchemy_url="sqlite+metatables:///" + sys.argv[2])
 command.upgrade(config, "head")
 command.upgrade(config, "head")
 configure(Path.cwd(), "development", write=True)

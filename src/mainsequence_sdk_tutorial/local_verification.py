@@ -9,7 +9,13 @@ import pandas as pd
 from metatables import MetaTable, get_runtime_status
 
 from .consumers import read_daily_market_bar_frame, read_daily_market_metric_frame
-from .contracts import DEFAULT_MARKET_SYMBOLS, METRIC_WINDOW, TRADING_DAYS_PER_YEAR
+from .contracts import (
+    ALEMBIC_VERSION_TABLE_NAME,
+    DEFAULT_MARKET_SYMBOLS,
+    METATABLE_NAMESPACE,
+    METRIC_WINDOW,
+    TRADING_DAYS_PER_YEAR,
+)
 from .fixtures import seed_instruments
 from .migration_operations import apply_tutorial_migrations
 from .migrations import migration
@@ -23,15 +29,23 @@ METRIC_ABSOLUTE_TOLERANCE = 1e-10
 
 def _provider_bindings(source_uid: str) -> dict[str, str]:
     bindings = {}
-    for model in [migration.alembic_registry, *migration.metatable_models]:
-        table = MetaTable.get(identifier=model.__metatable_identifier__)
+    relations = {
+        model.__table__.name: model.__metatable_concept_name__ for model in migration.metatable_models
+    }
+    relations[ALEMBIC_VERSION_TABLE_NAME] = None
+    for name, concept in relations.items():
+        table = MetaTable.get(
+            namespace=METATABLE_NAMESPACE, physical_table_name=name, data_source__uid=source_uid
+        )
+        if table.relation != (METATABLE_NAMESPACE, name) or (concept and table.concept_name != concept):
+            raise RuntimeError(f"Unexpected tutorial relation or concept for {name}.")
         if (
             str(table.data_source_uid) != source_uid
             or table.provisioning_status != "active"
             or table.migration_provider_key != migration.migration_provider_key
         ):
             raise RuntimeError("A tutorial binding is not active in the verified local DataSource.")
-        bindings[table.identifier] = str(table.uid)
+        bindings[name] = str(table.uid)
     return bindings
 
 
@@ -138,6 +152,7 @@ def verify_local_product() -> dict[str, Any]:
         "market_metric_rows": len(metrics),
         "checks": [
             "client-owned migration",
+            "namespace, five concept names and version ledger",
             "repeatable instrument seed",
             "real Yahoo pipeline",
             "independently recomputed measurements",

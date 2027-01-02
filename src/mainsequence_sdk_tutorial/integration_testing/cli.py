@@ -42,7 +42,7 @@ def _inventory(args: argparse.Namespace) -> int:
             "resource_count": len(inventory.resources),
             "inventory_scope": inventory.scope.value,
             "data_inventory_status": (
-                "checked" if inventory.scope is InventoryScope.FULL else "not_checked"
+                "checked" if inventory.scope is not InventoryScope.DEPLOYMENTS else "not_checked"
             ),
             "active_job_run_uids": list(inventory.active_job_run_uids),
             "active_deployment_run_uids": list(inventory.active_deployment_run_uids),
@@ -105,7 +105,7 @@ def _teardown(args: argparse.Namespace) -> int:
             "profile": plan.profile.value,
             "inventory_scope": after.scope.value,
             "data_inventory_status": (
-                "checked" if after.scope is InventoryScope.FULL else "not_checked"
+                "checked" if after.scope is not InventoryScope.DEPLOYMENTS else "not_checked"
             ),
             "plan_hash": plan.plan_hash,
             "branch": after.repository_branch,
@@ -158,7 +158,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--scope",
         choices=[scope.value for scope in InventoryScope],
         default=InventoryScope.FULL.value,
-        help="Full includes live MetaTables; deployments inspects only platform workloads/images.",
+        help="Use legacy-public only for a data reset of pre-schema PostgreSQL tables.",
     )
     inventory.add_argument("--output-dir", required=True)
     inventory.set_defaults(handler=_inventory)

@@ -302,6 +302,21 @@ neither mocked clients nor synthetic inventories. The subsequent confirmed teard
 the live destructive test of deletion and resume; the preflight alone does not prove those writes.
 Inventory schema 7 seals coverage. Regenerate older inventories and plans before using this runner.
 
+### Retiring the pre-schema PostgreSQL layout
+
+For an explicitly authorized **data reset** only, add `--scope legacy-public` to
+the inventory command when the old tables still live in `public`. This selects
+the tutorial's prefixed names and requires exact agreement between the provider
+and namespace in the active DataSource. Review each UID and its drop impact.
+Only `--profile data` is permitted. The same confirmation, clean-tree and
+active-run checks apply; the ledger is removed last. A reset destroys stored
+preferences as well as market rows. It is not a migration or a way to preserve data.
+
+After teardown, use the normal full inventory to verify the old bindings are
+gone. Rebuild through the branch workflow. Verify the short names, ledger
+and new rows before accepting the deployment. Never use legacy scope for
+acceptance, mixed layouts or a new installation.
+
 ## Generate a dry-run plan
 
 ```bash

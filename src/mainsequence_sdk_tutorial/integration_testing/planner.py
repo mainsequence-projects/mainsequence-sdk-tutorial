@@ -135,6 +135,8 @@ def build_teardown_plan(inventory: Inventory, profile: TeardownProfile) -> Teard
     """Select one exact profile and order its deletes without expanding its scope."""
 
     _validate_inventory(inventory)
+    if inventory.scope is InventoryScope.LEGACY_PUBLIC and profile is not TeardownProfile.DATA:
+        raise ValueError("A legacy-public inventory only permits the data profile.")
     selected_components = PROFILE_COMPONENTS[profile]
     if inventory.scope is InventoryScope.DEPLOYMENTS and Component.DATA in selected_components:
         raise ValueError(

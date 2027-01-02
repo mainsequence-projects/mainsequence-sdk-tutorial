@@ -15,6 +15,7 @@ SCHEMA_VERSION = 7
 
 class InventoryScope(StrEnum):
     FULL = "full"
+    LEGACY_PUBLIC = "legacy-public"
     DEPLOYMENTS = "deployments"
 
 

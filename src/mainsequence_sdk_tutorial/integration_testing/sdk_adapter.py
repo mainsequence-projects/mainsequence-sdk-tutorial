@@ -381,7 +381,7 @@ class SDKIntegrationAdapter:
                 )
             )
 
-        if self.scope is InventoryScope.FULL:
+        if self.scope is not InventoryScope.DEPLOYMENTS:
             resources.extend(self._table_resources())
 
         active_job_runs: list[str] = []
@@ -435,12 +435,23 @@ class SDKIntegrationAdapter:
                 data_source__uid=data_source_uid,
             )
         )
+        legacy = self.scope is InventoryScope.LEGACY_PUBLIC
+        schema_name = METATABLE_NAMESPACE
+        if legacy:
+            if table_context.dialect != "postgresql":
+                raise RuntimeError("Legacy public teardown is only for hosted PostgreSQL.")
+            schema_name = "public"
+            expected = {f"{METATABLE_NAMESPACE}__{k}": v for k, v in expected.items()}
+            scoped = MetaTable.filter(namespace=METATABLE_NAMESPACE, data_source__uid=data_source_uid)
+            if {str(t.uid) for t in scoped} != {str(t.uid) for t in meta_tables}:
+                raise RuntimeError("Legacy namespace and provider disagree; stop before deletion.")
         for table in meta_tables:
             schema, name = table.relation
             if (
-                schema != METATABLE_NAMESPACE
+                schema != schema_name
                 or name not in expected
                 or expected[name] != table.identifier
+                or table.namespace != METATABLE_NAMESPACE
             ):
                 raise RuntimeError(
                     f"Unexpected tutorial table binding: {schema}.{name}. "
@@ -482,7 +493,8 @@ class SDKIntegrationAdapter:
                         "api_endpoint": table_api_endpoint,
                         "migration_provider_key": provider_key,
                         "physical_table_name": table.physical_table_name,
-                        "namespace": table.relation[0],
+                        "namespace": table.namespace,
+                        "schema": table.relation[0],
                         "table_name": table.relation[1],
                         "concept_name": table.concept_name,
                         "provisioning_status": table.provisioning_status,
@@ -533,9 +545,10 @@ class SDKIntegrationAdapter:
                 "data_source_uid"
             ) or instance.migration_provider_key != resource.metadata.get("migration_provider_key"):
                 raise RuntimeError("MetaTable binding or provider ownership changed.")
-            expected_relation = (resource.metadata.get("namespace"), resource.metadata.get("table_name"))
+            expected_relation = (resource.metadata.get("schema"), resource.metadata.get("table_name"))
             if (
                 instance.relation != expected_relation
+                or instance.namespace != resource.metadata.get("namespace")
                 or instance.identifier != resource.metadata.get("identifier")
             ):
                 raise RuntimeError("MetaTable identity changed; collect a new inventory.")
@@ -563,12 +576,24 @@ class SDKIntegrationAdapter:
         if resource.kind is ResourceKind.META_TABLE and resource.metadata.get(
             "migration_provider_key"
         ):
+            options = {
+                "delete_referencing_meta_tables": False,
+                "delete_referencing_time_index_meta_tables": False,
+                "override_schema_management_protection": True,
+            }
+            table = MetaTable.get(pk=resource.uid)
+            impact = table.get_impact(action="drop_table", **options)
+            drops = {node.uid for node in impact.nodes if "drop" in node.effects}
+            if (
+                not impact.allowed
+                or impact.blockers
+                or impact.root_uid != resource.uid
+                or drops != {resource.uid}
+                or any(node.type in {"hidden", "relation"} for node in impact.nodes)
+            ):
+                raise RuntimeError("Table drop impact is blocked or not confined to the planned UID.")
             MetaTable.delete_with_cascade_by_uid(
-                resource.uid,
-                confirm_cascade_delete=True,
-                delete_referencing_meta_tables=False,
-                delete_referencing_time_index_meta_tables=False,
-                override_schema_management_protection=True,
+                resource.uid, confirm_cascade_delete=True, **options
             )
             return
 

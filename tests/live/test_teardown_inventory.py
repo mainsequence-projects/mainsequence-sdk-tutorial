@@ -43,6 +43,17 @@ def test_live_deployment_snapshot_seals_cleanup_scope() -> None:
         with pytest.raises(ValueError, match="requires a full inventory"):
             build_teardown_plan(inventory, profile)
 
+    if os.environ.get("TUTORIAL_LEGACY_PREFLIGHT") == "1":
+        legacy = SDKIntegrationAdapter(Path.cwd(), scope=InventoryScope.LEGACY_PUBLIC).snapshot()
+        plan_data = build_teardown_plan(legacy, TeardownProfile.DATA)
+        assert len(plan_data.actions) == 6
+        for action in plan_data.actions:
+            assert action.resource.kind is ResourceKind.META_TABLE
+            assert action.resource.metadata["schema"] == "public"
+        assert plan_data.actions[-1].resource.name.endswith(".alembic_version")
+        with pytest.raises(ValueError, match="only permits the data profile"):
+            build_teardown_plan(legacy, TeardownProfile.FULL)
+
     coverage = next(
         check for check in evaluate_rebuilt_inventory(inventory)
         if check.id == "full-inventory-coverage"

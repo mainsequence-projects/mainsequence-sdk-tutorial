@@ -17,6 +17,7 @@ from .models import (
     ActionStatus,
     Inventory,
     InventoryResource,
+    InventoryScope,
     ResourceKind,
     TeardownPlan,
     read_json,
@@ -310,7 +311,7 @@ def execute_teardown_plan(
                 "profile": plan.profile.value,
                 "inventory_scope": after.scope.value,
                 "data_inventory_status": (
-                    "checked" if after.scope.value == "full" else "not_checked"
+                    "checked" if after.scope is not InventoryScope.DEPLOYMENTS else "not_checked"
                 ),
                 "plan_hash": plan.plan_hash,
                 "inventory_before_hash": plan.inventory.inventory_hash,
